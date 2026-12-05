@@ -1,0 +1,551 @@
+name: Multi-Model Forecast XML Export
+
+# Fires once daily at 09:00 UTC, 9h after the 00Z cycle (the same
+# post-cycle delay policy scheduled-job.yml's own jobs rely on).
+# 12Z is deliberately set aside for now - some sources aren't
+# reliably available at that cycle yet - so every job below is
+# hardcoded to run=00Z rather than detecting the cycle dynamically.
+#
+# Each domain job runs its export in two forecast-hour windows
+# (6-12, then 15-21) rather than one 6-21 pass, to keep per-job
+# memory down. Both passes write to the same default output file;
+# exportRunSamplesXML in App.java merges the second pass into
+# whatever the first pass already wrote (see the comment there),
+# so there's no separate part1/part2 location or extra merge step
+# to keep in sync with how the app resolves its own output path.
+# Once every domain job has succeeded, collect-all-models merges
+# all 7 per-domain files into a single combined XML covering every
+# source - that merge genuinely needs to happen outside the app,
+# since each domain runs in its own job on its own runner with its
+# own filesystem.
+#
+# The scheduled 09:00 UTC trigger always targets a 00Z cycle that's
+# already 9h old, so its data is reliably published by the time any
+# job asks for it. A manual run (workflow_dispatch) has no such
+# guarantee - triggered close to 00Z UTC, every job would ask CMC/NOAA
+# for a cycle that hasn't been generated yet and 404. The optional
+# "day" input lets a manual test run pin the cycle's day-of-month to
+# a known-good, already-published day instead (e.g. yesterday's),
+# without needing to touch month/year for a same-month test.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch: # Allows triggering manually via the GitHub UI
+    inputs:
+      day:
+        description: 'Day-of-month to test against (UTC, same month/year as today) - leave blank for the scheduled behavior of using today'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0 # Fetches all history
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
+
+    - name: Make Gradle Wrapper Executable
+      run: chmod +x gradlew
+
+    - name: Build and Run Gradle Tests
+      run: ./gradlew build
+
+    - name: Upload Gradle Bundle Artifact
+      uses: actions/upload-artifact@v6
+      with:
+        name: gradle-build-output-xml
+        path: build/
+        retention-days: 1
+
+
+  GEPS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export GEPS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GEPS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export GEPS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GEPS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: GEPS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  REPS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export REPS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=REPS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export REPS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=REPS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: REPS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  GDPS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export GDPS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GDPS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export GDPS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GDPS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: GDPS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  RDPS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export RDPS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=RDPS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export RDPS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=RDPS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: RDPS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  HRDPS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export HRDPS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=HRDPS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export HRDPS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=HRDPS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: HRDPS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  GFS00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export GFS XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GFS run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export GFS XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=GFS run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: GFS-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  HRRR00Z-006-021:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'UTC'
+      TEST_DAY: ${{ inputs.day }}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output-xml
+        path: build/
+
+    - name: Export HRRR XML (hours 6-12)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=HRRR run=00Z \
+          begin=6 end=12 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+
+    - name: Export HRRR XML (hours 15-21)
+      uses: nick-fields/retry@v4
+      with:
+        max_attempts: 2
+        timeout_minutes: 4
+        command: |
+          DAY_ARG=""
+          if [ -n "$TEST_DAY" ]; then DAY_ARG="day=$TEST_DAY"; fi
+          xvfb-run --auto-servernum ./gradlew \
+          run --args="domain=HRRR run=00Z \
+          begin=15 end=21 step=3 auto=XML $DAY_ARG \
+          $(tr '\n' ' ' < test/grid/XML_layers.txt) \
+          $(tr '\n' ' ' < test/grid/XML_centers.txt)"
+        # Same output file both times (no outdir= override): App.java's
+        # exportRunSamplesXML reads the file this first pass wrote and
+        # folds its legend + samples in before writing again, so the
+        # second pass merges into the first rather than overwriting it.
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: HRRR-xml-output
+        path: output/**/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+  collect-all-models:
+    runs-on: ubuntu-latest
+    needs:
+      - GEPS00Z-006-021
+      - REPS00Z-006-021
+      - GDPS00Z-006-021
+      - RDPS00Z-006-021
+      - HRDPS00Z-006-021
+      - GFS00Z-006-021
+      - HRRR00Z-006-021
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Download All Domain XML Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        pattern: '*-xml-output'
+        path: all-xml
+
+    - name: Merge All Domains Into One File
+      run: |
+        ANY_FILE=$(ls all-xml/*/*.xml | head -n1)
+        RUNSTAMP=$(basename "$ANY_FILE" | sed -E 's/_[^_]+\.xml$//')
+        mkdir -p output/final
+        python3 .github/scripts/merge_xml_samples.py \
+          "output/final/${RUNSTAMP}_all-models.xml" all-xml/*/*.xml
+
+    - name: Upload Combined Artifact
+      uses: actions/upload-artifact@v6
+      with:
+        name: all-models-xml-output
+        path: output/final/*.xml
+        if-no-files-found: error
+        retention-days: 7
