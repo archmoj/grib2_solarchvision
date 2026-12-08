@@ -3926,9 +3926,25 @@ public class App extends PApplet {
 
     boolean isLake = (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY00].startsWith("Lake-"));
 
+    // Raw data array row iy=0 corresponds to gridLa1 (the grid's first
+    // declared latitude). For a south-first grid (La1 the south pole,
+    // e.g. CMC's GDPS/RDPS/HRDPS/GEPS/REPS: gridLa2 >= gridLa1) row 0 is
+    // the south pole, so it needs flipping to put north at the top of
+    // the PNG - the unconditional flip below. For a north-first grid
+    // (La1 the north pole, e.g. GFS/GEFS/IFS - confirmed live for IFS,
+    // 2026-12-08: La1=90/La2=-90) row 0 is already the north pole, so
+    // flipping it puts Antarctica at the top instead. Same gridLa1/
+    // gridLa2 sign check already used (and proven, via a GEFS debug
+    // run) by screenYToGridIy further down - this function's own flip
+    // was never updated to match when that was fixed, so it silently
+    // rendered every north-first grid upside down, confirmed live on
+    // IFS's own soil-moisture output, 2026-12-08.
+    boolean flipRows = (gridLa2 >= gridLa1);
+
     for (int i = 0; i < gridNx * gridNy; i++) {
       int x = i % RES1;
       int y = i / RES1;
+      int imgRow = flipRows ? (RES2 - y - 1) : y;
 
       float _val = allDataValues[timeID][layerID][levelID][memberID][i];
 
@@ -3939,10 +3955,10 @@ public class App extends PApplet {
 
         if (!isLake && (COL[1] > 254) && (COL[2] > 254) && (COL[3] > 254)) COL[0] = 0;
 
-        img.pixels[(RES2 - y - 1) * RES1 + x] = color(COL[1], COL[2], COL[3], COL[0]);
+        img.pixels[imgRow * RES1 + x] = color(COL[1], COL[2], COL[3], COL[0]);
       }
       else {
-        img.pixels[(RES2 - y - 1) * RES1 + x] = isLake ?
+        img.pixels[imgRow * RES1 + x] = isLake ?
           color(255, 255, 255, 255) :
           color(0, 0, 0, 0);
       }
@@ -3967,9 +3983,15 @@ public class App extends PApplet {
 
     boolean isLake = (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY00].startsWith("Lake-"));
 
+    // See the matching comment in create_gridImage_basic just above -
+    // same south-first-vs-north-first row-order fix, same gridLa1/
+    // gridLa2 check.
+    boolean flipRows = (gridLa2 >= gridLa1);
+
     for (int i = 0; i < gridNx * gridNy; i++) {
       int x = i % RES1;
       int y = i / RES1;
+      int imgRow = flipRows ? (RES2 - y - 1) : y;
 
       float[] _values = new float[num_overlay];
 
@@ -3992,10 +4014,10 @@ public class App extends PApplet {
 
         if (!isLake && (COL[1] > 254) && (COL[2] > 254) && (COL[3] > 254)) COL[0] = 0;
 
-        img.pixels[(RES2 - y - 1) * RES1 + x] = color(COL[1], COL[2], COL[3], COL[0]);
+        img.pixels[imgRow * RES1 + x] = color(COL[1], COL[2], COL[3], COL[0]);
       }
       else {
-        img.pixels[(RES2 - y - 1) * RES1 + x] = isLake ?
+        img.pixels[imgRow * RES1 + x] = isLake ?
           color(255, 255, 255, 255) :
           color(0, 0, 0, 0);
 
