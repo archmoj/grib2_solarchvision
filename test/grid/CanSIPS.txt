@@ -7,3 +7,7 @@ auto=PNG
 levels+=surface
 
 layers+=drybulb
+
+layers+=preciprate
+layers+=meanpressure
+layers+=watertemperature

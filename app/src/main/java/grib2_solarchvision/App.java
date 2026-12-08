@@ -2933,9 +2933,22 @@ public class App extends PApplet {
         return_txt = nf(timeNow.get(Calendar.YEAR), 4) + nf(timeNow.get(Calendar.MONTH) + 1, 2) + nf(timeNow.get(Calendar.DATE), 2) + nf(timeNow.get(Calendar.HOUR_OF_DAY), 2) + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "_" + F_L + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + "_000" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
       }
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("CanSIPS")) {
+        // Added 2026-12-08, confirmed live against a MSC Datamart
+        // directory listing of 202612's plain (non-probabilistic)
+        // fields: CanSIPS publishes PrecipRate_Sfc, Pressure_MSL and
+        // WaterTemp_Sfc, but this chain previously only translated
+        // "TMP_" - the default rows for preciprate/meanpressure/
+        // watertemperature ("PRATE_Sfc"/"PRMSL_MSL"/"WTMP_Sfc") would
+        // otherwise pass through unchanged and never match a real file.
         return_txt = nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "_" +
           F_L
+            // "WTMP_" must be replaced before "TMP_" below - "WTMP_"
+            // itself contains "TMP_" as a substring, so doing "TMP_"
+            // first would mangle it into "WAirTemp_" instead.
+            .replace("WTMP_", "WaterTemp_")
             .replace("TMP_", "AirTemp_")
+            .replace("PRATE_", "PrecipRate_")
+            .replace("PRMSL_", "Pressure_")
         + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + "_P" + nf(DATA_ModelTime, 2) + "M" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
       }
       else if ((DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RDPA")) ||
