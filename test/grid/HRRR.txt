@@ -24,6 +24,7 @@ layers+=spchum
 layers+=convpotenergy
 layers+=surfhelicity
 layers+=surfpressure
+layers+=surflifted
 
 layers+=preciprate
 layers+=visibility

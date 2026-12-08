@@ -3242,6 +3242,15 @@ public class App extends PApplet {
         else if ((l == LAYER_solaruplong) || (l == LAYER_solarupshort)) {
           return_txt += "&lev_top_of_atmosphere=on";
         }
+        // Added 2026-12-08: 4LFTX (surflifted, the best 4-layer lifted
+        // index) was falling through to the generic "surface" default
+        // below, which doesn't exist for it - confirmed live on both
+        // RAP and HRRR, 4LFTX is only published at "180-0 mb above
+        // ground", never at plain "surface", so without this case the
+        // fetch would 404 instead of returning real data.
+        else if (l == LAYER_surflifted) {
+          return_txt += "&lev_180-0_mb_above_ground=on";
+        }
 
         else {
           if (h == 0) {
