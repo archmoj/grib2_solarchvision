@@ -3930,12 +3930,6 @@ public class App extends PApplet {
     return result;
   }
 
-  // NOTE: Grib2Projection.getIxIy's own Lambert-conformal branch keeps a
-  // latent bug that was already here, unmodified by this extraction - see
-  // Grib2Projection.java's own comment on it, and
-  // Grib2ProjectionTest.lambert_roundTrip_DOCUMENTS_A_LATENT_BUG (left
-  // @Disabled, flagged rather than silently fixed - see that test's own
-  // comment for the full write-up and how it was found).
   float[] getIxIy (float lon, float lat) {
     return Grib2Projection.getIxIy(lon, lat, currentGridConfig());
   }

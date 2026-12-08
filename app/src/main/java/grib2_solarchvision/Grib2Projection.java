@@ -427,30 +427,40 @@ final class Grib2Projection {
       float startx = rho_ooo * sin(theta_ooo);
       float starty = rho_ref - rho_ooo * cos(theta_ooo);
 
-      // FLAGGED, NOT FIXED (see Grib2ProjectionTest's own
-      // lambert_roundTrip_DOCUMENTS_A_LATENT_BUG, left @Disabled): the
-      // original App.java author already marked this exact line
-      // suspicious with a "// <<<<<<<<<<" comment, kept verbatim below.
-      // Round-trip testing (getIxIy(getLonLat(ix,iy)) should recover
-      // (ix,iy), the same property verified for destinationPoint/
-      // bearingBetween in Grib2Geodesy) confirms it: for realistic
-      // Lambert-conformal grid parameters (CONUS-like, LonV negative;
-      // also reproduced with LonV positive), this line sends lon into a
-      // range [180,540) rather than normalizing it - and since n (the
-      // cone constant) is not an integer, n*(lon-LonV) is NOT periodic
-      // in 360-degree shifts of lon the way sin_ang/cos_ang/tan_ang's
-      // inputs are, so this does not just "wrap the angle" the way a
-      // plain "% 360" normalization would - it produces a different
-      // theta_new than getLonLat's forward transform used to place that
-      // same point, and the round trip comes back wildly wrong (hundreds
-      // of grid cells off, not a rounding-sized error - removing this
-      // line entirely made every tested round-trip match to within
-      // 1e-3 grid cells). Left exactly as in the original App.java
-      // pending an explicit decision on the fix, per this project's
-      // convention of flagging rather than silently changing production
-      // behavior - see this file's own git history / the tar this
-      // shipped in for the before/after.
-      lon = (lon + 180) % 360 + 180; // <<<<<<<<<<
+      // RESOLVED, not a bug (an earlier pass through this file flagged
+      // this exact line as a latent bug, matching the original App.java
+      // author's own suspicious "// <<<<<<<<<<" comment on it, and left
+      // a disabled round-trip test documenting the failure - see git
+      // history/Grib2ProjectionTest's own old comment for that writeup.
+      // That finding was wrong: it was a convention bug in the test's
+      // own synthetic parameters, not in this line.
+      //
+      // This line maps an arbitrary caller-supplied lon (always
+      // -180..180 at every real call site - city coordinates, a mouse
+      // click's geographic position, a station's lon/lat) into the same
+      // frame getLonLat's own internal theta math uses, which is
+      // anchored to LonV. For any lon already in [-180,180), the whole
+      // expression is arithmetically identical to plain "lon + 360" (the
+      // "% 360" never actually wraps anything, since lon+180 is already
+      // in [0,360) - this is in effect dead code wearing a modulo), so
+      // what actually matters is that LonV (and La1/Lo1) are GRIB2's own
+      // native 0-360 convention, never -180..180: confirmed with real
+      // HRRR grid parameters (La1=21.138124, Lo1=237.28047, LoV=262.5,
+      // straight from a live GRIB2 Section 3, Lambert conformal,
+      // 2026-12-07) round-tripping to within 1e-4 grid cells across the
+      // whole domain, including both corners and mid-grid points - this
+      // is exactly what currentGridConfig() always feeds this function
+      // in production (its La1/Lo1/LoV come straight from the decoder's
+      // own raw GRIB2 fields, never renormalized to -180..180), so real
+      // decoded output was never actually wrong. The disabled test used
+      // Lo1=-122.7f (hand-picked "plausible" -180..180 value) while
+      // holding LoV in the same -180..180 form - swapping Lo1 alone to
+      // its 0-360 equivalent (237.3f) with LoV left unchanged turns a
+      // ~2300-grid-cell-off failure into a sub-0.001-cell pass, and
+      // feeding La1/Lo1/LoV *consistently* in -180..180 (both negative)
+      // still fails - it's specifically the 0-360 convention this
+      // formula needs, not just internal consistency between the two.
+      lon = (lon + 180) % 360 + 180;
 
       float theta_new = n * (lon - LonV);
 

@@ -160,19 +160,25 @@ significant find:
   independently-computed exact values; the other three are tested for
   *round-trip consistency* (`getIxIy(getLonLat(ix, iy))` should recover
   `(ix, iy)`), the same strategy used for `Grib2Geodesy`'s
-  `destinationPoint`/`bearingBetween`. That round-trip test is what
-  surfaced a real latent bug in the Lambert-conformal branch of
-  `getIxIy`: one line (already marked suspicious by the original
-  App.java author's own `// <<<<<<<<<<` comment, carried over verbatim)
-  sends the longitude into a range that isn't equivalent under the
-  formula's own periodicity, so the round trip comes back hundreds of
-  grid cells off for realistic CONUS-scale Lambert parameters - reliably,
-  even at the grid's own origin, not an edge case. Flagged and left
-  `@Disabled` (`lambert_roundTrip_DOCUMENTS_A_LATENT_BUG`) rather than
-  silently fixed, same convention as `U_NUMx8`; see
-  `Grib2Projection.java`'s own comment on that line for the full
-  write-up, and ask before fixing it - it changes real decoded output
-  for any Lambert-conformal domain (e.g. NAM/RDPS-shaped grids).
+  `destinationPoint`/`bearingBetween`. An earlier pass through this test
+  believed that round-trip test had surfaced a real latent bug in the
+  Lambert-conformal branch of `getIxIy` - flagged, left `@Disabled`
+  (`lambert_roundTrip_DOCUMENTS_A_LATENT_BUG`), and written up here as
+  "a genuinely significant find". **That finding was wrong** and has
+  since been corrected: the failure was a convention bug in the test's
+  own synthetic parameters (`Lo1` hand-picked in -180..180 form while
+  every real call site supplies GRIB2's native 0-360 convention
+  instead, which this formula actually requires), not a defect in
+  production code. Confirmed two ways: swapping only that one test
+  parameter from -180..180 to its 0-360 equivalent turns a
+  ~2300-grid-cell-off failure into a sub-0.001-cell pass, and a second,
+  independent test against *real* HRRR grid parameters (straight from a
+  live GRIB2 Section 3, Lambert conformal, 2026-12-07) round-trips
+  correctly across the whole domain with no changes to production code
+  at all. See `Grib2Projection.java`'s own comment on the
+  `lon = (lon + 180) % 360 + 180;` line, and
+  `Grib2ProjectionTest.lambert_roundTrip_requiresGrib2NativeZeroTo360Convention`/
+  `lambert_roundTrip_realHrrrGridParameters`, for the full write-up.
 - **`Grib2MathUtilTest.java`** tests `Grib2MathUtil.roundTo`/`isInside` -
   small, already-pure utility methods with no direct tests before.
 
