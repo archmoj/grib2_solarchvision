@@ -1,5 +1,15 @@
 name: Scheduled Tasks
 
+# This job's grid-arg files live under production/grid/, a deliberate
+# duplicate of (some of) test/grid/ - not the same files. test/grid/ is
+# where new layers/params get tried out for ci-cd.yml's tests; this
+# job runs daily and feeds real output, so it reads from its own copy
+# instead, which stays on whatever config was last intentionally
+# promoted to it. Changing a test/grid/ file does NOT change this
+# job's behavior - if a change belongs in production too, copy the
+# updated file into production/grid/ yourself once it's been
+# confirmed. See production/grid/README.md.
+
 on:
   schedule:
     # Runs at 05:30 UTC every day
@@ -73,7 +83,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/HRRR.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/HRRR.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -125,7 +135,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/HRDPS.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -177,7 +187,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/HRDPS.txt) \
           zoom=3 cenx=-0.5 ceny=-0.5 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -230,7 +240,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/HRDPS.txt) \
           zoom=3 cenx=0.75 ceny=-0.5 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -284,7 +294,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/RDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/RDPS.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -336,7 +346,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDPS.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -388,7 +398,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDPS.txt) \
           zoom=2 cenx=0.5 ceny=0.25 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -441,7 +451,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDPS.txt) \
           zoom=2 cenx=-0.5 ceny=-0.25 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -493,7 +503,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDPS.txt) \
           zoom=4 cenx=-1 ceny=0.5 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -546,7 +556,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDPS.txt) \
           zoom=4 cenx=1.5 ceny=0.75 \
           begin=3 end=48 step=3 PREFIX=5"
 
@@ -599,7 +609,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/GDWPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/GDWPS.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -651,7 +661,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/RDWPS.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/RDWPS.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -703,7 +713,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/Lake-Erie.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/Lake-Erie.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -755,7 +765,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/Lake-Huron-Michigan.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/Lake-Huron-Michigan.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -808,7 +818,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/Lake-Ontario.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/Lake-Ontario.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
@@ -860,7 +870,7 @@ jobs:
         timeout_minutes: 15
         command: |
           xvfb-run --auto-servernum ./gradlew \
-          run --args="$(tr '\n' ' ' < test/grid/Lake-Superior.txt) \
+          run --args="$(tr '\n' ' ' < production/grid/Lake-Superior.txt) \
           begin=3 end=48 step=3 PREFIX=5"
 
     - name: Create video output
