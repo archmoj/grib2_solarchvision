@@ -21,3 +21,10 @@ layers+=surfpressure
 
 layers+=soiltemperature
 layers+=soilmoisture
+
+layers+=surfsensibleheat
+layers+=surflatentheat
+layers+=depthsnow
+layers+=solardownshort
+layers+=solardownlong
+layers+=solaruplong

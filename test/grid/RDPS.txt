@@ -34,3 +34,8 @@ layers+=solarabsrbdlong
 layers+=solarcomingshort
 layers+=solaruplong
 layers+=solarupshort
+
+layers+=surfpressure
+layers+=surfsensibleheat
+layers+=surflatentheat
+layers+=depthsnow

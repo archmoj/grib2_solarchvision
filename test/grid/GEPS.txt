@@ -21,3 +21,10 @@ layers+=spchum
 layers+=convpotenergy
 layers+=soiltemperature
 layers+=soilmoisture
+
+layers+=surfpressure
+layers+=surfsensibleheat
+layers+=surflatentheat
+layers+=depthsnow
+layers+=solardownshort
+layers+=solardownlong

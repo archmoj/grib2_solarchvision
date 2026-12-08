@@ -2901,10 +2901,16 @@ public class App extends PApplet {
       // shared default row's "Sfc" - confirmed live on MSC Datamart,
       // 2026-12-06 ("..._MSC_REPS_PRES_SFC_RLatLon0.09x0.09_..."). A
       // case mismatch like this would silently 404 since the server is
-      // case-sensitive.
+      // case-sensitive. GEPS uses the same "_SFC_0" ensemble-style
+      // suffix as PRMSL/APCP/TCDC/CAPE below, confirmed live
+      // 2026-12-08 ("CMC_geps-raw_PRES_SFC_0_latlon0p5x0p5_...").
       if (l == LAYER_surfpressure) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
           F_L = "PRES_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "PRES_SFC_0";
           DATA_ParameterLevel[l][h] = F_L;
         }
       }
@@ -2918,6 +2924,79 @@ public class App extends PApplet {
       if (l == LAYER_convpotenergy) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
           F_L = "CAPE_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      // Added 2026-12-08, confirmed live on MSC Datamart the same day.
+      // Neither GEPS nor REPS translates these rows (both use F_L
+      // directly, like HRDPS) - GEPS uses its usual "_SFC_0"
+      // ensemble-style suffix, REPS uses plain all-caps "SFC"/"NTAT"
+      // (REPS is case-sensitive; "NTAT", not the shared default row's
+      // "NTAtm" - the same "NTAT not NTAtm" quirk HRDPS already needed
+      // its own override for). solardownshort/solardownlong are
+      // confirmed present on both GEPS and REPS; solaruplong is
+      // confirmed present on REPS only (GEPS doesn't publish any
+      // "_NTAtm"-level radiation field at all); depthsnow/
+      // surfsensibleheat/surflatentheat are confirmed present on both.
+      if (l == LAYER_depthsnow) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "SNOD_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "SNOD_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      if (l == LAYER_surfsensibleheat) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "SHTFL_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "SHTFL_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      if (l == LAYER_surflatentheat) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "LHTFL_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "LHTFL_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      if (l == LAYER_solardownshort) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "DSWRF_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "DSWRF_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      if (l == LAYER_solardownlong) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
+          F_L = "DLWRF_SFC_0";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "DLWRF_SFC";
+          DATA_ParameterLevel[l][h] = F_L;
+        }
+      }
+
+      if (l == LAYER_solaruplong) {
+        if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+          F_L = "ULWRF_NTAT";
           DATA_ParameterLevel[l][h] = F_L;
         }
       }
@@ -3041,6 +3120,14 @@ public class App extends PApplet {
             // Confirmed live on GDPS/RDPS, 2026-12-06.
             .replace("TSOIL_", "SoilTemp_")
             .replace("VSOILM_", "SoilVolumetricWaterContent_")
+            // Added 2026-12-08, confirmed live on GDPS and RDPS the
+            // same day (surfpressure/surfsensibleheat/surflatentheat/
+            // depthsnow were previously flagged as genuinely available
+            // but unreachable through this chain).
+            .replace("PRES_", "Pressure_")
+            .replace("SHTFL_", "SensibleHeatNetFlux_")
+            .replace("LHTFL_", "LatentHeatNetFlux_")
+            .replace("SNOD_", "SnowDepth_")
           + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + "_PT" + nf(k, 3) + "H" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
       }
       else if (
