@@ -15,3 +15,6 @@ layers+=windwaveperiod
 layers+=swellwaveperiod
 layers:=windU
 layers:=windV
+
+layers+=windwavedirtrue
+layers+=swellwavedirtrue
