@@ -134,6 +134,20 @@ public class App extends PApplet {
 
     parseArgs(passedArgs);
 
+    if (automated == AUTO_PREFLIGHT) {
+      // Deliberately never reaches PApplet.main() below - that's what
+      // creates the window/P2D renderer, which is the only reason any
+      // other run of this app needs xvfb at all. parseArgs() just
+      // above has already resolved the domain, run, layers and levels
+      // (all static fields), which is everything printPreflightReport()
+      // needs, so a bare `new App()` is enough to call its instance
+      // methods (getGrib2Filename/getGrib2Link/probeUrlExists/
+      // rrfsMatchLayerInIndex) - none of them touch anything
+      // Processing-GUI-related, only HTTP and the static DATA_* fields.
+      new App().printPreflightReport();
+      return;
+    }
+
     println("Launching app...");
 
     PApplet.main(concat(appletArgs, passedArgs));
@@ -252,6 +266,13 @@ public class App extends PApplet {
   static final int AUTO_PNG = 5; // Auto PNG
   static final int AUTO_TIF = 6; // Auto TIF
   static final int AUTO_XML = 7; // Auto XML point-sample export
+  static final int AUTO_PREFLIGHT = 8; // Auto Preflight: NDJSON per-layer/level
+    // availability report for CMC/NOAA domains' optional layers, printed
+    // to stdout by printPreflightReport() straight from the static
+    // main() below, never entering PApplet.main()/setup()/draw() - no
+    // window, no renderer, no xvfb needed, so it runs from a plain
+    // command line. See printPreflightReport()'s own comment for the
+    // output format.
 
   static int automated = USER_INT;
 
@@ -754,6 +775,15 @@ public class App extends PApplet {
   static String[] DATA_layerNames = new String[0];
   static int[] DATA_allLayers = new int[0];
   static int[] DATA_allLevels = new int[0];
+  // Same purpose as DATA_layerNames just above, one array over -
+  // parallel to DATA_allLevels, same index, the literal "levels+=X"
+  // token as typed in the grid file (uppercased). Added for
+  // printPreflightReport() (auto=PREFLIGHT), which needs a human
+  // readable level name per DATA_allLevels entry and had the same
+  // name->LEVEL_* -only parser problem DATA_layerNames was added to
+  // solve. Never filtered/rebuilt elsewhere - unlike DATA_allLayers,
+  // DATA_allLevels is never dropped or reordered after parsing.
+  static String[] DATA_levelNames = new String[0];
 
   // XML export request stations (auto=XML), one entry per
   // stationAndNearbyPoints+= occurrence: KM search radius, the station's own
@@ -876,6 +906,9 @@ public class App extends PApplet {
 
           if (newLevel[0] != -1) {
             DATA_allLevels = (int[]) concat (DATA_allLevels, newLevel);
+            DATA_levelNames = (String[]) concat (DATA_levelNames,
+              new String[] {input_str}
+            );
           }
         }
       }
@@ -1335,6 +1368,7 @@ public class App extends PApplet {
           else if (input_str.equals("PNG")) automated = AUTO_PNG;
           else if (input_str.equals("TIF")) automated = AUTO_TIF;
           else if (input_str.equals("XML")) automated = AUTO_XML;
+          else if (input_str.equals("PREFLIGHT")) automated = AUTO_PREFLIGHT;
         }
       }
 
@@ -2846,6 +2880,163 @@ public class App extends PApplet {
     }
 
     return new long[] { _offset, _length };
+  }
+
+  // auto=PREFLIGHT: prints one NDJSON (newline-delimited JSON) document
+  // to stdout - a header line, then one line per optional layer x
+  // level this domain's grid file requested, each line independently
+  // valid JSON so it can be read either by eye or piped through `jq`
+  // one line at a time. Required (non-optional) layers are never
+  // probed or printed here, matching
+  // dropOptionalLayersUnavailableForThisDomain() - this report is
+  // about the layers that might be missing, not the ones the run
+  // would abort over anyway.
+  //
+  // Unlike that function, this one does NOT stop at the first level
+  // that succeeds for a given layer: it probes and reports every
+  // level separately, since the whole point here is per-level
+  // visibility rather than a single keep/drop decision. It also never
+  // mutates DATA_allLayers/DATA_optionalLayers/etc - this is a
+  // read-only report, run instead of a real fetch, not alongside one.
+  //
+  // Header line:
+  //   {"domain":"RRFS","run":"2026120706","beginHour":0,"endHour":84,
+  //    "probedHours":[0,3,6],"generatedUtc":"2026-12-08T08:14:33Z"}
+  // Per layer/level line (CGI domain, e.g. GDPS/GFS/HRRR):
+  //   {"name":"drybulb","level":"SURFACE","available":true,
+  //    "url":"https://..."}
+  // Per layer/level line (RRFS, index+byte-range):
+  //   {"name":"drybulb","level":"SURFACE","available":true,
+  //    "url":"https://...conus.grib2","byteStart":1048576,
+  //    "byteLength":1048575}
+  // Unavailable layer/level line (either kind):
+  //   {"name":"convpotenergy","level":"SURFACE","available":false}
+  //
+  // Each line below is printed via JSONObject.format(-1), not the bare
+  // .toString() used elsewhere in this file - Processing's JSONObject
+  // .toString() is pretty-printed (multi-line) by default, so the
+  // compact single-line-per-record shape asked for here comes from
+  // passing -1 specifically. Verified directly against
+  // org.processing:core 4.5.2's actual jar (this sandbox doesn't have
+  // 4.5.6, the version app/build.gradle pins, to test against) - flag
+  // this if the real CI build ever prints multi-line entries instead,
+  // since that would mean 4.5.6 changed format(-1)'s behavior.
+  //
+  // Exit code is 0 for a report that completed, whatever it found -
+  // an unavailable optional layer is routine, not a failure of this
+  // tool. Non-zero only if the probe itself couldn't run (a network/
+  // index-fetch error, usually), since that's the one outcome where
+  // the JSON above can't be trusted to reflect real layer
+  // availability at all.
+  void printPreflightReport () {
+    int exitCode = 0;
+
+    try {
+      LinkedHashSet<Integer> probeHours = new LinkedHashSet<Integer>();
+      probeHours.add(DATA_ModelBegin);
+      probeHours.add(min(DATA_ModelBegin + DATA_ModelStep, DATA_ModelEnd));
+      probeHours.add(min(DATA_ModelBegin + 2 * DATA_ModelStep, DATA_ModelEnd));
+
+      boolean isRRFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS");
+      boolean isCmcOrNoaa = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("CMC") ||
+        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA");
+
+      JSONArray probeHoursJson = new JSONArray();
+      for (int hour : probeHours) {
+        probeHoursJson.append(hour);
+      }
+
+      JSONObject header = new JSONObject();
+      header.setString("domain", DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01]);
+      header.setString("run", nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + nf(DATA_ModelRun, 2));
+      header.setInt("beginHour", DATA_ModelBegin);
+      header.setInt("endHour", DATA_ModelEnd);
+      header.setJSONArray("probedHours", probeHoursJson);
+      header.setString("generatedUtc", java.time.Instant.now().toString());
+      println(header.format(-1)); // compact one line, not the default pretty-printed toString()
+
+      if (!isCmcOrNoaa) {
+        // ECMWF/IFS (the one other domain family) fetches everything
+        // through its own always-present .index file with no
+        // optional/required distinction at all (see IFS.txt - it has
+        // no "?"-prefixed layers), so there is nothing for this
+        // report to probe here - same scope as
+        // dropOptionalLayersUnavailableForThisDomain() above.
+        JSONObject note = new JSONObject();
+        note.setString("note", "domain is not a CMC/NOAA domain - auto=PREFLIGHT only probes optional layers on those");
+        println(note.format(-1));
+      }
+      else {
+        int savedModelTime = DATA_ModelTime;
+        String savedFilename = DATA_Filename;
+
+        for (int layerID = 0; layerID < DATA_allLayers.length; layerID++) {
+          if (!DATA_optionalLayers[layerID]) {
+            continue; // required layers are never probed, same as above
+          }
+
+          for (int levelID = 0; levelID < DATA_allLevels.length; levelID++) {
+            boolean available = false;
+            String foundUrl = "";
+            long foundOffset = -1;
+            long foundLength = -1;
+
+            for (int hour : probeHours) {
+              DATA_ModelTime = hour;
+              DATA_Filename = getGrib2Filename(hour, DATA_allLayers[layerID], DATA_allLevels[levelID]);
+
+              if (isRRFS) {
+                String indexLink = getGrib2Link() + ".idx";
+                String[] indexLines = prev_indexLines;
+                if (!prev_indexLink.equals(indexLink)) {
+                  prev_indexLink = indexLink;
+                  indexLines = loadStrings(indexLink);
+                  prev_indexLines = indexLines;
+                }
+
+                long[] match = rrfsMatchLayerInIndex(DATA_allLayers[layerID], indexLines);
+                if (match[0] >= 0) {
+                  available = true;
+                  foundUrl = getGrib2Link();
+                  foundOffset = match[0];
+                  foundLength = match[1];
+                  break;
+                }
+              }
+              else if (probeUrlExists(getGrib2Link())) {
+                available = true;
+                foundUrl = getGrib2Link();
+                break;
+              }
+            }
+
+            JSONObject entry = new JSONObject();
+            entry.setString("name", DATA_layerNames[layerID]);
+            entry.setString("level", DATA_levelNames[levelID]);
+            entry.setBoolean("available", available);
+            if (available) {
+              entry.setString("url", foundUrl);
+              if (isRRFS) {
+                entry.setLong("byteStart", foundOffset);
+                entry.setLong("byteLength", foundLength);
+              }
+            }
+            println(entry.format(-1)); // one compact line per layer/level, as requested
+          }
+        }
+
+        DATA_ModelTime = savedModelTime;
+        DATA_Filename = savedFilename;
+      }
+    }
+    catch (Exception e) {
+      JSONObject error = new JSONObject();
+      error.setString("error", String.valueOf(e.getMessage()));
+      println(error.format(-1));
+      exitCode = 1;
+    }
+
+    System.exit(exitCode);
   }
 
   String getGrib2Filename (int k, int l, int h) {
