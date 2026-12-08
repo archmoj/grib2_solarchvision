@@ -117,7 +117,18 @@ for tar_path in "${TAR_FILES[@]}"; do
     echo "=== Processing: $filename ==="
 
     # --- Repo-identity check, before anything is extracted ---
-    if tar -tzf "$tar_path" | grep -qx "$MARKER_NAME"; then
+    # NOTE: the tar listing is captured into a variable first, rather
+    # than piped straight into `grep -qx`. `grep -q` exits the instant
+    # it finds a match, which (since the marker is always the first
+    # entry) closes its end of the pipe while `tar -tzf` is often
+    # still writing the rest of the listing; `tar` then gets SIGPIPE
+    # and exits non-zero, and because this script runs under
+    # `pipefail`, that alone makes `tar -tzf ... | grep -qx ...`
+    # register as a failed pipeline -- even though grep genuinely
+    # found the match. Capturing to a variable first sidesteps the
+    # race entirely.
+    tar_listing="$(tar -tzf "$tar_path")"
+    if grep -qx "$MARKER_NAME" <<< "$tar_listing"; then
         marker_content="$(tar -xzf "$tar_path" -O -- "$MARKER_NAME")"
         marker_repo="$(normalize_repo_id "$marker_content")"
         if [ "$marker_repo" != "$CURRENT_REPO" ]; then
