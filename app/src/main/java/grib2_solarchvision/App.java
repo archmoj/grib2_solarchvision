@@ -7089,6 +7089,24 @@ public class App extends PApplet {
           (DATA_allLayers[layerID] == LAYER_solarabsrbdlong)) {
         return true;
       }
+
+      // GEPS/REPS (ensemble products) don't compute surface flux
+      // diagnostics at hour 0 (the raw ensemble IC, before any model
+      // integration has elapsed to average over) - confirmed absent
+      // live on both, 2026-12-08 (GEPS: 84-file PT000H directory, no
+      // SHTFL/LHTFL; REPS: 71-file PT000H directory, same). Both
+      // first appear at PT003H. The deterministic domains (GDPS/RDPS/
+      // HRDPS) DO publish real hour-0 data for these two fields
+      // (confirmed live the same day), so this is scoped to GEPS/REPS
+      // only, not a blanket CMC rule - a blanket rule would zero-fill
+      // real data on those 3 domains instead of fetching it.
+      if ((DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) ||
+          (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS"))) {
+        if ((DATA_allLayers[layerID] == LAYER_surfsensibleheat) ||
+            (DATA_allLayers[layerID] == LAYER_surflatentheat)) {
+          return true;
+        }
+      }
     }
 
     return false;
