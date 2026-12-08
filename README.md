@@ -24,6 +24,7 @@ developed by [Mojtaba Samimi
 -   [Automated export pipeline](#automated-export-pipeline)
     -   [Detecting and repairing gaps](#detecting-and-repairing-gaps)
 -   [Daily render videos](#daily-render-videos)
+-   [Testing](#testing)
 -   [Method and publications](#method-and-publications)
 
 ------------------------------------------------------------------------
@@ -686,6 +687,37 @@ which exists and is ready for them - that last step just hasn't
 happened yet, so for now the daily archive lives entirely in this
 repository's own Actions history, free to anyone who has access to
 it, for as long as each run's 2-day retention window lasts.
+
+# Testing
+
+Unit tests live under `app/src/test/java/grib2_solarchvision/` (plain
+JUnit 5, run through Gradle) - separate from the domain smoke tests
+under [`test/grid/`](test/grid/) that CI feeds straight to a real,
+windowed run of the app (see [Scripting with `auto=`](#scripting-with-auto)
+and [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)).
+
+```sh
+./run_test.sh
+```
+
+runs the whole unit-test suite and prints coverage (JaCoCo). Most of
+`App.java` - live UI/mouse state, rendering, real network fetches - is
+the opposite of unit-testable by nature, so the pattern this project
+follows is to pull small, pure pieces of logic (a decode formula, a
+coordinate transform, the CLI argument parser) out into their own
+dependency-free files and test those directly, rather than trying to
+test `App` as a whole. Several of these pulled-out pieces have already
+caught real latent bugs this way, not just added coverage.
+
+No network access (e.g. a sandboxed environment)? `./test/run_pure_tests_offline.sh`
+compiles and runs the dependency-free subset of the suite with nothing
+but a plain `javac`/`java` - no Gradle, no Processing.
+
+See [`test/README.md`](test/README.md) for the full story: why `App`
+needs a little setup before `new App()`, the extraction pattern with
+its own write-up per test file (including one case where a test's own
+first draft had the bug, not the production code - corrected and
+documented rather than quietly fixed), and how coverage reporting works.
 
 # Method and publications
 

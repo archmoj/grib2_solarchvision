@@ -81,19 +81,21 @@ specifically:
 
 compiles and runs `NumericDecodeHelpersTest`/`RingSelectionTest`/
 `Grib2TimeFormatTest`/`Grib2DataDecodeTest`/`Grib2GeodesyTest`/
-`Grib2XmlUtilTest`/`Grib2ProjectionTest`/`Grib2MathUtilTest` with nothing
-but a plain `javac`/`java` - no Gradle, no network, no Processing. This
-works because `Grib2NumericCodec.java`, `Grib2RingSelection.java`,
+`Grib2XmlUtilTest`/`Grib2ProjectionTest`/`Grib2MathUtilTest`/
+`Grib2ViewportMathTest` with nothing but a plain `javac`/`java` - no
+Gradle, no network, no Processing. This works because
+`Grib2NumericCodec.java`, `Grib2RingSelection.java`,
 `Grib2TimeFormat.java`, `Grib2DataDecode.java`, `Grib2Geodesy.java`,
-`Grib2XmlUtil.java`, `Grib2Projection.java` and `Grib2MathUtil.java` (the
-production files these eight test classes exercise) were deliberately
-written with **zero external imports**, specifically so this is possible;
-see `test/fallback-junit/README.md` for exactly how. `Grib2DecodeTest`
-and `AppDelegatesToCodecTest` still need a real `App`/`GRIB2CLASS`
-(Processing), so they're Gradle-only - this fallback only ever covers the
-dependency-free test classes, which is still real coverage for free
-in any sandbox, this session's own included. Prefer `./run_test.sh`
-whenever Gradle can actually reach its dependencies.
+`Grib2XmlUtil.java`, `Grib2Projection.java`, `Grib2MathUtil.java` and
+`Grib2ViewportMath.java` (the production files these nine test classes
+exercise) were deliberately written with **zero external imports**,
+specifically so this is possible; see `test/fallback-junit/README.md` for
+exactly how. `Grib2DecodeTest`, `AppDelegatesToCodecTest`, `AppTest`,
+`WindVectorRotationTest` and `ScreenGridCoordinateTest` still need a real
+`App`/`GRIB2CLASS` (Processing), so they're Gradle-only - this fallback
+only ever covers the dependency-free test classes, which is still real
+coverage for free in any sandbox, this session's own included. Prefer
+`./run_test.sh` whenever Gradle can actually reach its dependencies.
 
 ## Extending this: pull pure logic out first
 
@@ -182,15 +184,54 @@ significant find:
 - **`Grib2MathUtilTest.java`** tests `Grib2MathUtil.roundTo`/`isInside` -
   small, already-pure utility methods with no direct tests before.
 
-All eight dependency-free files (`Grib2RingSelection`, `Grib2NumericCodec`,
+One more was pulled out after that, from GUI-event code rather than the
+decode path:
+
+- **`Grib2ViewportMathTest.java`** tests `Grib2ViewportMath.zoomedCenter`,
+  the zoom-around-the-cursor math pulled out of `mouseWheel(MouseEvent)` -
+  previously inlined there, tangled with Processing's own
+  `mouseX`/`mouseY`/`event.getCount()` instance state, with no way to
+  exercise the arithmetic without a live mouse-wheel event. An early draft
+  of this test asserted the wrong direction (repeated zoom-in shrinking
+  distance to the fixed point, not growing it) - caught by checking
+  against a standalone numeric script before shipping, not by intuition;
+  see the test file's own comment.
+
+Three more test files cover logic that still needs a real `App` instance
+(Processing), so - like `Grib2DecodeTest`/`AppDelegatesToCodecTest` above -
+they're Gradle-only, not part of the offline fallback:
+
+- **`AppTest.java`** tests `App.parseArgs()`, the ~700-line static CLI
+  argument parser every production export job in both this repo's own
+  CI and `solarchvision_bim`'s invokes. 22 tests, covering every
+  recognized key (`DOMAIN`, `RUN`, `BEGIN`/`END`/`STEP`, `LEVELS+`,
+  `LAYERS+`/`LAYERS:`, `STATIONANDNEARBYPOINTS+`, the NOAA field-rename
+  block, and more). This had no direct test at all before, despite being
+  on the hot path of every one of the 216+ CI matrix jobs across both
+  repos - a parsing regression here would break all of them, silently.
+- **`WindVectorRotationTest.java`** tests
+  `windVectorsAreGridRelative`/`gridRelativeToEarthRelativeWind` - reading
+  GRIB2 Section 3's "resolution and component flags" bit 5, and rotating a
+  grid-relative wind vector to earth-relative based on whether the grid is
+  south-first or north-first (`gridLa2` vs `gridLa1`). Both were already
+  pure (no field writes), just untested.
+- **`ScreenGridCoordinateTest.java`** tests
+  `screenYToGridIy`/`gridIyToScreenY` - a matched inverse pair of
+  debug-viewport screen-to-grid-row conversions, using the same
+  south-first/north-first sign convention as the wind-vector rotation
+  above - plus the four trivial `get_GRID_(Past)Mouse_X/Y` helpers next to
+  them.
+
+All nine dependency-free files (`Grib2RingSelection`, `Grib2NumericCodec`,
 `Grib2TimeFormat`, `Grib2DataDecode`, `Grib2Geodesy`, `Grib2XmlUtil`,
-`Grib2Projection`, `Grib2MathUtil`) went one step further than a same-file
-extraction, into their own files with zero external imports - see "No
-network access right now" above for why (it's what makes
-`run_pure_tests_offline.sh` possible at all). That's worth doing again
-for the next candidate: if a future pure extraction also turns out
-dependency-free, give it its own file the same way rather than leaving it
-inside `App.java`, so it adds to what can be verified offline too.
+`Grib2Projection`, `Grib2MathUtil`, `Grib2ViewportMath`) went one step
+further than a same-file extraction, into their own files with zero
+external imports - see "No network access right now" above for why (it's
+what makes `run_pure_tests_offline.sh` possible at all). That's worth
+doing again for the next candidate: if a future pure extraction also
+turns out dependency-free, give it its own file the same way rather than
+leaving it inside `App.java`, so it adds to what can be verified offline
+too.
 
 When a piece of logic is worth testing but is tangled up in drawing code,
 real I/O, or mutable shared state: pull the decision/math into its own

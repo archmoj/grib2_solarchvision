@@ -2,15 +2,18 @@
 #
 # Runs grib2_solarchvision's dependency-free pure-function tests
 # (NumericDecodeHelpersTest, RingSelectionTest, Grib2TimeFormatTest,
-# Grib2DataDecodeTest, Grib2GeodesyTest, Grib2XmlUtilTest) with nothing but
-# a plain javac/java - no Gradle, no network, no Processing/Guava/Unidata.
-# See test/fallback-junit/README.md for why this exists and exactly what it
-# does and doesn't cover (short version: Grib2NumericCodec.java,
-# Grib2RingSelection.java, Grib2TimeFormat.java, Grib2DataDecode.java,
-# Grib2Geodesy.java and Grib2XmlUtil.java, the production files these tests
-# exercise, were deliberately written with zero external imports so this is
-# possible at all - everything else in App.java pulls in a dependency
-# graph that genuinely can't be vendored this way).
+# Grib2DataDecodeTest, Grib2GeodesyTest, Grib2XmlUtilTest,
+# Grib2ProjectionTest, Grib2MathUtilTest, Grib2ViewportMathTest) with
+# nothing but a plain javac/java - no Gradle, no network, no
+# Processing/Guava/Unidata. See test/fallback-junit/README.md for why this
+# exists and exactly what it does and doesn't cover (short version:
+# Grib2NumericCodec.java, Grib2RingSelection.java, Grib2TimeFormat.java,
+# Grib2DataDecode.java, Grib2Geodesy.java, Grib2XmlUtil.java,
+# Grib2Projection.java, Grib2MathUtil.java and Grib2ViewportMath.java, the
+# production files these tests exercise, were deliberately written with
+# zero external imports so this is possible at all - everything else in
+# App.java pulls in a dependency graph that genuinely can't be vendored
+# this way).
 #
 # Usage:
 #   ./test/run_pure_tests_offline.sh
@@ -56,7 +59,8 @@ echo "==> Compiling the dependency-free production classes"
   "$MAIN_SRC/Grib2Geodesy.java" \
   "$MAIN_SRC/Grib2XmlUtil.java" \
   "$MAIN_SRC/Grib2Projection.java" \
-  "$MAIN_SRC/Grib2MathUtil.java"
+  "$MAIN_SRC/Grib2MathUtil.java" \
+  "$MAIN_SRC/Grib2ViewportMath.java"
 
 echo "==> Compiling the pure-function tests"
 "$JAVAC_BIN" -encoding UTF-8 -cp "$BUILD_DIR" -d "$BUILD_DIR" \
@@ -67,7 +71,8 @@ echo "==> Compiling the pure-function tests"
   "$TEST_SRC/Grib2GeodesyTest.java" \
   "$TEST_SRC/Grib2XmlUtilTest.java" \
   "$TEST_SRC/Grib2ProjectionTest.java" \
-  "$TEST_SRC/Grib2MathUtilTest.java"
+  "$TEST_SRC/Grib2MathUtilTest.java" \
+  "$TEST_SRC/Grib2ViewportMathTest.java"
 
 echo "==> Running tests"
 set +e
