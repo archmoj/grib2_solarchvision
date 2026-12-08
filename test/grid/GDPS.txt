@@ -23,7 +23,6 @@ layers+=dewpoint
 layers+=depression
 layers+=spchum
 
-layers+=convpotenergy
 layers+=soiltemperature
 layers+=soilmoisture
 
