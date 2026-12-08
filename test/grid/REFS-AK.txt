@@ -6,43 +6,43 @@ step=3
 auto=PNG
 levels+=surface
 
-layers+=?drybulb
-layers+=?cloudcover
+layers+=drybulb
+layers+=cloudcover
 layers+=dirnorrad
 layers+=dirnoreff
 layers+=?relhum
-layers:=?windU
-layers:=?windV
+layers:=windU
+layers:=windV
 layers+=flowXmeanpressure
-layers:=?meanpressure
+layers:=meanpressure
 
-layers+=?dewpoint
+layers+=dewpoint
 layers+=?spchum
 
-layers+=?convpotenergy
-layers+=?surfhelicity
+layers+=convpotenergy
+layers+=surfhelicity
 layers+=?surfpressure
 layers+=?surflifted
 
 layers+=?preciprate
-layers+=?visibility
+layers+=visibility
 layers+=?depthsnow
-layers+=?snowaccum
-layers+=?watersnow
+layers+=snowaccum
+layers+=watersnow
 
-layers+=?rain
-layers+=?freezingrain
-layers+=?icepellets
-layers+=?snow
+layers+=rain
+layers+=freezingrain
+layers+=icepellets
+layers+=snow
 
-layers+=?cloudceiling
+layers+=cloudceiling
 layers+=?cloudtop
-layers+=?cloudhigh
-layers+=?cloudmiddle
-layers+=?cloudlow
+layers+=cloudhigh
+layers+=cloudmiddle
+layers+=cloudlow
 
-layers+=?soiltemperature
-layers+=?soilmoisture
+layers+=soiltemperature
+layers+=soilmoisture
 layers+=?ice
 layers+=?land
 
