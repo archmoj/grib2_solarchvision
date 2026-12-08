@@ -177,7 +177,7 @@ only mode that runs from a plain shell with no `xvfb-run` at all (see
 | `PDF` | A vector PDF of the rendered viewport | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) auto=PDF"` |
 | `GIF` | An animated GIF across the forecast window - the mechanism behind [Daily render videos](#daily-render-videos) (encoded to MP4 afterwards with `ffmpeg`, not kept as a GIF) | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) auto=GIF"` |
 | `XML` | Per-location sample export, the one described in [Output format](#output-format) | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/XML_config.txt)"` |
-| `PREFLIGHT` | NDJSON (newline-delimited JSON) availability report for this domain's optional layers - no image, no download of the layers themselves, just whether each one is currently publishing and, for RRFS, exactly where in its index it was found; see the comment at the top of [`App.java`'s `printPreflightReport()`](app/src/main/java/grib2_solarchvision/App.java) for the exact line shapes | `./gradlew run --args="domain=RRFS run=0 begin=0 end=6 step=6 levels+=surface layers+=?drybulb layers+=?convpotenergy auto=PREFLIGHT"` |
+| `PREFLIGHT` | NDJSON (newline-delimited JSON) availability report for this domain's optional layers - no image, no download of the layers themselves, just whether each one is currently publishing and, for RRFS/REFS, exactly where in its index it was found; see the comment at the top of [`App.java`'s `printPreflightReport()`](app/src/main/java/grib2_solarchvision/App.java) for the exact line shapes | `./gradlew run --args="domain=RRFS run=0 begin=0 end=6 step=6 levels+=surface layers+=?drybulb layers+=?convpotenergy auto=PREFLIGHT"` |
 
 Note that `PREFLIGHT`'s example above has no `xvfb-run` in front of
 it, unlike every other row - that's deliberate, not a typo: it's the
@@ -206,12 +206,15 @@ Once loaded the UI would look like this depending on the selected parameters:
 
 # Supported forecast models
 
-Ten domains are decoded today, from three operating centers -
+Eleven domains are decoded today, from three operating centers -
 Environment and Climate Change Canada's Canadian Meteorological
 Centre (CMC), NOAA's National Centers for Environmental Prediction
 (NCEP), and ECMWF. Each of CMC's and NOAA's pairs a global tier with
-a regional, higher-resolution one, and (except HRRR/RRFS) a
-deterministic run with an ensemble counterpart at the same tier:
+a regional, higher-resolution one, and (except HRRR/RRFS/REFS) a
+deterministic run with an ensemble counterpart at the same tier. REFS
+is itself counted once here but is actually four separate domains in
+`App.java`'s own table (`REFS-CONUS`/`REFS-AK`/`REFS-HI`/`REFS-PR`),
+the same four-region split RRFS's own predecessor used:
 
 | Domain | Full name | Center | Tier | Type | Resolution | Runs/day | This project's reach |
 |---|---|---|---|---|---|---|---|
@@ -224,6 +227,7 @@ deterministic run with an ensemble counterpart at the same tier:
 | GEFS | Global Ensemble Forecast System | NOAA/NCEP | Global | Ensemble | 0.25° (~25 km) | 4 (00/06/12/18Z) | 384 h (16 days) |
 | HRRR | High-Resolution Rapid Refresh | NOAA/NCEP | Regional (CONUS), convection-allowing | Deterministic | ~3 km | 24 (hourly) | 48 h (2 days) |
 | RRFS | Rapid Refresh Forecast System | NOAA/NCEP | Regional (CONUS), convection-allowing | Deterministic | ~3 km | 4 (00/06/12/18Z) | 84 h (3.5 days) |
+| REFS | RRFS Ensemble Forecast System | NOAA/NCEP | Regional (CONUS/AK/HI/PR), convection-allowing | Ensemble, 5 members (`mean` product only) | ~3 km | 4 (00/06/12/18Z) | 60 h (2.5 days) |
 | IFS | Integrated Forecasting System ("the European model") | ECMWF | Global | Deterministic (HRES) | 0.25° (~28 km) | 4 (00/06/12/18Z)\* | 360 h (15 days)\* |
 
 A few details worth knowing if you're working with this data:
@@ -288,6 +292,27 @@ A few details worth knowing if you're working with this data:
     (NOAA Service Change Notice SCN26-47/48) - this project's own NAM
     rows were removed the same day those URLs started 404ing
     permanently.
+-   **REFS is RRFS's ensemble companion** - NOAA Service Change
+    Notice SCN26-48, replacing HREF/SREF/HiresW. The real system
+    publishes eight product types per cycle (`mean`, `sprd`, `pmmn`,
+    `lpmm`, `avrg`, `prob`, `eas`, `ffri`); this project decodes only
+    `mean`, the one with plain scalar fields matching this project's
+    own layer model, the same restriction GEFS's single-member
+    decoding below applies for a different reason. **REFS carries no
+    solar-radiation or albedo fields at all** - confirmed against a
+    live field inventory, not an oversight - so every solar/albedo
+    layer in [`test/grid/REFS-CONUS.txt`](test/grid/REFS-CONUS.txt)
+    (and its AK/HI/PR siblings) is deliberately left `?`-optional and
+    shows as skipped rather than hidden. REFS also has no `f00` file
+    (RRFS does) and its precipitation accumulation is a rolling
+    1-hour window rather than cumulative-since-run-start like every
+    other domain here, which is why `precipitation` and
+    `flowXprecipitation` are left out of its grid files entirely
+    rather than risk an intermittent match against the wrong
+    forecast hour. See `App.java`'s `rrfsMatchLayerInIndex()` for the
+    REFS-specific field/level mapping (it shares RRFS's idx+byte-range
+    fetch mechanism almost field-for-field, soil-level naming being
+    the one exception).
 -   **GEFS is decoded, but currently as a single member, not the
     full 31-member ensemble** (30 perturbed plus 1 control, per
     NCEP/EMC's own GEFS documentation) **the real system publishes.**
@@ -314,7 +339,7 @@ A few details worth knowing if you're working with this data:
 # Other domains already wired in
 
 `App.java`'s own `DATA_allDomains` table carries well over a dozen
-further entries beyond the ten in the table above - not
+further entries beyond the eleven in the table above - not
 placeholders, several already have their own dedicated retrieval and
 decoding branches throughout the codebase (`getGrib2Link()`,
 `getGrib2Filename()`, and the setup/decode paths each special-case
@@ -358,10 +383,10 @@ in the same sense GDPS/GFS/HRRR are:
 -   **A further NOAA regional nest.** `RAP` (Rapid Refresh, HRRR's
     coarser and longer-reaching sibling) falls through to the same
     generic NOMADS retrieval path `GFS` and `HRRR` already use. It's
-    structurally ready the same way `RRFS` was before it was promoted
-    into the main table above, but hasn't yet been exercised and
-    confirmed the way the ten domains above have, so it stays out of
-    the "supported" table until it is.
+    structurally ready the same way `RRFS`/`REFS` were before they
+    were promoted into the main table above, but hasn't yet been
+    exercised and confirmed the way the eleven domains above have, so
+    it stays out of the "supported" table until it is.
 -   **NAM, retired; RRFS, its replacement, promoted into the main
     table above.** `NAM11` (Alaska/`awak3d`), `NAM12`
     (CONUS/`conusnest.hiresf`) and `NAM32` (North America/`awip32`)
