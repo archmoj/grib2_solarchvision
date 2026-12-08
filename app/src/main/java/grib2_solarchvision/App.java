@@ -3230,6 +3230,18 @@ public class App extends PApplet {
         else if (l == LAYER_surfhelicity) {
           return_txt += "&lev_3000-0_m_above_ground=on";
         }
+        // Added 2026-12-08: ULWRF/USWRF (solaruplong/solarupshort)
+        // were falling through to the generic "surface" default below,
+        // which does exist for both on GFS, but the CMC-style
+        // "_NTAtm" default row these 2 layers carry means "top of
+        // atmosphere" specifically, not surface - confirmed both are
+        // genuinely published at "top of atmosphere" too (NCEP's own
+        // canonical level string for this, per wgrib2's set_lev
+        // reference table), so without this case the layer would
+        // silently fetch the wrong (surface) field instead.
+        else if ((l == LAYER_solaruplong) || (l == LAYER_solarupshort)) {
+          return_txt += "&lev_top_of_atmosphere=on";
+        }
 
         else {
           if (h == 0) {

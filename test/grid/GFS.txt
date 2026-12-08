@@ -51,3 +51,5 @@ layers+=solardownshort
 layers+=solardownlong
 layers+=surfsensibleheat
 layers+=surflatentheat
+layers+=solaruplong
+layers+=solarupshort
