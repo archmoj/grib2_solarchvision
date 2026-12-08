@@ -61,9 +61,6 @@ public class App extends PApplet {
 
     if (passedArgs == null || passedArgs.length == 0) {
       passedArgs = new String[] {
-        //"domain=NAM11",
-        //"domain=NAM12",
-        //"domain=NAM32",
         //"domain=HRRR",
         //"domain=GFS",
         //"domain=GEFS",
@@ -345,11 +342,18 @@ public class App extends PApplet {
 
     { "GFS", "GFS", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "gfs", "0p25", "pgrb2", "25", "1", "1", "384" },
 
-    { "NAM11", "NAM11", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", "_ak.pl", "nam", "awak3d", "grib2", "11", "1", "3", "60" },
-
-    { "NAM12", "NAM12", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", "_conusnest.pl", "nam", "conusnest.hiresf", "grib2", "11", "1", "1", "60" },
-
-    { "NAM32", "NAM32", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", "_na.pl", "nam", "awip32", "grib2", "32", "1", "1", "84" },
+    // NAM11 (awak3d/Alaska), NAM12 (conusnest.hiresf) and NAM32 (awip32)
+    // removed 2026-12-08: NOAA retired the entire NAM model (all
+    // domains, per NOAA Service Change Notice SCN26-47) effective
+    // 2026-11-03 1200 UTC, replaced by RRFS. Every NAM NOMADS URL this
+    // app could build 404s permanently now, not just transiently - this
+    // isn't an optional layer that degrades gracefully, so there's
+    // nothing left to point these 3 domain rows at. See SCN26-48 for
+    // the RRFS replacement if these are ever reinstated against it -
+    // RRFS/REFS have no equivalent grib-filter CGI (https-only full
+    // 3km-resolution files per forecast hour, confirmed live on
+    // NOMADS's own data-sets table, 2026-12-06), so that would need new
+    // download/subsetting logic, not a parameter swap in these rows.
 
     { "RAP", "RAP", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "rap", "awp130pgrbf", "grib2", "13", "1", "1", "18" },
 
@@ -3046,13 +3050,6 @@ public class App extends PApplet {
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GFS")) {
         return_txt = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + ".t" + nf(DATA_ModelRun, 2) + "z." + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07] + "." + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + ".f" + nf(k, 3);
       }
-      else if (
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM11") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM12") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM32")
-      ) {
-        return_txt = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + ".t" + nf(DATA_ModelRun, 2) + "z." + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + nf(k, 2) + ".tm" + nf(DATA_ModelRun, 2) + "." + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
-      }
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GLWU")) {
         return_txt = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + ".t" + nf(DATA_ModelRun, 2) + "z." + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
       }
@@ -3071,14 +3068,12 @@ public class App extends PApplet {
       // GEFS's pgrb2s product carries the same TSOIL/SOILW pair at the
       // same 0-0.1 m below ground level as GFS - confirmed live on
       // gep01, 2026-12-06 - so it needs this same var override too.
-      // All 3 NAM products (awip32/conusnest.hiresf/awak3d) confirmed
-      // the same TSOIL/SOILW naming at the same depth, 2026-12-06.
+      // (The former 3rd case here, NAM's own matching override, was
+      // removed 2026-12-08 along with the NAM11/NAM12/NAM32 domain
+      // rows themselves - NOAA retired NAM entirely on 2026-11-03.)
       if ((l == LAYER_soilmoisture) && (
         DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GFS") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM11") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM12") ||
-        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("NAM32")
+        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")
       )) {
         return_txt += "&var_SOILW=on";
       }

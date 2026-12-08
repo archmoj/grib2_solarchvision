@@ -621,107 +621,13 @@ jobs:
         path: output/
         retention-days: 1
 
-  test-NAM11:
-    runs-on: ubuntu-latest
-    needs: build
-    env:
-      TZ: 'America/Toronto'
-
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v6
-
-    - name: Set up JDK
-      uses: actions/setup-java@v5
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-
-    - name: Download Build Artifacts
-      uses: actions/download-artifact@v7
-      with:
-        name: gradle-build-output
-        path: build/
-
-    - name: Test NAM11
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/NAM11.txt) debug=1"
-
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: NAM11-output
-        path: output/
-        retention-days: 1
-
-
-  test-NAM12:
-    runs-on: ubuntu-latest
-    needs: build
-    env:
-      TZ: 'America/Toronto'
-
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v6
-
-    - name: Set up JDK
-      uses: actions/setup-java@v5
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-
-    - name: Download Build Artifacts
-      uses: actions/download-artifact@v7
-      with:
-        name: gradle-build-output
-        path: build/
-
-    - name: Test NAM12
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/NAM12.txt) debug=1"
-
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: NAM12-output
-        path: output/
-        retention-days: 1
-
-
-  test-NAM32:
-    runs-on: ubuntu-latest
-    needs: build
-    env:
-      TZ: 'America/Toronto'
-
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v6
-
-    - name: Set up JDK
-      uses: actions/setup-java@v5
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-
-    - name: Download Build Artifacts
-      uses: actions/download-artifact@v7
-      with:
-        name: gradle-build-output
-        path: build/
-
-    - name: Test NAM32
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/NAM32.txt) debug=1"
-
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: NAM32-output
-        path: output/
-        retention-days: 1
-
+  # test-NAM11/test-NAM12/test-NAM32 removed 2026-12-08: NOAA retired
+  # the entire NAM model (all domains) effective 2026-11-03 1200 UTC
+  # (NOAA Service Change Notice SCN26-47), replaced by RRFS. Every NAM
+  # NOMADS URL this app could build now 404s permanently, so these 3
+  # jobs could only ever fail - removed along with the NAM11/NAM12/
+  # NAM32 domain rows themselves in App.java. See SCN26-48 for the
+  # RRFS replacement if these are ever reinstated against it.
 
   test-CanSIPS:
     runs-on: ubuntu-latest

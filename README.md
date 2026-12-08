@@ -274,14 +274,26 @@ in the same sense GDPS/GFS/HRRR are:
     DuLoup, GreatLakes, Maskinonge, Mip, Nicolet, Richelieu,
     RiveSudCanal, SaintFrancois) already have table rows prepared but
     are currently commented out pending further work.
--   **Further NOAA regional nests.** `NAM11` (Alaska), `NAM12`
-    (CONUS), `NAM32` (North America), and `RAP` (Rapid Refresh,
-    HRRR's coarser and longer-reaching sibling) fall through to the
-    same generic NOMADS retrieval path `GFS` and `HRRR` already use.
-    They're structurally ready the same way `GEFS` and ECMWF's `IFS`
-    are, but - like those two - haven't been exercised and confirmed
-    the way the seven domains above have, so they stay out of the
-    "supported" table until they are.
+-   **A further NOAA regional nest.** `RAP` (Rapid Refresh, HRRR's
+    coarser and longer-reaching sibling) falls through to the same
+    generic NOMADS retrieval path `GFS` and `HRRR` already use. It's
+    structurally ready the same way `GEFS` and ECMWF's `IFS` are, but
+    - like those two - hasn't been exercised and confirmed the way the
+    seven domains above have, so it stays out of the "supported" table
+    until it is.
+-   **NAM, retired.** `NAM11` (Alaska/`awak3d`), `NAM12`
+    (CONUS/`conusnest.hiresf`) and `NAM32` (North America/`awip32`)
+    were removed from the domain table entirely on 2026-12-08: NOAA
+    discontinued the whole NAM model, every domain, effective
+    2026-11-03 1200 UTC (NOAA Service Change Notice SCN26-47),
+    replaced by the Rapid Refresh Forecast System (RRFS, SCN26-48).
+    Every NAM NOMADS URL this app could build now 404s permanently,
+    not just transiently, so there was nothing left to point these 3
+    rows at. RRFS isn't a drop-in replacement if it's ever added:
+    it has no grib-filter CGI (https-only full 3km-resolution GRIB2
+    files per forecast hour, one per domain rather than one per
+    variable), so it would need new download/subsetting logic rather
+    than new rows in the existing table.
 
 # Post-processing
 
