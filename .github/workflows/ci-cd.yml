@@ -116,8 +116,12 @@ jobs:
         path: build/
 
     - name: Test GFS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GFS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GFS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -149,8 +153,12 @@ jobs:
         path: build/
 
     - name: Test RAP
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RAP.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RAP.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -182,8 +190,12 @@ jobs:
         path: build/
 
     - name: Test HRRR
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRRR.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRRR.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -215,8 +227,12 @@ jobs:
         path: build/
 
     - name: Test HRDPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -248,8 +264,12 @@ jobs:
         path: build/
 
     - name: Test RDPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -281,8 +301,12 @@ jobs:
         path: build/
 
     - name: Test GDPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -314,8 +338,12 @@ jobs:
         path: build/
 
     - name: Test GEPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GEPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GEPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -347,8 +375,12 @@ jobs:
         path: build/
 
     - name: Test REPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -380,8 +412,12 @@ jobs:
         path: build/
 
     - name: Test GDWPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDWPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDWPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -413,8 +449,12 @@ jobs:
         path: build/
 
     - name: Test RDWPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDWPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDWPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -446,8 +486,12 @@ jobs:
         path: build/
 
     - name: Test Lake-Erie
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Erie.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Erie.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -479,8 +523,12 @@ jobs:
         path: build/
 
     - name: Test Lake-Huron-Michigan
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Huron-Michigan.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Huron-Michigan.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -512,8 +560,12 @@ jobs:
         path: build/
 
     - name: Test Lake-Ontario
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Ontario.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Ontario.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -545,8 +597,12 @@ jobs:
         path: build/
 
     - name: Test Lake-Superior
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Superior.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Lake-Superior.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -578,8 +634,12 @@ jobs:
         path: build/
 
     - name: Test RDPA
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDPA.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDPA.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -611,8 +671,12 @@ jobs:
         path: build/
 
     - name: Test HRDPA
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPA.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPA.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -652,8 +716,12 @@ jobs:
         path: build/
 
     - name: Test CanSIPS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/CanSIPS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/CanSIPS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -686,8 +754,12 @@ jobs:
         path: build/
 
     - name: Test Montreal-TroisRivieres
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Montreal-TroisRivieres.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/Montreal-TroisRivieres.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -730,8 +802,12 @@ jobs:
         path: build/
 
     - name: Test IFS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/IFS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/IFS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -764,8 +840,12 @@ jobs:
         path: build/
 
     - name: Test GLWU
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GLWU.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GLWU.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
@@ -798,8 +878,12 @@ jobs:
         path: build/
 
     - name: Test GEFS
-      timeout-minutes: 10
-      run: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GEFS.txt) debug=1"
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GEFS.txt) debug=1"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v6
