@@ -6994,14 +6994,15 @@ public class App extends PApplet {
             float x0 = get_GRID_Mouse_X() - DATA_Viewport_Width / 2;
             float y0 = get_GRID_Mouse_Y() - DATA_Viewport_Height / 2;
 
-            float dx = x0 - DATA_Viewport_CenX;
-            float dy = y0 - DATA_Viewport_CenY;
-
-            float x1 = DATA_Viewport_CenX + dx * refZoom;
-            float y1 = DATA_Viewport_CenY + dy * refZoom;
-
-            DATA_Viewport_CenX += x0 - x1;
-            DATA_Viewport_CenY += y0 - y1;
+            // See Grib2ViewportMath.zoomedCenter()'s own doc comment -
+            // extracted from here unchanged, just moved out so the
+            // zoom-around-the-cursor math is callable (and tested)
+            // without a live mouse-wheel event.
+            float[] newCenter = Grib2ViewportMath.zoomedCenter(
+              DATA_Viewport_CenX, DATA_Viewport_CenY, x0, y0, refZoom
+            );
+            DATA_Viewport_CenX = newCenter[0];
+            DATA_Viewport_CenY = newCenter[1];
 
             DATA_Viewport_Zoom *= refZoom;
 
