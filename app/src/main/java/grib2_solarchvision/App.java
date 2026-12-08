@@ -7130,6 +7130,32 @@ public class App extends PApplet {
       }
     }
 
+    // Same pattern as the CMC block above, now confirmed on NOAA too -
+    // added 2026-12-08 after GEFS's own required-layer crash on
+    // cloudcover at f000 prompted a wider check. GFS's full pgrb2
+    // product at f000 (the analysis hour, before any forecast
+    // integration has elapsed to average a flux over) is missing
+    // DSWRF, DLWRF, SHTFL, LHTFL and ULWRF entirely - confirmed live
+    // against NCO's own f000 inventory page, 2026-12-08 - the same
+    // "averaged/accumulated field absent at analysis time" shape as
+    // APCP (the pre-existing precipitation layer) and the CMC/GEPS/
+    // REPS cases above. Not scoped to one domain: this is a property
+    // of the field category on NOAA's output in general, not a single
+    // product's quirk (unlike cloudcover below, which stays unfixed -
+    // see GEFS.txt). solarupshort (USWRF) is included even though
+    // GEFS itself never requests it (no TOA USWRF there at all, see
+    // GEFS.txt) - GFS/HRRR do request it and share the same f000 gap.
+    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
+      if ((DATA_allLayers[layerID] == LAYER_solardownshort) ||
+          (DATA_allLayers[layerID] == LAYER_solardownlong) ||
+          (DATA_allLayers[layerID] == LAYER_surfsensibleheat) ||
+          (DATA_allLayers[layerID] == LAYER_surflatentheat) ||
+          (DATA_allLayers[layerID] == LAYER_solaruplong) ||
+          (DATA_allLayers[layerID] == LAYER_solarupshort)) {
+        return true;
+      }
+    }
+
     return false;
 
   }
