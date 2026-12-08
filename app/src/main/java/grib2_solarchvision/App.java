@@ -2229,9 +2229,24 @@ public class App extends PApplet {
 
         String title = allDataTitles[Current_timeID][Current_layerID][Current_levelID][Current_memberID];
         if (title != null) {
-          if(id.equals("NOAA")) {
-            // adjust long titles
-            title = title.substring(0, title.indexOf("&left"));
+          if (id.equals("NOAA")) {
+            // adjust long titles - but not every NOAA title is the
+            // long "&leftlon=..."-suffixed form getGrib2Filename()
+            // builds. A forecast-hour-0 accumulative layer's title
+            // comes from FileStamp() instead (a short stamp like
+            // "20261207_GFS00Z_UGRD_Fhr000"), a failed optional
+            // layer's is STRING_undefined ("N/A"), and SHOP's is the
+            // raw DATA_Filename - none of those contain "&left", so
+            // indexOf returned -1 and substring(0, -1) threw
+            // StringIndexOutOfBoundsException (confirmed live on GFS,
+            // 2026-12-07: "Range [0, -1) out of bounds for length
+            // 31", a FileStamp()-length title). Only truncate when
+            // the marker is actually present; otherwise the title is
+            // already short and can be shown as-is.
+            int leftMarker = title.indexOf("&left");
+            if (leftMarker >= 0) {
+              title = title.substring(0, leftMarker);
+            }
           }
 
           attribution += " | " + title;
