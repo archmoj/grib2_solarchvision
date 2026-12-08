@@ -1534,6 +1534,48 @@ public class App extends PApplet {
   String[] downloadList;
   String[] postprocessList;
 
+  // Console progress bar, added 2026-12-08 - one per phase
+  // (downloading, then post-processing), driven from the same
+  // progressID/downloadList.length/postprocessList.length state the
+  // existing on-canvas rect() bar already uses just above in draw(),
+  // so there's no separate counting logic to keep in sync. This is
+  // for the console (every headless/CI xvfb-run and every GUI run
+  // alike - there's no reason to withhold it from GUI mode just
+  // because it also has the pixel bar) - deliberately left
+  // interleaved with the existing per-item println() calls in
+  // DOWNLOAD_DATA_GRID()/POST_PROCESS_WIND_AND_SOLAR() rather than
+  // gating those behind debug=1, per discussion. Each tick is its
+  // own complete println() line, never a \r-redrawn one, so it can't
+  // come out torn or garbled when other output lands between ticks -
+  // a real risk with CI log viewers, which often don't handle \r the
+  // way a live terminal does.
+  static final String PROGRESS_BAR_RULER =
+    ".........|.........|.........|.........|.........|.........|.........|.........|.........|.........|";
+  int DATA_ProgressLastTickDownload = -1;
+  int DATA_ProgressLastTickPostprocess = -1;
+
+  void progressBarHeader (String label) {
+    println(label);
+    println("       10%       20%       30%       40%       50%       60%       70%       80%       90%       100%");
+    println(PROGRESS_BAR_RULER);
+  }
+
+  // Builds one 100-character line: the first `percent` characters
+  // become '#' (progress "eaten into" the ruler so far), the rest is
+  // left as the original ruler text, so every printed tick still
+  // lines up under the header's percent markers above it.
+  String progressBarLine (int percent) {
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < percent; i++) {
+      sb.append('#');
+    }
+    sb.append(PROGRESS_BAR_RULER.substring(percent));
+    return sb.toString();
+  }
+
   public void setup () {
     // Must run here, not in the static parseArgs() that originally
     // set DATA_numLayers - this calls getGrib2Filename()/getGrib2Link()
@@ -1667,13 +1709,37 @@ public class App extends PApplet {
 
       if (DATA_Downloaded == false) {
         if ((progressID >= 0) && (progressID < downloadList.length)) {
+          if (progressID == 0) {
+            DATA_ProgressLastTickDownload = -1;
+            progressBarHeader("Downloading (" + downloadList.length + " item(s)):");
+          }
+
           DOWNLOAD_DATA_GRID(progressID);
+
+          int completed = progressID + 1;
+          int percent = (downloadList.length > 0) ? (completed * 100) / downloadList.length : 100;
+          if (percent > DATA_ProgressLastTickDownload) {
+            println(progressBarLine(percent));
+            DATA_ProgressLastTickDownload = percent;
+          }
         }
       }
       else if (DATA_Postprocessed == false) {
         if ((progressID >= 0) && (progressID < postprocessList.length)) {
+          if (progressID == 0) {
+            DATA_ProgressLastTickPostprocess = -1;
+            progressBarHeader("Post-processing (" + postprocessList.length + " item(s)):");
+          }
+
           SCALE_PERCENT_LAYERS_ECMWF();
           POST_PROCESS_WIND_AND_SOLAR(progressID);
+
+          int completed = progressID + 1;
+          int percent = (postprocessList.length > 0) ? (completed * 100) / postprocessList.length : 100;
+          if (percent > DATA_ProgressLastTickPostprocess) {
+            println(progressBarLine(percent));
+            DATA_ProgressLastTickPostprocess = percent;
+          }
         }
       }
       progressID++;
