@@ -44,7 +44,15 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
 - **ECMWF**, for publishing IFS openly through its own open-data
   program.
 - The **[Processing Foundation](https://processingfoundation.org/)**,
-  for the language and platform this application is written in.
+  for the language and platform this application is written in, and
+  the **[JogAmp](https://jogamp.org/)** community, whose JOGL library
+  Processing's own P2D/P3D renderer runs on under the hood.
+- **Patrick Meister (Extrapixel)**, for the
+  **[gifAnimation](https://github.com/extrapixel/gif-animation)**
+  Processing library this project's own GIF export (`GifMaker`)
+  depends on, **Kevin Weiner**, for the `GIFEncoder`/`GIFDecoder`
+  classes it's built on, and **Jerome Saint-Clair**, for porting the
+  library to Processing 3.x.
 - **UCAR (University Corporation for Atmospheric Research)** and its
   **[Unidata](https://www.unidata.ucar.edu/)** program, for
   publishing the GRIB2 decoding dependencies this project builds
@@ -52,9 +60,20 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   JPEG2000 (`ucar.jpeg.jj2000`) libraries used to decode
   AEC- and JPEG2000-compressed GRIB2 messages - through their own
   Maven repository (`artifacts.unidata.ucar.edu`), free of charge.
+- **[JNA (Java Native Access)](https://github.com/java-native-access/jna)**,
+  the community project behind the native-interop library UCAR's own
+  `libaec-jna` is itself built on, for the AEC decompression support
+  above.
+- **[SLF4J](https://www.slf4j.org/)**, for the logging facade the
+  Unidata grib/netCDF dependencies above require at runtime.
 - **[Java](https://dev.java/)**, the **[OpenJDK](https://openjdk.org/)**
   community, and **[Gradle](https://gradle.org/)**, for the runtime
   and build tooling this project's own Java/Gradle port runs on.
+- **The [JUnit](https://junit.org/junit5/) team**, for JUnit 5
+  (JUnit Jupiter) and the JUnit Platform this project's test suite
+  is built on, and **the [JaCoCo](https://www.jacoco.org/jacoco/)
+  team**, for the code-coverage tool its own coverage reporting
+  (`./gradlew jacocoTestReport`) runs on.
 - **[GitHub](https://github.com/)** and
   **[GitHub Actions](https://github.com/features/actions)**, for
   hosting this repository and running its export, render, and test
