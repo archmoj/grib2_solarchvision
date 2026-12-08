@@ -2776,6 +2776,44 @@ public class App extends PApplet {
     }
   }
 
+  // Plain HttpClient GET + split-on-newline, built for exactly one
+  // caller: printPreflightReport()'s RRFS branch, which cannot use
+  // Processing's own loadStrings() the way the real RRFS fetch path
+  // (dropOptionalLayersUnavailableForThisDomain() and the main
+  // per-layer fetch loop) safely does. Confirmed live, not just by
+  // inspection: a bare `new App()` that never went through
+  // PApplet.main()'s real sketch lifecycle - exactly what
+  // auto=PREFLIGHT's headless bypass in main() creates - throws
+  // "RuntimeException: Files must be loaded inside setup() or after
+  // it has been called." the instant loadStrings() is called, before
+  // it even attempts the network request (reproduced directly against
+  // a bare PApplet instance to confirm root cause). probeUrlExists()
+  // just above never hit this because java.net.http.HttpClient has no
+  // such lifecycle gate - this method gives the RRFS idx-fetch path
+  // that same lifecycle-independence, deliberately not touched in the
+  // two production call sites, which keep using loadStrings() since
+  // they run after a real setup() and have already shipped working.
+  String[] fetchTextLinesOverHttp (String url) {
+    try {
+      HttpClient client = HttpClient.newHttpClient();
+
+      HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create(url))
+        .GET()
+        .build();
+
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200) {
+        return new String[0];
+      }
+
+      return split(response.body(), '\n');
+    }
+    catch (Exception e) {
+      return new String[0];
+    }
+  }
+
   // RRFS's field-matching logic against one already-loaded NOAA .idx
   // file's lines (format and every VAR/LEVEL/FCST mapping documented at
   // this method's one call site in the main per-layer fetch loop, and
@@ -3008,7 +3046,11 @@ public class App extends PApplet {
                   String[] indexLines = prev_indexLines;
                   if (!prev_indexLink.equals(indexLink)) {
                     prev_indexLink = indexLink;
-                    indexLines = loadStrings(indexLink);
+                    // fetchTextLinesOverHttp(), not loadStrings() -
+                    // see that method's own comment: loadStrings()
+                    // throws on the bare, lifecycle-less App instance
+                    // this report runs on (confirmed live).
+                    indexLines = fetchTextLinesOverHttp(indexLink);
                     prev_indexLines = indexLines;
                   }
 
