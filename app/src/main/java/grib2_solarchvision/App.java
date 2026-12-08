@@ -2976,52 +2976,79 @@ public class App extends PApplet {
           }
 
           for (int levelID = 0; levelID < DATA_allLevels.length; levelID++) {
-            boolean available = false;
-            String foundUrl = "";
-            long foundOffset = -1;
-            long foundLength = -1;
+            // Each layer/level probe gets its own try/catch rather
+            // than one try around the whole function (as this
+            // originally shipped) - once this report started being
+            // asked to probe every known layer against every domain,
+            // including combinations that were never curated by hand
+            // (a layer genuinely meaningless for a given domain, an
+            // unmapped name, a malformed URL from an edge case
+            // combination), one throw could no longer be allowed to
+            // abort the rest of the domain's report. A failed probe
+            // is printed as its own entry with an "error" field and
+            // available=false, same as a routine miss, and the loop
+            // moves on. exitCode is only ever set non-zero now by the
+            // outer catch below, which is left in place purely for
+            // whatever happens before this loop even starts (the
+            // header line, the domain lookup) - a failure there means
+            // the report never produced anything meaningful at all,
+            // unlike a single bad layer/level combination.
+            try {
+              boolean available = false;
+              String foundUrl = "";
+              long foundOffset = -1;
+              long foundLength = -1;
 
-            for (int hour : probeHours) {
-              DATA_ModelTime = hour;
-              DATA_Filename = getGrib2Filename(hour, DATA_allLayers[layerID], DATA_allLevels[levelID]);
+              for (int hour : probeHours) {
+                DATA_ModelTime = hour;
+                DATA_Filename = getGrib2Filename(hour, DATA_allLayers[layerID], DATA_allLevels[levelID]);
 
-              if (isRRFS) {
-                String indexLink = getGrib2Link() + ".idx";
-                String[] indexLines = prev_indexLines;
-                if (!prev_indexLink.equals(indexLink)) {
-                  prev_indexLink = indexLink;
-                  indexLines = loadStrings(indexLink);
-                  prev_indexLines = indexLines;
+                if (isRRFS) {
+                  String indexLink = getGrib2Link() + ".idx";
+                  String[] indexLines = prev_indexLines;
+                  if (!prev_indexLink.equals(indexLink)) {
+                    prev_indexLink = indexLink;
+                    indexLines = loadStrings(indexLink);
+                    prev_indexLines = indexLines;
+                  }
+
+                  long[] match = rrfsMatchLayerInIndex(DATA_allLayers[layerID], indexLines);
+                  if (match[0] >= 0) {
+                    available = true;
+                    foundUrl = getGrib2Link();
+                    foundOffset = match[0];
+                    foundLength = match[1];
+                    break;
+                  }
                 }
-
-                long[] match = rrfsMatchLayerInIndex(DATA_allLayers[layerID], indexLines);
-                if (match[0] >= 0) {
+                else if (probeUrlExists(getGrib2Link())) {
                   available = true;
                   foundUrl = getGrib2Link();
-                  foundOffset = match[0];
-                  foundLength = match[1];
                   break;
                 }
               }
-              else if (probeUrlExists(getGrib2Link())) {
-                available = true;
-                foundUrl = getGrib2Link();
-                break;
-              }
-            }
 
-            JSONObject entry = new JSONObject();
-            entry.setString("name", DATA_layerNames[layerID]);
-            entry.setString("level", DATA_levelNames[levelID]);
-            entry.setBoolean("available", available);
-            if (available) {
-              entry.setString("url", foundUrl);
-              if (isRRFS) {
-                entry.setLong("byteStart", foundOffset);
-                entry.setLong("byteLength", foundLength);
+              JSONObject entry = new JSONObject();
+              entry.setString("name", DATA_layerNames[layerID]);
+              entry.setString("level", DATA_levelNames[levelID]);
+              entry.setBoolean("available", available);
+              if (available) {
+                entry.setString("url", foundUrl);
+                if (isRRFS) {
+                  entry.setLong("byteStart", foundOffset);
+                  entry.setLong("byteLength", foundLength);
+                }
               }
+              println(entry.format(-1)); // one compact line per layer/level, as requested
             }
-            println(entry.format(-1)); // one compact line per layer/level, as requested
+            catch (Exception e) {
+              JSONObject entry = new JSONObject();
+              entry.setString("name", DATA_layerNames[layerID]);
+              entry.setString("level", DATA_levelNames[levelID]);
+              entry.setBoolean("available", false);
+              entry.setString("error", String.valueOf(e.getMessage()));
+              println(entry.format(-1));
+            }
           }
         }
 
@@ -3030,6 +3057,11 @@ public class App extends PApplet {
       }
     }
     catch (Exception e) {
+      // Only reached by a failure before/around the per-layer loop
+      // itself (e.g. Current_domainID never resolved) - a real,
+      // report-wide failure, unlike a single bad layer/level
+      // combination above, which is why this is the one case that
+      // still sets a non-zero exit code.
       JSONObject error = new JSONObject();
       error.setString("error", String.valueOf(e.getMessage()));
       println(error.format(-1));

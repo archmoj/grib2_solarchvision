@@ -1,0 +1,115 @@
+name: Preflight Layer Availability Report
+
+# auto=PREFLIGHT (App.java's printPreflightReport(), added 2026-12-08)
+# never opens a window - it returns from the static main() before
+# PApplet.main() is ever called - so unlike every test-* job in
+# ci-cd.yml, these steps do NOT use xvfb-run at all. That is
+# deliberate, not an oversight: this workflow is also the first real,
+# live check that auto=PREFLIGHT genuinely needs no display, something
+# that could previously only be verified by reading the code.
+#
+# Scope, per discussion: grib2 domains only (the SHOP/Montreal-
+# TroisRivieres-* CSV station domains are excluded - auto=PREFLIGHT's
+# probing assumptions haven't been verified against that code path
+# yet), hours 0 and 6 only (begin=0/end=6/step=6, below), surface
+# level only, one matrix job rather than one job per domain, manual
+# trigger only (no schedule) - this probes NOAA/CMC/ECMWF servers with
+# a lot of small requests per domain once "almost all layers" are
+# asked for, so it runs only when someone actually wants the report,
+# not on every push.
+#
+# Most domains below are commented out, same convention App.java's own
+# static main() default-args block already uses for picking which
+# domain to run locally - uncomment any you want included in a given
+# run. RRFS and GEFS are the only two domains with real "?"-optional
+# layers in their existing test/grid/*.txt today, so they're the only
+# two where this currently reports anything other than "available":
+# true for every layer - left active by default for that reason.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    env:
+      TZ: 'America/Toronto'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        domain:
+          - RRFS
+          - GEFS
+          # - CanSIPS
+          # - GEPS
+          # - REPS
+          # - GDPS
+          # - RDPS
+          # - HRDPS
+          # - GDWPS
+          # - Lake-Erie
+          # - Lake-Huron-Michigan
+          # - Lake-Ontario
+          # - Lake-Superior
+          # - RDWPS
+          # - RDPA
+          # - HRDPA
+          # - IFS            # not CMC/NOAA - prints one "not applicable" note line, zero HTTP calls
+          # - GFS
+          # - RAP
+          # - HRRR
+          # - GLWU
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
+
+    - name: Make Gradle Wrapper Executable
+      run: chmod +x gradlew
+
+    # gen_preflight_args.py reads App.java itself to build the "every
+    # fetched layer, all forced optional" args line - see that
+    # script's own docstring for exactly which layers it includes and
+    # why. Its warnings (a layer it couldn't classify, etc.) go to
+    # stderr, so stdout here is always just the clean args line.
+    - name: Generate preflight args for ${{ matrix.domain }}
+      run: |
+        ARGS="$(python3 .github/scripts/gen_preflight_args.py ${{ matrix.domain }})"
+        echo "ARGS=$ARGS" >> "$GITHUB_ENV"
+        echo "Generated args:"
+        echo "$ARGS"
+
+    # No xvfb-run - see the note at the top of this file. The NDJSON
+    # report lines are the only "{"-prefixed lines this ever prints
+    # (everything else - Gradle's own output, the app's startup
+    # println()s - doesn't start a line with "{"), so splitting them
+    # out below doesn't depend on exact line ordering or Gradle's
+    # own formatting, only on that one shared property of every
+    # report line printPreflightReport() emits.
+    - name: Run preflight check for ${{ matrix.domain }}
+      run: ./gradlew run --args="${{ env.ARGS }}" | tee preflight-raw-${{ matrix.domain }}.log
+
+    - name: Extract NDJSON report
+      run: |
+        grep '^{' preflight-raw-${{ matrix.domain }}.log > preflight-${{ matrix.domain }}.ndjson
+        echo "### Preflight report: ${{ matrix.domain }}" >> "$GITHUB_STEP_SUMMARY"
+        echo '```json' >> "$GITHUB_STEP_SUMMARY"
+        cat preflight-${{ matrix.domain }}.ndjson >> "$GITHUB_STEP_SUMMARY"
+        echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload preflight report
+      uses: actions/upload-artifact@v6
+      with:
+        name: preflight-${{ matrix.domain }}
+        path: preflight-${{ matrix.domain }}.ndjson
+        retention-days: 7
