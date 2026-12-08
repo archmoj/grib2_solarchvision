@@ -7090,20 +7090,31 @@ public class App extends PApplet {
         return true;
       }
 
-      // GEPS/REPS (ensemble products) don't compute surface flux
-      // diagnostics at hour 0 (the raw ensemble IC, before any model
-      // integration has elapsed to average over) - confirmed absent
-      // live on both, 2026-12-08 (GEPS: 84-file PT000H directory, no
-      // SHTFL/LHTFL; REPS: 71-file PT000H directory, same). Both
-      // first appear at PT003H. The deterministic domains (GDPS/RDPS/
-      // HRDPS) DO publish real hour-0 data for these two fields
-      // (confirmed live the same day), so this is scoped to GEPS/REPS
-      // only, not a blanket CMC rule - a blanket rule would zero-fill
-      // real data on those 3 domains instead of fetching it.
+      // GEPS/REPS (ensemble products) don't compute surface flux or
+      // TOA-radiation diagnostics at hour 0 (the raw ensemble IC,
+      // before any model integration has elapsed to average over) -
+      // confirmed absent live on both, 2026-12-08 (GEPS: 84-file
+      // PT000H directory, no SHTFL/LHTFL; REPS: 71-file PT000H
+      // directory, no SHTFL/LHTFL/ULWRF). All first appear at PT003H
+      // (also confirmed live). The deterministic domains (GDPS/RDPS/
+      // HRDPS) DO publish real hour-0 data for SHTFL/LHTFL (confirmed
+      // live the same day; GDPS's own ULWRF_NTAtm is hourly too, see
+      // the PT000H/PT001H/PT002H checks above), so this is scoped to
+      // GEPS/REPS only, not a blanket CMC rule - a blanket rule would
+      // zero-fill real data on those 3 domains instead of fetching
+      // it. solaruplong is REPS-only here since GEPS doesn't request
+      // it at all (GEPS publishes no TOA-level radiation field,
+      // period - see its own per-layer override block above).
       if ((DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) ||
           (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS"))) {
         if ((DATA_allLayers[layerID] == LAYER_surfsensibleheat) ||
             (DATA_allLayers[layerID] == LAYER_surflatentheat)) {
+          return true;
+        }
+      }
+
+      if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
+        if (DATA_allLayers[layerID] == LAYER_solaruplong) {
           return true;
         }
       }
