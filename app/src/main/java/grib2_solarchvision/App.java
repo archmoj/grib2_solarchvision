@@ -6653,7 +6653,28 @@ public class App extends PApplet {
                       }
                     }
 
-                    if (FlowXMeanPressure_layerID != -1) {
+                    // Bug fix 2026-12-08: each of these 3 blocks used to
+                    // check only its own FlowX*_layerID != -1, never the
+                    // *source* layer (MeanPressure/Precipitation/
+                    // DirectEffect_layerID) it reads from - crashed live
+                    // (ArrayIndexOutOfBoundsException, "Index -1 out of
+                    // bounds") the first time a domain's grid file
+                    // requested flowXprecipitation as a required layer
+                    // while the raw precipitation it's derived from was
+                    // optional and genuinely unavailable (REFS-AK: its
+                    // "mean" product has no f00/hour-0 file at all, and
+                    // this app deliberately never matches APCP for REFS
+                    // at any hour - see rrfsMatchLayerInIndex()'s own
+                    // comment - so Precipitation_layerID stayed -1 the
+                    // whole run while FlowXPrecipitation_layerID, a
+                    // required layer, did not). FlowXOnly above doesn't
+                    // need this - it only reads WindU_layerID's title,
+                    // and the whole run_wind block it's inside is
+                    // already gated on WindU_layerID/WindV_layerID both
+                    // being valid. These 3 are the ones that read a
+                    // *different*, independently-optional layer's data
+                    // by name, so each needs its own explicit check.
+                    if ((FlowXMeanPressure_layerID != -1) && (MeanPressure_layerID != -1)) {
                       allDataValues[timeID][FlowXMeanPressure_layerID][levelID][memberID][q] = allDataValues[timeID][MeanPressure_layerID][levelID][memberID][q];
                       if (q == 0) {
                         allDataTitles[timeID][FlowXMeanPressure_layerID][levelID][memberID] = allDataTitles[timeID][MeanPressure_layerID][levelID][memberID];
@@ -6661,7 +6682,7 @@ public class App extends PApplet {
                       }
                     }
 
-                    if (FlowXPrecipitation_layerID != -1) {
+                    if ((FlowXPrecipitation_layerID != -1) && (Precipitation_layerID != -1)) {
                       allDataValues[timeID][FlowXPrecipitation_layerID][levelID][memberID][q] = allDataValues[timeID][Precipitation_layerID][levelID][memberID][q];
                       if (q == 0) {
                         allDataTitles[timeID][FlowXPrecipitation_layerID][levelID][memberID] = allDataTitles[timeID][Precipitation_layerID][levelID][memberID];
@@ -6669,7 +6690,7 @@ public class App extends PApplet {
                       }
                     }
 
-                    if (FlowXDirectEffect_layerID != -1) {
+                    if ((FlowXDirectEffect_layerID != -1) && (DirectEffect_layerID != -1)) {
                       allDataValues[timeID][FlowXDirectEffect_layerID][levelID][memberID][q] = allDataValues[timeID][DirectEffect_layerID][levelID][memberID][q];
                       if (q == 0) {
                         allDataTitles[timeID][FlowXDirectEffect_layerID][levelID][memberID] = allDataTitles[timeID][DirectEffect_layerID][levelID][memberID];
