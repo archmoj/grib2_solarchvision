@@ -1,11 +1,17 @@
 # Tar Delivery Conventions (for Claude-produced change tars)
 
+> Rewritten 2026-12-07 for standalone use. This doc used to describe
+> `solarchvision_bim`'s conventions (`grib2_solarchvision` was vendored
+> there as a plain copy at the time). `vendor/grib2_solarchvision` is
+> now a git submodule pointed at *this* repo, so tar delivery happens
+> here directly instead.
+
 When Claude delivers changes to this repo as `.tar.gz` files (instead
 of committing directly), they're meant to be consumed by
-`apply-tars.sh` (referred to elsewhere as `quick-commit-downloded-
-tars.sh`), run from inside a `solarchvision_bim` checkout. This doc
-exists so the convention survives even when the session that
-established it doesn't.
+`quick-commit-downloded-tars.sh` (at this repo's own root; also called
+`apply-tars.sh` elsewhere), run from inside a `grib2_solarchvision`
+checkout. This doc exists so the convention survives even when the
+session that established it doesn't.
 
 ## What the script actually does
 
@@ -24,62 +30,47 @@ wrong:
 
 1. **No wrapper folder, ever.** Because there's no
    `--strip-components`, every path inside the tar is extracted
-   exactly as given, relative to the `solarchvision_bim` repo root.
-   A tar containing `solarchvision_bim/.github/workflows/foo.yml`
-   extracts to `solarchvision_bim/solarchvision_bim/.github/...` —
-   wrong. It must contain `.github/workflows/foo.yml` directly at the
+   exactly as given, relative to this repo's root. A tar containing
+   `grib2_solarchvision/app/src/main/java/grib2_solarchvision/Foo.java`
+   extracts to
+   `app/src/main/java/grib2_solarchvision/grib2_solarchvision/app/...`
+   — wrong. It must contain
+   `app/src/main/java/grib2_solarchvision/Foo.java` directly at the
    tar's own top level.
 2. **The tar's filename is a real commit message**, not a label. Name
-   it accordingly (e.g. `fix-repair-domains-cancelled-check.tar.gz`,
+   it accordingly (e.g. `fix-lambert-conformal-getixiy-wraparound.tar.gz`,
    not `changes.tar.gz` or `update.tar.gz`).
 3. **`git add -A` stages the whole tree**, not just what the tar
    added. The script's clean-tree check protects against stray
    uncommitted work, but it does *not* stop two unrelated changes
    from landing in one commit if they're bundled in the same tar on
-   purpose or by accident — that's the actual reason to split tars at
-   all, not just a style preference.
+   purpose or by accident — split tars when a change has more than one
+   independently-reviewable concern.
 
-## Why vendor and non-vendor changes get split
+## This repo's relationship to solarchvision_bim's vendor copy
 
-`vendor/grib2_solarchvision` is a vendored copy of a separate upstream
-project, even though it isn't wired up as an actual git submodule in
-this checkout. Keeping its changes in their own tar — and therefore
-their own commit — keeps that history separable from
-`solarchvision_bim`'s own, the same way a submodule bump would be its
-own commit rather than folded into unrelated repo-root work.
+`solarchvision_bim` (a sibling project) pins `vendor/grib2_solarchvision`
+as a git submodule at one commit of *this* repo — it no longer tracks
+this repo's files directly, and hasn't since the submodule conversion.
+A commit landed here via this script does **not** automatically show
+up there. Picking it up on that side is a separate, explicit
+pointer-bump commit, not a tar:
 
-**Both tars still use full `solarchvision_bim`-root-relative paths.**
-The vendor tar's entries still start with `vendor/grib2_solarchvision/
-...` — never stripped down to a path relative to the vendor subtree
-itself — because the script always extracts relative to
-`solarchvision_bim`'s own root (`$REPO_ROOT` above), not to any
-subdirectory.
-
+```sh
+# from solarchvision_bim's own repo root
+cd vendor/grib2_solarchvision
+git fetch origin
+git checkout <new-commit-sha>   # or: git checkout origin/master
+cd ../..
+git add vendor/grib2_solarchvision
+git commit -m "bump-vendor-grib2_solarchvision-to-<short-sha>"
 ```
-# Non-vendor change (repo root)
-tar -czf repo-root-change.tar.gz \
-  .github/workflows/xml-export.yml \
-  docs/xml-export-ci-strategy.md
-
-# Vendor change (separate tar, same repo-root-relative path style)
-tar -czf vendor-change.tar.gz \
-  vendor/grib2_solarchvision/doc/xml-export-domain-ranges.md
-```
-
-Both commands are run from `solarchvision_bim`'s own repo root. If a
-single piece of work touches both a vendor file and a non-vendor file
-(rare, but it happens — e.g. a workflow change paired with a vendor
-doc update), it still goes out as two tars, delivered together, so
-they land as two separate, independently-reviewable commits rather
-than one that mixes concerns.
 
 ## Checklist before sending a tar
 
-- [ ] No wrapper folder — every path starts directly at
-      `solarchvision_bim`'s own root (`.github/...`, `vendor/...`,
-      `docs/...`, `src/...`, etc.)
-- [ ] Vendor (`vendor/grib2_solarchvision/...`) and non-vendor paths
-      are in separate tars, not mixed in one
+- [ ] No wrapper folder — every path starts directly at this repo's
+      own root (`app/...`, `doc/...`, `test/...`,
+      `.github/...`, etc.)
 - [ ] The filename itself reads as a real commit message
 - [ ] `tar -tzf` the result and check the listed paths before sending,
       not just the command that built it
