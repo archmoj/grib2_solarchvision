@@ -14,3 +14,10 @@ layers:=windV
 layers+=flowXmeanpressure
 layers:=meanpressure
 layers+=precipitation
+
+layers+=relhum
+layers+=spchum
+
+layers+=convpotenergy
+layers+=soiltemperature
+layers+=soilmoisture
