@@ -7,13 +7,18 @@ name: Multi-Model Forecast XML Export
 # hardcoded to run=00Z rather than detecting the cycle dynamically.
 #
 # export-domains is a single matrix job covering every domain (GEPS,
-# REPS, GDPS, RDPS, HRDPS, GFS, HRRR) - domain is just another field
-# on each matrix entry, alongside begin/end/step, rather than giving
-# each domain its own near-identical job (checkout/setup-JDK/
-# download-build-artifact/export/upload, repeated seven times with
+# REPS, GDPS, RDPS, HRDPS, GFS, HRRR, RRFS, IFS) - domain is just
+# another field on each matrix entry, alongside begin/end/step, rather
+# than giving each domain its own near-identical job (checkout/setup-
+# JDK/download-build-artifact/export/upload, repeated nine times with
 # only the domain name and ranges differing). Collapsing them this
 # way means a one-line change to the matrix adds or adjusts a range
-# without touching any step definition.
+# without touching any step definition. REFS (RRFS's ensemble
+# companion, four separate regional domains - CONUS/AK/HI/PR) is
+# deliberately left out of this matrix for now: it would roughly
+# double this workflow's own job count on its own at RRFS's own
+# hourly density, so it's being held back as a follow-up rather than
+# folded in alongside RRFS/IFS.
 #
 # Every entry runs its own one-shot "domain=X begin=Y end=Z step=W"
 # export and uploads it as its own uniquely-named artifact
@@ -22,7 +27,7 @@ name: Multi-Model Forecast XML Export
 # collect-all-models downloads every "*-xml-output*" artifact and
 # merges them per location, regardless of how many there are or
 # which domain each came from. Because it's one job, GitHub marks
-# export-domains failed if even a single one of its 156 instances
+# export-domains failed if even a single one of its 216 instances
 # fails - so collect-all-models sets if: !cancelled() (see its own
 # comment) to still run and merge whatever did succeed, rather than
 # being skipped outright and losing every domain's output over one
@@ -93,166 +98,244 @@ jobs:
     needs: build
     strategy:
       fail-fast: false
+      # Sorted by begin hour, domains alphabetical within each shared hour
+      # (not grouped block-by-domain the way this list used to read) -
+      # so GitHub dispatches every domain's own early-hour chunks before
+      # any domain's later ones, spreading load across CMC/NOAA/ECMWF's
+      # own servers gradually as the run progresses, rather than hitting
+      # one site hard with an entire domain's worth of requests in a
+      # row (e.g. all 32 of GEPS's own chunks back to back) before
+      # moving to the next. solarchvision_bim's own xml-export.yml -
+      # adopted from this one - carries this exact same ordering in its
+      # own externalized .github/scripts/xml_export_matrix.json, kept
+      # byte-identical in content to the list below, just as JSON there
+      # instead of inline here.
+      #
+      # Per-domain reach/step and how each was verified (MSC Datamart,
+      # NOAA NOMADS, ECMWF open-data, live field inventories) used to be
+      # a comment above each domain's own block here - with every domain
+      # now interleaved by hour instead of grouped, that commentary
+      # lives in doc/xml-export-domain-ranges.md instead, where it can
+      # stay next to the full table rather than scattered across up to
+      # 43 lines per domain.
       matrix:
         range:
-          # GEPS: 6-384, mixed step (3h to 192, then 6h) - confirmed live on MSC Datamart.
-          - { domain: GEPS , begin: 6  , end: 12 , step: 3 }
-          - { domain: GEPS , begin: 15 , end: 21 , step: 3 }
-          - { domain: GEPS , begin: 24 , end: 30 , step: 3 }
-          - { domain: GEPS , begin: 33 , end: 39 , step: 3 }
-          - { domain: GEPS , begin: 42 , end: 48 , step: 3 }
-          - { domain: GEPS , begin: 51 , end: 57 , step: 3 }
-          - { domain: GEPS , begin: 60 , end: 66 , step: 3 }
-          - { domain: GEPS , begin: 69 , end: 75 , step: 3 }
-          - { domain: GEPS , begin: 78 , end: 84 , step: 3 }
-          - { domain: GEPS , begin: 87 , end: 93 , step: 3 }
-          - { domain: GEPS , begin: 96 , end: 102, step: 3 }
-          - { domain: GEPS , begin: 105, end: 111, step: 3 }
-          - { domain: GEPS , begin: 114, end: 120, step: 3 }
-          - { domain: GEPS , begin: 123, end: 129, step: 3 }
-          - { domain: GEPS , begin: 132, end: 138, step: 3 }
-          - { domain: GEPS , begin: 141, end: 147, step: 3 }
-          - { domain: GEPS , begin: 150, end: 156, step: 3 }
-          - { domain: GEPS , begin: 159, end: 165, step: 3 }
-          - { domain: GEPS , begin: 168, end: 174, step: 3 }
-          - { domain: GEPS , begin: 177, end: 183, step: 3 }
-          - { domain: GEPS , begin: 186, end: 192, step: 3 }
-          - { domain: GEPS , begin: 198, end: 210, step: 6 }
-          - { domain: GEPS , begin: 216, end: 228, step: 6 }
-          - { domain: GEPS , begin: 234, end: 246, step: 6 }
-          - { domain: GEPS , begin: 252, end: 264, step: 6 }
-          - { domain: GEPS , begin: 270, end: 282, step: 6 }
-          - { domain: GEPS , begin: 288, end: 300, step: 6 }
-          - { domain: GEPS , begin: 306, end: 318, step: 6 }
-          - { domain: GEPS , begin: 324, end: 336, step: 6 }
-          - { domain: GEPS , begin: 342, end: 354, step: 6 }
-          - { domain: GEPS , begin: 360, end: 372, step: 6 }
-          - { domain: GEPS , begin: 378, end: 384, step: 6 }
-          # REPS: 6-72, constant step=3 - confirmed live on MSC Datamart.
-          - { domain: REPS , begin: 6  , end: 12 , step: 3 }
-          - { domain: REPS , begin: 15 , end: 21 , step: 3 }
-          - { domain: REPS , begin: 24 , end: 30 , step: 3 }
-          - { domain: REPS , begin: 33 , end: 39 , step: 3 }
-          - { domain: REPS , begin: 42 , end: 48 , step: 3 }
-          - { domain: REPS , begin: 51 , end: 57 , step: 3 }
-          - { domain: REPS , begin: 60 , end: 66 , step: 3 }
-          - { domain: REPS , begin: 69 , end: 72 , step: 3 }
-          # GDPS: 6-240, constant step=3 - confirmed live on MSC Datamart.
           - { domain: GDPS , begin: 6  , end: 12 , step: 3 }
-          - { domain: GDPS , begin: 15 , end: 21 , step: 3 }
-          - { domain: GDPS , begin: 24 , end: 30 , step: 3 }
-          - { domain: GDPS , begin: 33 , end: 39 , step: 3 }
-          - { domain: GDPS , begin: 42 , end: 48 , step: 3 }
-          - { domain: GDPS , begin: 51 , end: 57 , step: 3 }
-          - { domain: GDPS , begin: 60 , end: 66 , step: 3 }
-          - { domain: GDPS , begin: 69 , end: 75 , step: 3 }
-          - { domain: GDPS , begin: 78 , end: 84 , step: 3 }
-          - { domain: GDPS , begin: 87 , end: 93 , step: 3 }
-          - { domain: GDPS , begin: 96 , end: 102, step: 3 }
-          - { domain: GDPS , begin: 105, end: 111, step: 3 }
-          - { domain: GDPS , begin: 114, end: 120, step: 3 }
-          - { domain: GDPS , begin: 123, end: 129, step: 3 }
-          - { domain: GDPS , begin: 132, end: 138, step: 3 }
-          - { domain: GDPS , begin: 141, end: 147, step: 3 }
-          - { domain: GDPS , begin: 150, end: 156, step: 3 }
-          - { domain: GDPS , begin: 159, end: 165, step: 3 }
-          - { domain: GDPS , begin: 168, end: 174, step: 3 }
-          - { domain: GDPS , begin: 177, end: 183, step: 3 }
-          - { domain: GDPS , begin: 186, end: 192, step: 3 }
-          - { domain: GDPS , begin: 195, end: 201, step: 3 }
-          - { domain: GDPS , begin: 204, end: 210, step: 3 }
-          - { domain: GDPS , begin: 213, end: 219, step: 3 }
-          - { domain: GDPS , begin: 222, end: 228, step: 3 }
-          - { domain: GDPS , begin: 231, end: 237, step: 3 }
-          - { domain: GDPS , begin: 240, end: 240, step: 3 }
-          # RDPS: 6-84, constant step=3 - confirmed live on MSC Datamart (App.java forecast length 54->84).
-          - { domain: RDPS , begin: 6  , end: 12 , step: 3 }
-          - { domain: RDPS , begin: 15 , end: 21 , step: 3 }
-          - { domain: RDPS , begin: 24 , end: 30 , step: 3 }
-          - { domain: RDPS , begin: 33 , end: 39 , step: 3 }
-          - { domain: RDPS , begin: 42 , end: 48 , step: 3 }
-          - { domain: RDPS , begin: 51 , end: 57 , step: 3 }
-          - { domain: RDPS , begin: 60 , end: 66 , step: 3 }
-          - { domain: RDPS , begin: 69 , end: 75 , step: 3 }
-          - { domain: RDPS , begin: 78 , end: 84 , step: 3 }
-          # HRDPS: 6-48, constant step=1 (no 3h variant for its accum-by-type fields).
-          # 3 samples/job now (was 2) - matches every other domain's
-          # own shape; this was the one domain still left at 2.
-          - { domain: HRDPS, begin: 6  , end: 8  , step: 1 }
-          - { domain: HRDPS, begin: 9  , end: 11 , step: 1 }
-          - { domain: HRDPS, begin: 12 , end: 14 , step: 1 }
-          - { domain: HRDPS, begin: 15 , end: 17 , step: 1 }
-          - { domain: HRDPS, begin: 18 , end: 20 , step: 1 }
-          - { domain: HRDPS, begin: 21 , end: 23 , step: 1 }
-          - { domain: HRDPS, begin: 24 , end: 26 , step: 1 }
-          - { domain: HRDPS, begin: 27 , end: 29 , step: 1 }
-          - { domain: HRDPS, begin: 30 , end: 32 , step: 1 }
-          - { domain: HRDPS, begin: 33 , end: 35 , step: 1 }
-          - { domain: HRDPS, begin: 36 , end: 38 , step: 1 }
-          - { domain: HRDPS, begin: 39 , end: 41 , step: 1 }
-          - { domain: HRDPS, begin: 42 , end: 44 , step: 1 }
-          - { domain: HRDPS, begin: 45 , end: 47 , step: 1 }
-          - { domain: HRDPS, begin: 48 , end: 48 , step: 1 }
-          # GFS: 6-384, constant step=3 (hourly front half already includes every multiple of 3) - confirmed live on NOAA NOMADS.
+          - { domain: GEPS , begin: 6  , end: 12 , step: 3 }
           - { domain: GFS  , begin: 6  , end: 12 , step: 3 }
+          - { domain: HRDPS, begin: 6  , end: 8  , step: 1 }
+          - { domain: HRRR , begin: 6  , end: 8  , step: 1 }
+          - { domain: IFS  , begin: 6  , end: 12 , step: 3 }
+          - { domain: RDPS , begin: 6  , end: 12 , step: 3 }
+          - { domain: REPS , begin: 6  , end: 12 , step: 3 }
+          - { domain: RRFS , begin: 6  , end: 8  , step: 1 }
+          - { domain: HRDPS, begin: 9  , end: 11 , step: 1 }
+          - { domain: HRRR , begin: 9  , end: 11 , step: 1 }
+          - { domain: RRFS , begin: 9  , end: 11 , step: 1 }
+          - { domain: HRDPS, begin: 12 , end: 14 , step: 1 }
+          - { domain: HRRR , begin: 12 , end: 14 , step: 1 }
+          - { domain: RRFS , begin: 12 , end: 14 , step: 1 }
+          - { domain: GDPS , begin: 15 , end: 21 , step: 3 }
+          - { domain: GEPS , begin: 15 , end: 21 , step: 3 }
           - { domain: GFS  , begin: 15 , end: 21 , step: 3 }
+          - { domain: HRDPS, begin: 15 , end: 17 , step: 1 }
+          - { domain: HRRR , begin: 15 , end: 17 , step: 1 }
+          - { domain: IFS  , begin: 15 , end: 21 , step: 3 }
+          - { domain: RDPS , begin: 15 , end: 21 , step: 3 }
+          - { domain: REPS , begin: 15 , end: 21 , step: 3 }
+          - { domain: RRFS , begin: 15 , end: 17 , step: 1 }
+          - { domain: HRDPS, begin: 18 , end: 20 , step: 1 }
+          - { domain: HRRR , begin: 18 , end: 20 , step: 1 }
+          - { domain: RRFS , begin: 18 , end: 20 , step: 1 }
+          - { domain: HRDPS, begin: 21 , end: 23 , step: 1 }
+          - { domain: HRRR , begin: 21 , end: 23 , step: 1 }
+          - { domain: RRFS , begin: 21 , end: 23 , step: 1 }
+          - { domain: GDPS , begin: 24 , end: 30 , step: 3 }
+          - { domain: GEPS , begin: 24 , end: 30 , step: 3 }
           - { domain: GFS  , begin: 24 , end: 30 , step: 3 }
+          - { domain: HRDPS, begin: 24 , end: 26 , step: 1 }
+          - { domain: HRRR , begin: 24 , end: 26 , step: 1 }
+          - { domain: IFS  , begin: 24 , end: 30 , step: 3 }
+          - { domain: RDPS , begin: 24 , end: 30 , step: 3 }
+          - { domain: REPS , begin: 24 , end: 30 , step: 3 }
+          - { domain: RRFS , begin: 24 , end: 26 , step: 1 }
+          - { domain: HRDPS, begin: 27 , end: 29 , step: 1 }
+          - { domain: HRRR , begin: 27 , end: 29 , step: 1 }
+          - { domain: RRFS , begin: 27 , end: 29 , step: 1 }
+          - { domain: HRDPS, begin: 30 , end: 32 , step: 1 }
+          - { domain: HRRR , begin: 30 , end: 32 , step: 1 }
+          - { domain: RRFS , begin: 30 , end: 32 , step: 1 }
+          - { domain: GDPS , begin: 33 , end: 39 , step: 3 }
+          - { domain: GEPS , begin: 33 , end: 39 , step: 3 }
           - { domain: GFS  , begin: 33 , end: 39 , step: 3 }
+          - { domain: HRDPS, begin: 33 , end: 35 , step: 1 }
+          - { domain: HRRR , begin: 33 , end: 35 , step: 1 }
+          - { domain: IFS  , begin: 33 , end: 39 , step: 3 }
+          - { domain: RDPS , begin: 33 , end: 39 , step: 3 }
+          - { domain: REPS , begin: 33 , end: 39 , step: 3 }
+          - { domain: RRFS , begin: 33 , end: 35 , step: 1 }
+          - { domain: HRDPS, begin: 36 , end: 38 , step: 1 }
+          - { domain: HRRR , begin: 36 , end: 38 , step: 1 }
+          - { domain: RRFS , begin: 36 , end: 38 , step: 1 }
+          - { domain: HRDPS, begin: 39 , end: 41 , step: 1 }
+          - { domain: HRRR , begin: 39 , end: 41 , step: 1 }
+          - { domain: RRFS , begin: 39 , end: 41 , step: 1 }
+          - { domain: GDPS , begin: 42 , end: 48 , step: 3 }
+          - { domain: GEPS , begin: 42 , end: 48 , step: 3 }
           - { domain: GFS  , begin: 42 , end: 48 , step: 3 }
+          - { domain: HRDPS, begin: 42 , end: 44 , step: 1 }
+          - { domain: HRRR , begin: 42 , end: 44 , step: 1 }
+          - { domain: IFS  , begin: 42 , end: 48 , step: 3 }
+          - { domain: RDPS , begin: 42 , end: 48 , step: 3 }
+          - { domain: REPS , begin: 42 , end: 48 , step: 3 }
+          - { domain: RRFS , begin: 42 , end: 44 , step: 1 }
+          - { domain: HRDPS, begin: 45 , end: 47 , step: 1 }
+          - { domain: HRRR , begin: 45 , end: 47 , step: 1 }
+          - { domain: RRFS , begin: 45 , end: 47 , step: 1 }
+          - { domain: HRDPS, begin: 48 , end: 48 , step: 1 }
+          - { domain: HRRR , begin: 48 , end: 48 , step: 1 }
+          - { domain: RRFS , begin: 48 , end: 50 , step: 1 }
+          - { domain: GDPS , begin: 51 , end: 57 , step: 3 }
+          - { domain: GEPS , begin: 51 , end: 57 , step: 3 }
           - { domain: GFS  , begin: 51 , end: 57 , step: 3 }
+          - { domain: IFS  , begin: 51 , end: 57 , step: 3 }
+          - { domain: RDPS , begin: 51 , end: 57 , step: 3 }
+          - { domain: REPS , begin: 51 , end: 57 , step: 3 }
+          - { domain: RRFS , begin: 51 , end: 53 , step: 1 }
+          - { domain: RRFS , begin: 54 , end: 56 , step: 1 }
+          - { domain: RRFS , begin: 57 , end: 59 , step: 1 }
+          - { domain: GDPS , begin: 60 , end: 66 , step: 3 }
+          - { domain: GEPS , begin: 60 , end: 66 , step: 3 }
           - { domain: GFS  , begin: 60 , end: 66 , step: 3 }
+          - { domain: IFS  , begin: 60 , end: 66 , step: 3 }
+          - { domain: RDPS , begin: 60 , end: 66 , step: 3 }
+          - { domain: REPS , begin: 60 , end: 66 , step: 3 }
+          - { domain: RRFS , begin: 60 , end: 62 , step: 1 }
+          - { domain: RRFS , begin: 63 , end: 65 , step: 1 }
+          - { domain: RRFS , begin: 66 , end: 68 , step: 1 }
+          - { domain: GDPS , begin: 69 , end: 75 , step: 3 }
+          - { domain: GEPS , begin: 69 , end: 75 , step: 3 }
           - { domain: GFS  , begin: 69 , end: 75 , step: 3 }
+          - { domain: IFS  , begin: 69 , end: 75 , step: 3 }
+          - { domain: RDPS , begin: 69 , end: 75 , step: 3 }
+          - { domain: REPS , begin: 69 , end: 72 , step: 3 }
+          - { domain: RRFS , begin: 69 , end: 71 , step: 1 }
+          - { domain: RRFS , begin: 72 , end: 74 , step: 1 }
+          - { domain: RRFS , begin: 75 , end: 77 , step: 1 }
+          - { domain: GDPS , begin: 78 , end: 84 , step: 3 }
+          - { domain: GEPS , begin: 78 , end: 84 , step: 3 }
           - { domain: GFS  , begin: 78 , end: 84 , step: 3 }
+          - { domain: IFS  , begin: 78 , end: 84 , step: 3 }
+          - { domain: RDPS , begin: 78 , end: 84 , step: 3 }
+          - { domain: RRFS , begin: 78 , end: 80 , step: 1 }
+          - { domain: RRFS , begin: 81 , end: 83 , step: 1 }
+          - { domain: RRFS , begin: 84 , end: 84 , step: 1 }
+          - { domain: GDPS , begin: 87 , end: 93 , step: 3 }
+          - { domain: GEPS , begin: 87 , end: 93 , step: 3 }
           - { domain: GFS  , begin: 87 , end: 93 , step: 3 }
+          - { domain: IFS  , begin: 87 , end: 93 , step: 3 }
+          - { domain: GDPS , begin: 96 , end: 102, step: 3 }
+          - { domain: GEPS , begin: 96 , end: 102, step: 3 }
           - { domain: GFS  , begin: 96 , end: 102, step: 3 }
+          - { domain: IFS  , begin: 96 , end: 102, step: 3 }
+          - { domain: GDPS , begin: 105, end: 111, step: 3 }
+          - { domain: GEPS , begin: 105, end: 111, step: 3 }
           - { domain: GFS  , begin: 105, end: 111, step: 3 }
+          - { domain: IFS  , begin: 105, end: 111, step: 3 }
+          - { domain: GDPS , begin: 114, end: 120, step: 3 }
+          - { domain: GEPS , begin: 114, end: 120, step: 3 }
           - { domain: GFS  , begin: 114, end: 120, step: 3 }
+          - { domain: IFS  , begin: 114, end: 120, step: 3 }
+          - { domain: GDPS , begin: 123, end: 129, step: 3 }
+          - { domain: GEPS , begin: 123, end: 129, step: 3 }
           - { domain: GFS  , begin: 123, end: 129, step: 3 }
+          - { domain: IFS  , begin: 123, end: 129, step: 3 }
+          - { domain: GDPS , begin: 132, end: 138, step: 3 }
+          - { domain: GEPS , begin: 132, end: 138, step: 3 }
           - { domain: GFS  , begin: 132, end: 138, step: 3 }
+          - { domain: IFS  , begin: 132, end: 138, step: 3 }
+          - { domain: GDPS , begin: 141, end: 147, step: 3 }
+          - { domain: GEPS , begin: 141, end: 147, step: 3 }
           - { domain: GFS  , begin: 141, end: 147, step: 3 }
+          - { domain: IFS  , begin: 141, end: 147, step: 3 }
+          - { domain: GDPS , begin: 150, end: 156, step: 3 }
+          - { domain: GEPS , begin: 150, end: 156, step: 3 }
           - { domain: GFS  , begin: 150, end: 156, step: 3 }
+          - { domain: IFS  , begin: 150, end: 156, step: 3 }
+          - { domain: GDPS , begin: 159, end: 165, step: 3 }
+          - { domain: GEPS , begin: 159, end: 165, step: 3 }
           - { domain: GFS  , begin: 159, end: 165, step: 3 }
+          - { domain: IFS  , begin: 159, end: 165, step: 3 }
+          - { domain: GDPS , begin: 168, end: 174, step: 3 }
+          - { domain: GEPS , begin: 168, end: 174, step: 3 }
           - { domain: GFS  , begin: 168, end: 174, step: 3 }
+          - { domain: IFS  , begin: 168, end: 174, step: 3 }
+          - { domain: GDPS , begin: 177, end: 183, step: 3 }
+          - { domain: GEPS , begin: 177, end: 183, step: 3 }
           - { domain: GFS  , begin: 177, end: 183, step: 3 }
+          - { domain: IFS  , begin: 177, end: 183, step: 3 }
+          - { domain: GDPS , begin: 186, end: 192, step: 3 }
+          - { domain: GEPS , begin: 186, end: 192, step: 3 }
           - { domain: GFS  , begin: 186, end: 192, step: 3 }
+          - { domain: IFS  , begin: 186, end: 192, step: 3 }
+          - { domain: GDPS , begin: 195, end: 201, step: 3 }
           - { domain: GFS  , begin: 195, end: 201, step: 3 }
+          - { domain: IFS  , begin: 195, end: 201, step: 3 }
+          - { domain: GEPS , begin: 198, end: 210, step: 6 }
+          - { domain: GDPS , begin: 204, end: 210, step: 3 }
           - { domain: GFS  , begin: 204, end: 210, step: 3 }
+          - { domain: IFS  , begin: 204, end: 210, step: 3 }
+          - { domain: GDPS , begin: 213, end: 219, step: 3 }
           - { domain: GFS  , begin: 213, end: 219, step: 3 }
+          - { domain: IFS  , begin: 213, end: 219, step: 3 }
+          - { domain: GEPS , begin: 216, end: 228, step: 6 }
+          - { domain: GDPS , begin: 222, end: 228, step: 3 }
           - { domain: GFS  , begin: 222, end: 228, step: 3 }
+          - { domain: IFS  , begin: 222, end: 228, step: 3 }
+          - { domain: GDPS , begin: 231, end: 237, step: 3 }
           - { domain: GFS  , begin: 231, end: 237, step: 3 }
+          - { domain: IFS  , begin: 231, end: 237, step: 3 }
+          - { domain: GEPS , begin: 234, end: 246, step: 6 }
+          - { domain: GDPS , begin: 240, end: 240, step: 3 }
           - { domain: GFS  , begin: 240, end: 246, step: 3 }
+          - { domain: IFS  , begin: 240, end: 246, step: 3 }
           - { domain: GFS  , begin: 249, end: 255, step: 3 }
+          - { domain: IFS  , begin: 249, end: 255, step: 3 }
+          - { domain: GEPS , begin: 252, end: 264, step: 6 }
           - { domain: GFS  , begin: 258, end: 264, step: 3 }
+          - { domain: IFS  , begin: 258, end: 264, step: 3 }
           - { domain: GFS  , begin: 267, end: 273, step: 3 }
+          - { domain: IFS  , begin: 267, end: 273, step: 3 }
+          - { domain: GEPS , begin: 270, end: 282, step: 6 }
           - { domain: GFS  , begin: 276, end: 282, step: 3 }
+          - { domain: IFS  , begin: 276, end: 282, step: 3 }
           - { domain: GFS  , begin: 285, end: 291, step: 3 }
+          - { domain: IFS  , begin: 285, end: 291, step: 3 }
+          - { domain: GEPS , begin: 288, end: 300, step: 6 }
           - { domain: GFS  , begin: 294, end: 300, step: 3 }
+          - { domain: IFS  , begin: 294, end: 300, step: 3 }
           - { domain: GFS  , begin: 303, end: 309, step: 3 }
+          - { domain: IFS  , begin: 303, end: 309, step: 3 }
+          - { domain: GEPS , begin: 306, end: 318, step: 6 }
           - { domain: GFS  , begin: 312, end: 318, step: 3 }
+          - { domain: IFS  , begin: 312, end: 318, step: 3 }
           - { domain: GFS  , begin: 321, end: 327, step: 3 }
+          - { domain: IFS  , begin: 321, end: 327, step: 3 }
+          - { domain: GEPS , begin: 324, end: 336, step: 6 }
           - { domain: GFS  , begin: 330, end: 336, step: 3 }
+          - { domain: IFS  , begin: 330, end: 336, step: 3 }
           - { domain: GFS  , begin: 339, end: 345, step: 3 }
+          - { domain: IFS  , begin: 339, end: 345, step: 3 }
+          - { domain: GEPS , begin: 342, end: 354, step: 6 }
           - { domain: GFS  , begin: 348, end: 354, step: 3 }
+          - { domain: IFS  , begin: 348, end: 354, step: 3 }
           - { domain: GFS  , begin: 357, end: 363, step: 3 }
+          - { domain: IFS  , begin: 357, end: 360, step: 3 }
+          - { domain: GEPS , begin: 360, end: 372, step: 6 }
           - { domain: GFS  , begin: 366, end: 372, step: 3 }
           - { domain: GFS  , begin: 375, end: 381, step: 3 }
+          - { domain: GEPS , begin: 378, end: 384, step: 6 }
           - { domain: GFS  , begin: 384, end: 384, step: 3 }
-          # HRRR: 6-48, constant step=1 - confirmed live on NOAA NOMADS (App.java forecast length 15->48).
-          - { domain: HRRR , begin: 6  , end: 8  , step: 1 }
-          - { domain: HRRR , begin: 9  , end: 11 , step: 1 }
-          - { domain: HRRR , begin: 12 , end: 14 , step: 1 }
-          - { domain: HRRR , begin: 15 , end: 17 , step: 1 }
-          - { domain: HRRR , begin: 18 , end: 20 , step: 1 }
-          - { domain: HRRR , begin: 21 , end: 23 , step: 1 }
-          - { domain: HRRR , begin: 24 , end: 26 , step: 1 }
-          - { domain: HRRR , begin: 27 , end: 29 , step: 1 }
-          - { domain: HRRR , begin: 30 , end: 32 , step: 1 }
-          - { domain: HRRR , begin: 33 , end: 35 , step: 1 }
-          - { domain: HRRR , begin: 36 , end: 38 , step: 1 }
-          - { domain: HRRR , begin: 39 , end: 41 , step: 1 }
-          - { domain: HRRR , begin: 42 , end: 44 , step: 1 }
-          - { domain: HRRR , begin: 45 , end: 47 , step: 1 }
-          - { domain: HRRR , begin: 48 , end: 48 , step: 1 }
 
     env:
       TZ: 'UTC'
@@ -307,12 +390,12 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
-  # export-domains is a single job covering all 156 matrix entries
+  # export-domains is a single job covering all 216 matrix entries
   # (every domain, every range), with fail-fast: false - so one bad
   # entry (say a single HRRR range 404ing) no longer only costs that
   # one domain the way separate per-domain jobs used to: it fails the
   # *entire* export-domains job, because GitHub marks a matrix job
-  # failed if any of its instances fail, even when 155/156 succeeded.
+  # failed if any of its instances fail, even when 215/216 succeeded.
   # Left alone, needs: export-domains would then skip this job
   # entirely and no merge would run at all that day, for any domain -
   # worse than before consolidating, where a bad domain only meant
@@ -340,7 +423,7 @@ jobs:
       with:
         # Every export-domains matrix instance uploads its own
         # "<domain>-xml-output-<begin>-<end>" artifact, so the
-        # trailing '*' here catches all 156 of them regardless of
+        # trailing '*' here catches all 216 of them regardless of
         # domain or range. if-no-artifact-found: warn (rather than
         # the default error) means a total export-domains failure -
         # zero artifacts uploaded at all - doesn't fail this download
