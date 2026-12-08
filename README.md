@@ -14,6 +14,7 @@ developed by [Mojtaba Samimi
     -   [Build using command line](#build-using-command-line)
     -   [Run using command line](#run-using-command-line)
 -   [Command-line usage](#command-line-usage)
+    -   [Scripting with `auto=`](#scripting-with-auto)
 -   [Graphical User Interface](#graphical-user-interface)
 -   [Supported forecast models](#supported-forecast-models)
 -   [Other domains already wired in](#other-domains-already-wired-in)
@@ -119,7 +120,7 @@ its normal GUI or runs headlessly for export (see
 | `layers:=<name>` | Adds a layer that is fetched only to feed a derived layer and is never written to the output itself - `windU`/`windV` feeding `windspd`/`winddir` is the running example in every config file here |
 | A `?` right before either layer form, e.g. `layers+=?rainaccum` | Marks that layer optional: this domain not publishing it doesn't fail the run, it just excludes that layer (see [Fetching live forecast data reliably](#fetching-live-forecast-data-reliably)) |
 | `stationAndNearbyPoints+=<km>,<lat>,<lon>[,<name>]` | One named export location per occurrence; `<km>=0` collapses it to the single nearest grid point only, `<km>=-1` adds its 4 grid-adjacent neighbors but never the 8-point requested-radius circle (on any domain, deterministic included), and `<km>` > 0 samples the full neighborhood (adjacent points plus, on deterministic domains only, the requested-radius circle); `<name>` is optional and becomes both the output filename and the XML root's own `name=` attribute |
-| `auto=XML` | Runs headlessly and exports XML instead of opening the GUI |
+| `auto=<mode>` | Runs headlessly instead of opening the GUI - `PDF`/`GIF`/`BMP`/`JPG`/`PNG`/`TIF`/`XML`/`PREFLIGHT`; see [Scripting with `auto=`](#scripting-with-auto) below for what each one does and a one-line example of each |
 | `tmpdir=` / `outdir=` / `prefix=` | Where temporary GRIB2 downloads and the exported XML are written, and how many digits to zero-pad the output filename's run-timestamp prefix to |
 
 Arguments are typically collected in a plain-text file and passed
@@ -153,6 +154,46 @@ attempt=2
 giveup=3
 ```
 
+## Scripting with `auto=`
+
+`auto=` is what turns this from a GUI application into something a
+shell script or CI job can drive. Every value except `PREFLIGHT`
+still runs the full application - decoding, post-processing, and the
+real render pipeline - just without a visible window, which on Linux
+means wrapping the command in `xvfb-run` (see
+[`ci-cd.yml`](.github/workflows/ci-cd.yml), which does exactly this
+for every domain it tests). `auto=PREFLIGHT` is the one exception: it
+returns before the application's window would ever open, so it's the
+only mode that runs from a plain shell with no `xvfb-run` at all (see
+[`preflight-report.yml`](.github/workflows/preflight-report.yml) and
+[Fetching live forecast data reliably](#fetching-live-forecast-data-reliably)).
+
+| `auto=` value | What it produces | One-line example |
+|---|---|---|
+| `PNG` | One PNG image per rendered frame | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRRR.txt)"` |
+| `JPG` | Same as `PNG`, JPEG-encoded | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) auto=JPG"` |
+| `BMP` | Same again, uncompressed BMP | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/RDPS.txt) auto=BMP"` |
+| `TIF` | Same again, TIFF | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GFS.txt) auto=TIF"` |
+| `PDF` | A vector PDF of the rendered viewport | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/GDPS.txt) auto=PDF"` |
+| `GIF` | An animated GIF across the forecast window - the mechanism behind [Daily render videos](#daily-render-videos) (encoded to MP4 afterwards with `ffmpeg`, not kept as a GIF) | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/HRDPS.txt) auto=GIF"` |
+| `XML` | Per-location sample export, the one described in [Output format](#output-format) | `xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/XML_config.txt)"` |
+| `PREFLIGHT` | NDJSON (newline-delimited JSON) availability report for this domain's optional layers - no image, no download of the layers themselves, just whether each one is currently publishing and, for RRFS, exactly where in its index it was found; see the comment at the top of [`App.java`'s `printPreflightReport()`](app/src/main/java/grib2_solarchvision/App.java) for the exact line shapes | `./gradlew run --args="domain=RRFS run=0 begin=0 end=6 step=6 levels+=surface layers+=?drybulb layers+=?convpotenergy auto=PREFLIGHT"` |
+
+Note that `PREFLIGHT`'s example above has no `xvfb-run` in front of
+it, unlike every other row - that's deliberate, not a typo: it's the
+one mode that genuinely doesn't need a display at all, confirmed live
+by [`preflight-report.yml`](.github/workflows/preflight-report.yml),
+which runs it exactly this way.
+[`.github/scripts/gen_preflight_args.py`](.github/scripts/gen_preflight_args.py)
+generates a full `auto=PREFLIGHT` args line - every layer this
+application actually fetches over the network, forced optional - for
+any one domain, reading the list straight out of `App.java` itself
+rather than a hand-maintained copy of it:
+
+```sh
+./gradlew run --args="$(python3 .github/scripts/gen_preflight_args.py RRFS)"
+```
+
 # Graphical User Interface
 
 Once loaded the UI would look like this depending on the selected parameters:
@@ -165,12 +206,12 @@ Once loaded the UI would look like this depending on the selected parameters:
 
 # Supported forecast models
 
-Seven domains are decoded today, from two operating centers -
+Ten domains are decoded today, from three operating centers -
 Environment and Climate Change Canada's Canadian Meteorological
-Centre (CMC) and NOAA's National Centers for Environmental Prediction
-(NCEP). Each pairs a global tier with a regional, higher-resolution
-one, and (except HRRR) a deterministic run with an ensemble
-counterpart at the same tier:
+Centre (CMC), NOAA's National Centers for Environmental Prediction
+(NCEP), and ECMWF. Each of CMC's and NOAA's pairs a global tier with
+a regional, higher-resolution one, and (except HRRR/RRFS) a
+deterministic run with an ensemble counterpart at the same tier:
 
 | Domain | Full name | Center | Tier | Type | Resolution | Runs/day | This project's reach |
 |---|---|---|---|---|---|---|---|
@@ -180,7 +221,10 @@ counterpart at the same tier:
 | REPS | Regional Ensemble Prediction System | CMC | Regional | Ensemble, 21 members | 10 km | 4 (00/06/12/18Z) | 72 h (3 days) |
 | HRDPS | High Resolution Deterministic Prediction System | CMC | Regional, convection-allowing | Deterministic | ~2.5 km | 4 (00/06/12/18Z) | 48 h (2 days) |
 | GFS | Global Forecast System | NOAA/NCEP | Global | Deterministic | 0.25° (~25 km) | 4 (00/06/12/18Z) | 384 h (16 days) |
+| GEFS | Global Ensemble Forecast System | NOAA/NCEP | Global | Ensemble | 0.25° (~25 km) | 4 (00/06/12/18Z) | 384 h (16 days) |
 | HRRR | High-Resolution Rapid Refresh | NOAA/NCEP | Regional (CONUS), convection-allowing | Deterministic | ~3 km | 24 (hourly) | 48 h (2 days) |
+| RRFS | Rapid Refresh Forecast System | NOAA/NCEP | Regional (CONUS), convection-allowing | Deterministic | ~3 km | 4 (00/06/12/18Z) | 84 h (3.5 days) |
+| IFS | Integrated Forecasting System ("the European model") | ECMWF | Global | Deterministic (HRES) | 0.25° (~28 km) | 4 (00/06/12/18Z)\* | 360 h (15 days)\* |
 
 A few details worth knowing if you're working with this data:
 
@@ -226,14 +270,51 @@ A few details worth knowing if you're working with this data:
     directly, rather than trusting those constants - see
     `App.java`'s `DATA_allDomains` table and its own inline comments
     on each row for the live-confirmation dates.
-
-Two further domains are planned but not yet decoded: GEFS (NOAA's
-global ensemble, the counterpart to GEPS) and ECMWF's IFS.
+-   **RRFS has no grib-filter CGI** - unlike every other NOAA domain
+    in this table, there's no `?var_X&lev_Y=on`-style endpoint to
+    subset a single field server-side. Each forecast hour is one
+    large multi-field file (`rrfs.tCCz.2dfld.3km.fFFF.conus.grib2`)
+    with a companion NCEP-style `.idx` text index alongside it, so
+    this project fetches that index first and then one HTTP byte
+    range per field, the same shape ECMWF's own `.index` mechanism
+    already used for IFS below - see `App.java`'s
+    `rrfsMatchLayerInIndex()` for the exact field/level mapping, and
+    [Scripting with `auto=`](#scripting-with-auto)'s `PREFLIGHT` row
+    for how to check, for any forecast cycle, exactly which of
+    RRFS's 37 currently-mapped optional layers are actually
+    publishing right now, and where in the index each one was found.
+    RRFS replaced NOAA's NAM (every variant: Alaska, CONUS, North
+    America), SREF, HiresW, and NAM-MOS entirely, effective 2026-11-03
+    (NOAA Service Change Notice SCN26-47/48) - this project's own NAM
+    rows were removed the same day those URLs started 404ing
+    permanently.
+-   **GEFS is decoded, but currently as a single member, not the
+    full 31-member ensemble** (30 perturbed plus 1 control, per
+    NCEP/EMC's own GEFS documentation) **the real system publishes.**
+    `DOMAIN_PROPERTY09` for GEFS in `App.java`'s `DATA_allDomains` is
+    `1`, unlike GEPS/REPS's `21` - worth knowing before assuming this
+    project's GEFS output already carries the same per-member spread
+    GEPS/REPS do.
+-   **IFS's full 360h (15-day) reach is a 00Z/12Z-only thing** - per
+    ECMWF's own open-data documentation, the 06Z and 18Z cycles only
+    extend to 144h; this project's pipeline hardcodes `run=00Z` for
+    every domain (the same reason already noted above for HRRR), so
+    this asymmetry never actually bites here, but it would for any
+    run hour other than 00/12Z.
+-   **IFS's own layer set grew from the one this project originally
+    shipped with** - `dewpoint`, `convpotenergy`, `surfpressure`,
+    `soiltemperature`, `soilmoisture`, `snowaccum`, `watersnow`,
+    `cloudhigh`/`cloudmiddle`/`cloudlow`, and the four
+    `solardownshort`/`solardownlong`/`solarabsrbdshort`/`solarabsrbdlong`
+    radiation layers were all added to
+    [`test/grid/IFS.txt`](test/grid/IFS.txt), each confirmed directly
+    against ECMWF's own `.index` file before being added, not assumed
+    from a parameter table.
 
 # Other domains already wired in
 
 `App.java`'s own `DATA_allDomains` table carries well over a dozen
-further entries beyond the seven in the table above - not
+further entries beyond the ten in the table above - not
 placeholders, several already have their own dedicated retrieval and
 decoding branches throughout the codebase (`getGrib2Link()`,
 `getGrib2Filename()`, and the setup/decode paths each special-case
@@ -277,23 +358,25 @@ in the same sense GDPS/GFS/HRRR are:
 -   **A further NOAA regional nest.** `RAP` (Rapid Refresh, HRRR's
     coarser and longer-reaching sibling) falls through to the same
     generic NOMADS retrieval path `GFS` and `HRRR` already use. It's
-    structurally ready the same way `GEFS` and ECMWF's `IFS` are, but
-    - like those two - hasn't been exercised and confirmed the way the
-    seven domains above have, so it stays out of the "supported" table
-    until it is.
--   **NAM, retired.** `NAM11` (Alaska/`awak3d`), `NAM12`
+    structurally ready the same way `RRFS` was before it was promoted
+    into the main table above, but hasn't yet been exercised and
+    confirmed the way the ten domains above have, so it stays out of
+    the "supported" table until it is.
+-   **NAM, retired; RRFS, its replacement, promoted into the main
+    table above.** `NAM11` (Alaska/`awak3d`), `NAM12`
     (CONUS/`conusnest.hiresf`) and `NAM32` (North America/`awip32`)
     were removed from the domain table entirely on 2026-12-08: NOAA
     discontinued the whole NAM model, every domain, effective
     2026-11-03 1200 UTC (NOAA Service Change Notice SCN26-47),
     replaced by the Rapid Refresh Forecast System (RRFS, SCN26-48).
     Every NAM NOMADS URL this app could build now 404s permanently,
-    not just transiently, so there was nothing left to point these 3
-    rows at. RRFS isn't a drop-in replacement if it's ever added:
-    it has no grib-filter CGI (https-only full 3km-resolution GRIB2
-    files per forecast hour, one per domain rather than one per
-    variable), so it would need new download/subsetting logic rather
-    than new rows in the existing table.
+    not just transiently, so there was nothing left to point those 3
+    rows at. RRFS wasn't a drop-in replacement - it has no
+    grib-filter CGI at all (see the RRFS bullet under
+    [Supported forecast models](#supported-forecast-models) above for
+    the index+byte-range mechanism that was built for it instead),
+    so it needed new download/subsetting logic rather than new rows
+    pointed at the existing one.
 
 # Post-processing
 
@@ -467,7 +550,17 @@ anywhere in the output file itself.
     absent optional layer apart from one that just hasn't started
     yet means checking more than one forecast hour before concluding
     anything, and only then deciding whether that layer is worth a
-    slot in memory for the rest of the run.
+    slot in memory for the rest of the run. `auto=PREFLIGHT` (see
+    [Scripting with `auto=`](#scripting-with-auto)) makes this
+    checkable directly, on demand, for any domain's optional layers
+    without running a real fetch - useful for more than just
+    debugging a missing field: two `PREFLIGHT` runs of the same GEFS
+    cycle seven minutes apart came back with different results (one
+    field, `cloudceiling`, went from unavailable to available between
+    them), which is simply NOAA publishing that field's GRIB2 message
+    a little later than the rest of the file - exactly the kind of
+    real-world timing variance this section is about, not a bug in
+    either run.
 -   **A rate limit can't tell abuse from a well-behaved aggregator.**
     A CI pipeline running on the order of a hundred parallel jobs
     against a handful of producers' servers looks, from the outside,
