@@ -77,6 +77,11 @@ public class App extends PApplet {
         //"domain=RDWPS",
         //"domain=RDPA",
         //"domain=HRDPA",
+        //"domain=RRFS",
+        //"domain=REFS-CONUS",
+        //"domain=REFS-AK",
+        //"domain=REFS-HI",
+        //"domain=REFS-PR",
 
         //"year="  + nf(year() , 4),
         //"month=" + nf(month(), 2),
@@ -402,7 +407,48 @@ public class App extends PApplet {
     // getGrib2Link()/getGrib2Filename() and the big per-layer fetch
     // block further down. Hourly cycles, f000-f084 confirmed live
     // (2026-12-07/08), 3km CONUS grid.
-    { "RRFS", "RRFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.", "2dfld.3km", "conus", "", ".grib2", "3", "1", "1", "84" }
+    { "RRFS", "RRFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.", "2dfld.3km", "conus", "", ".grib2", "3", "1", "1", "84" },
+
+    // REFS, RRFS's ensemble companion (NOAA Service Change Notice
+    // SCN26-48, same notice that introduced RRFS above) - replaces
+    // HREF/SREF/HiresW. Five real ensemble members exist underneath,
+    // but this app only fetches the "mean" product type (one of eight
+    // REFS publishes: mean/sprd/pmmn/lpmm/avrg/prob/eas/ffri) - the
+    // only one whose fields are plain scalar grids like every other
+    // domain here; the rest are spread/probability/exceedance
+    // products with no single-value-per-point meaning to render.
+    // DOMAIN_PROPERTY09 is "1" for exactly that reason (an
+    // already-aggregated field, not an undercount the way GEFS's "1"
+    // is - see the GEFS domain row's own comment).
+    //
+    // Confirmed live, 2026-12-08:
+    //   https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.YYYYMMDD/HH/ensprod/
+    //     (HH: 00/06/12/18, same cycles as RRFS) holds
+    //     refs.tHHz.mean.fFF.DOMAIN.grib2 (+ matching .grib2.idx),
+    //     FF 2-digit (01-60, hourly, confirmed by a live directory
+    //     listing - every "avrg"/"eas"/"ffri" file present f01
+    //     through f60 with no gaps; a handful of "mean" entries seen
+    //     directly confirm the same filename shape), DOMAIN one of
+    //     conus/ak/hi/pr. One extra "ensprod/" path segment that
+    //     RRFS's own URL doesn't have - see the new REFS branch in
+    //     getGrib2Link() below.
+    //
+    // Fetched the same idx+byte-range way as RRFS (rrfsMatchLayerInIndex
+    // is shared between them, including the two places it needs a
+    // REFS-specific override - see that method's own comments) - same
+    // NCEP ":"-delimited .idx format, confirmed live against a real
+    // "mean" f22 CONUS inventory. That inventory has a real, broad
+    // field set (temp/dewpoint/wind/cloud cover/CAPE/HLCY/soil/precip)
+    // overlapping most of what RRFS already provides - but genuinely
+    // NO solar-radiation or albedo fields at all, unlike every other
+    // domain this app renders. Left as ordinary optional layers below
+    // rather than hidden, per discussion - they report "unavailable"
+    // through the usual pre-flight mechanism instead of silently
+    // never being offered.
+    { "REFS-CONUS", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "conus", "", ".grib2", "3", "1", "1", "60" },
+    { "REFS-AK", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "ak", "", ".grib2", "3", "1", "1", "60" },
+    { "REFS-HI", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "hi", "", ".grib2", "3", "1", "1", "60" },
+    { "REFS-PR", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "pr", "", ".grib2", "3", "1", "1", "60" }
   };
 
   static int Current_domainID = -1;
@@ -2580,6 +2626,15 @@ public class App extends PApplet {
           nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "/" +
           nf(DATA_ModelRun, 2) + "/" + DATA_Filename;
       }
+      else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS")) {
+        // Same idea as RRFS just above, with one extra "ensprod/"
+        // path segment that REFS's own directory layout has and
+        // RRFS's doesn't - confirmed live (see the REFS domain rows'
+        // comment): .../refs.<prod>/refs.YYYYMMDD/HH/ensprod/<DATA_Filename>
+        l = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY03] +
+          nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "/" +
+          nf(DATA_ModelRun, 2) + "/ensprod/" + DATA_Filename;
+      }
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")) {
         l = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY03] + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + "?file=" + DATA_Filename;
         l += "&dir=%2F" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "." + nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "%2F" + nf(DATA_ModelRun, 2) + "%2Fatmos%2Fpgrb2sp25";
@@ -2632,7 +2687,14 @@ public class App extends PApplet {
       return;
     }
 
-    boolean isRRFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS");
+    // REFS added alongside RRFS 2026-12-08 - same idx+byte-range
+    // mechanism (REFS's .idx files follow the same NCEP ":"-delimited
+    // format), so it reuses this exact branch rather than getting its
+    // own. The name "isRRFS" is kept (not renamed to something like
+    // "isIdxBased") to keep this diff small - read it as "is one of
+    // the index-based NOAA domains" everywhere it's used below.
+    boolean isRRFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS") ||
+      DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS");
 
     LinkedHashSet<Integer> probeHours = new LinkedHashSet<Integer>();
     probeHours.add(DATA_ModelBegin);
@@ -2827,6 +2889,18 @@ public class App extends PApplet {
     long _offset = -1;
     long _length = -1;
 
+    // Shared with REFS (added 2026-12-08) - most of the var/level
+    // rules below already match REFS's real "mean"-product inventory
+    // field-for-field with no change at all (TMP/DPT @ 2m, UGRD/VGRD
+    // @ 10m, MSLET, CAPE @ surface, HLCY, VIS, TCDC/LCDC/MCDC/HCDC,
+    // the CRAIN/CFRZR/CICEP/CSNOW precip-type flags, HGT @ "cloud
+    // ceiling" - all confirmed live against a real f22 CONUS "mean"
+    // inventory). isREFS below exists only for the handful of rules
+    // where REFS genuinely differs from RRFS, not as a parallel
+    // table - everything else runs off the exact same RRFS-authored
+    // condition on purpose.
+    boolean isREFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS");
+
     if (indexLines != null) {
       for (int i = 0; i < indexLines.length; i++) {
         String[] fields = indexLines[i].split(":");
@@ -2864,9 +2938,30 @@ public class App extends PApplet {
         if ((layerID == LAYER_preciprate) && var.equals("PRATE") && level.equals("surface") && fcst.contains("fcst") && !fcst.contains("ave") && !fcst.contains("max")) foundParam = true;
         // Accumulated-since-run-start window (e.g. "0-4 hour acc" at
         // f004), matching this app's own accumuative-precipitation
-        // convention used on every other domain.
-        if ((layerID == LAYER_precipitation) && var.equals("APCP") && level.equals("surface") && fcst.startsWith("0-")) foundParam = true;
+        // convention used on every other domain. Deliberately
+        // excluded for REFS (!isREFS): REFS's own APCP accumulation
+        // window is a rolling 1-hour one (e.g. "21-22 hour acc" at
+        // f22, confirmed live via its "mean" inventory), not
+        // cumulative-since-run-start - so fcst.startsWith("0-") would
+        // happen to match REFS too, but only coincidentally, at
+        // whichever early forecast hour's window happens to still
+        // start at "0-" (f01's "0-1 hour acc"), then silently stop
+        // matching every hour after that as the window rolls forward.
+        // That's a worse failure mode than just reporting the layer
+        // unavailable for REFS outright, so it's excluded here rather
+        // than left to trip over its own accumulation window mid-run.
+        if ((layerID == LAYER_precipitation) && var.equals("APCP") && level.equals("surface") && fcst.startsWith("0-") && !isREFS) foundParam = true;
         if ((layerID == LAYER_depthsnow) && var.equals("SNOD") && level.equals("surface")) foundParam = true;
+        // watersnow/snowaccum have no such fcst-window check to begin
+        // with (just var+level), so they match REFS's WEASD @
+        // "surface" the same as RRFS's - but REFS's own accumulation
+        // window for it is that same rolling 1-hour one, not
+        // cumulative-since-run-start, unlike what "snowaccum" implies
+        // on every other domain. Left matching (no fetch-failure risk
+        // here, unlike precipitation above - REFS always has a fresh
+        // WEASD@surface record every hour, so there's no mid-run drop
+        // off), but flagged: the number behind this layer means
+        // something different for REFS than it does everywhere else.
         if ((layerID == LAYER_watersnow) && var.equals("WEASD") && level.equals("surface")) foundParam = true;
         if ((layerID == LAYER_snowaccum) && var.equals("WEASD") && level.equals("surface")) foundParam = true;
         if ((layerID == LAYER_rain) && var.equals("CRAIN") && level.equals("surface")) foundParam = true;
@@ -2889,9 +2984,15 @@ public class App extends PApplet {
         // 2026-12-08: RRFS's own depths are 0/0.01/0.04/0.1/0.3/0.6/1/
         // 1.6/3 m below ground, a different land model's scheme) -
         // "0.1-0.1 m below ground" is this app's judgment-call closest
-        // equivalent to the ~10cm shallow layer used elsewhere.
-        if ((layerID == LAYER_soiltemperature) && var.equals("TSOIL") && level.equals("0.1-0.1 m below ground")) foundParam = true;
-        if ((layerID == LAYER_soilmoisture) && var.equals("SOILW") && level.equals("0.1-0.1 m below ground")) foundParam = true;
+        // equivalent to the ~10cm shallow layer used elsewhere. REFS's
+        // own "mean" inventory uses yet a third string for the same
+        // idea - "0-0 m below ground" - confirmed live via that same
+        // inventory; it's the ensemble system's own single soil layer,
+        // not RRFS's multi-level land-surface-model output passed
+        // through, so there's no reason to expect it to share RRFS's
+        // depth convention and it doesn't.
+        if ((layerID == LAYER_soiltemperature) && var.equals("TSOIL") && level.equals(isREFS ? "0-0 m below ground" : "0.1-0.1 m below ground")) foundParam = true;
+        if ((layerID == LAYER_soilmoisture) && var.equals("SOILW") && level.equals(isREFS ? "0-0 m below ground" : "0.1-0.1 m below ground")) foundParam = true;
         if ((layerID == LAYER_solardownshort) && var.equals("DSWRF") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
         if ((layerID == LAYER_solardownlong) && var.equals("DLWRF") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
         if ((layerID == LAYER_solarupshort) && var.equals("USWRF") && level.equals("top of atmosphere") && fcst.contains("ave")) foundParam = true;
@@ -2975,7 +3076,11 @@ public class App extends PApplet {
       probeHours.add(min(DATA_ModelBegin + DATA_ModelStep, DATA_ModelEnd));
       probeHours.add(min(DATA_ModelBegin + 2 * DATA_ModelStep, DATA_ModelEnd));
 
-      boolean isRRFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS");
+      // See dropOptionalLayersUnavailableForThisDomain()'s own comment -
+      // REFS shares RRFS's idx+byte-range branch everywhere "isRRFS" is
+      // read below.
+      boolean isRRFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS") ||
+        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS");
       boolean isCmcOrNoaa = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("CMC") ||
         DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA");
 
@@ -3622,6 +3727,20 @@ public class App extends PApplet {
         // doesn't apply to this domain at all) ever runs for it.
         return_txt = "rrfs.t" + nf(DATA_ModelRun, 2) + "z." +
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + ".f" + nf(k, 3) + "." +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
+        return return_txt;
+      }
+
+      if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS")) {
+        // refs.tHHz.mean.fFF.DOMAIN.grib2 - PROPERTY04 carries the
+        // product type ("mean", see the REFS domain rows' comment)
+        // in the same slot RRFS uses for its own middle token.
+        // Forecast hour is 2-digit here (REFS's real reach is 60h),
+        // unlike RRFS's 3-digit "f084" - confirmed live against a
+        // real directory listing (f01 through f60, not f001...f060).
+        return_txt = "refs.t" + nf(DATA_ModelRun, 2) + "z." +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + ".f" + nf(k, 2) + "." +
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] +
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
         return return_txt;
@@ -5640,11 +5759,16 @@ public class App extends PApplet {
                         break;
                       }
 
-                    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS")) {
-                      // RRFS has no grib-filter CGI (see the domain-row
-                      // comment above getGrib2Link()) - this mirrors
-                      // IFS's own index+byte-range mechanism just below,
-                      // but parses NOAA's plain ":"-delimited text .idx
+                    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS") ||
+                        DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS")) {
+                      // RRFS (and REFS, its ensemble companion, added
+                      // 2026-12-08 - same NCEP idx format, just a
+                      // different URL shape built in getGrib2Link()/
+                      // getGrib2Filename() above) has no grib-filter
+                      // CGI (see the domain-row comments) - this
+                      // mirrors IFS's own index+byte-range mechanism
+                      // just below, but parses NOAA's plain
+                      // ":"-delimited text .idx
                       // format instead of ECMWF's JSON one. Format
                       // (confirmed universal across every other NCEP
                       // grib2 product's own NCO inventory .shtml page,

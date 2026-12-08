@@ -21,10 +21,14 @@ name: Preflight Layer Availability Report
 # Most domains below are commented out, same convention App.java's own
 # static main() default-args block already uses for picking which
 # domain to run locally - uncomment any you want included in a given
-# run. RRFS and GEFS are the only two domains with real "?"-optional
-# layers in their existing test/grid/*.txt today, so they're the only
-# two where this currently reports anything other than "available":
-# true for every layer - left active by default for that reason.
+# run. RRFS, GEFS and the four REFS-* domains (added 2026-12-08 -
+# REFS's optional layers include the same ones RRFS probes, plus the
+# solar-radiation/albedo layers that REFS's "mean" product genuinely
+# doesn't have at all - see the REFS domain rows' comment in App.java)
+# are the only domains with real "?"-optional layers in their
+# existing test/grid/*.txt today, so they're the only ones where this
+# currently reports anything other than "available": true for every
+# layer - left active by default for that reason.
 
 on:
   workflow_dispatch:
@@ -41,6 +45,10 @@ jobs:
         domain:
           - RRFS
           - GEFS
+          - REFS-CONUS
+          - REFS-AK
+          - REFS-HI
+          - REFS-PR
           # - CanSIPS
           # - GEPS
           # - REPS

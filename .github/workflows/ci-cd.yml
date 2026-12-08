@@ -928,3 +928,157 @@ jobs:
         name: RRFS-output
         path: output/
         retention-days: 1
+
+  # REFS, RRFS's ensemble companion - added 2026-12-08, same idx+byte-
+  # range mechanism as RRFS above, just a "mean" product fetch instead
+  # of RRFS's own raw fields (see the REFS domain rows' comment in
+  # App.java). Split into 4 jobs, one per REFS sub-region, the same
+  # way the 4 Lake-* jobs above are split out of one underlying RDWPS
+  # model rather than sharing a single job.
+  test-REFS-CONUS:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'America/Toronto'
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output
+        path: build/
+
+    - name: Test REFS-CONUS
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REFS-CONUS.txt) debug=1"
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: REFS-CONUS-output
+        path: output/
+        retention-days: 1
+
+  test-REFS-AK:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'America/Toronto'
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output
+        path: build/
+
+    - name: Test REFS-AK
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REFS-AK.txt) debug=1"
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: REFS-AK-output
+        path: output/
+        retention-days: 1
+
+  test-REFS-HI:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'America/Toronto'
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output
+        path: build/
+
+    - name: Test REFS-HI
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REFS-HI.txt) debug=1"
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: REFS-HI-output
+        path: output/
+        retention-days: 1
+
+  test-REFS-PR:
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      TZ: 'America/Toronto'
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v6
+
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Download Build Artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: gradle-build-output
+        path: build/
+
+    - name: Test REFS-PR
+      uses: nick-fields/retry@v3
+      with:
+        timeout_minutes: 10
+        max_attempts: 2
+        retry_wait_seconds: 60
+        command: xvfb-run --auto-servernum ./gradlew run --args="$(tr '\n' ' ' < test/grid/REFS-PR.txt) debug=1"
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: REFS-PR-output
+        path: output/
+        retention-days: 1
