@@ -11,3 +11,11 @@ layers+=windwavesheight
 layers+=combwavesheight
 layers:=windU
 layers:=windV
+
+layers+=windwaveperiod
+layers+=peakwaveperiod
+layers+=windwavedirtrue
+
+layers+=swellwavesheight
+layers+=swellwaveperiod
+layers+=swellwavedirtrue
