@@ -45,6 +45,13 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   program.
 - The **[Processing Foundation](https://processingfoundation.org/)**,
   for the language and platform this application is written in.
+- **UCAR (University Corporation for Atmospheric Research)** and its
+  **[Unidata](https://www.unidata.ucar.edu/)** program, for
+  publishing the GRIB2 decoding dependencies this project builds
+  on - `grib-4.3.jar`, and the `libaec-jna`/`libaec-native` and
+  JPEG2000 (`ucar.jpeg.jj2000`) libraries used to decode
+  AEC- and JPEG2000-compressed GRIB2 messages - through their own
+  Maven repository (`artifacts.unidata.ucar.edu`), free of charge.
 - **[Java](https://dev.java/)**, the **[OpenJDK](https://openjdk.org/)**
   community, and **[Gradle](https://gradle.org/)**, for the runtime
   and build tooling this project's own Java/Gradle port runs on.
