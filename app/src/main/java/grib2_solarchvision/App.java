@@ -365,7 +365,23 @@ public class App extends PApplet {
     // app always hardcodes run=00Z here anyway - see xml-export.yml).
     { "HRRR", "HRRR", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", "_2d.pl", "hrrr", "wrfsfcf", "grib2", "3", "1", "1", "48" },
 
-    { "GLWU", "GLWU", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "glwu", "glwu.grlr_500m", "grib2", "0.5", "1", "1", "23"}
+    { "GLWU", "GLWU", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "glwu", "glwu.grlr_500m", "grib2", "0.5", "1", "1", "23"},
+
+    // RRFS, NOAA's 2026-11-03 replacement for the retired NAM (see the
+    // comment above). No grib-filter CGI exists for this domain -
+    // confirmed live, 2026-12-08: NOMADS's own front page lists only
+    // an HTTPS link for RRFS ("RRFS 6 hours - https"), no "grib
+    // filter" link like GFS/HRRR/RAP each have. Every forecast hour is
+    // one large multi-message file (rrfs.tCCz.2dfld.3km.fFFF.conus.
+    // grib2 - 314 records at f004, confirmed live via its own NCO
+    // inventory .shtml) with a companion ":"-delimited text .idx index
+    // alongside it, same as every other NCEP grib2 product. Fetched
+    // the same way IFS is below (a per-hour index lookup, then one
+    // byte-range HTTP GET per layer) - see the RRFS branch in
+    // getGrib2Link()/getGrib2Filename() and the big per-layer fetch
+    // block further down. Hourly cycles, f000-f084 confirmed live
+    // (2026-12-07/08), 3km CONUS grid.
+    { "RRFS", "RRFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.", "2dfld.3km", "conus", "", ".grib2", "3", "1", "1", "84" }
   };
 
   static int Current_domainID = -1;
@@ -2510,7 +2526,15 @@ public class App extends PApplet {
       }
     }
     else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
-      if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")) {
+      if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS")) {
+        // No grib-filter CGI for RRFS (see the domain-row comment) -
+        // a plain HTTPS path straight to the one real file for this
+        // forecast hour: .../rrfs.<prod>/rrfs.YYYYMMDD/HH/<DATA_Filename>
+        l = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY03] +
+          nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "/" +
+          nf(DATA_ModelRun, 2) + "/" + DATA_Filename;
+      }
+      else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")) {
         l = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY03] + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + "?file=" + DATA_Filename;
         l += "&dir=%2F" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "." + nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "%2F" + nf(DATA_ModelRun, 2) + "%2Fatmos%2Fpgrb2sp25";
       }
@@ -2559,6 +2583,20 @@ public class App extends PApplet {
   void dropOptionalLayersUnavailableForThisDomain () {
     if (!DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("CMC") &&
         !DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
+      return;
+    }
+
+    // RRFS's grib2Link is the one same file for every layer (field
+    // selection happens via the index+byte-range mechanism in the main
+    // fetch loop instead, not a layer-specific URL) - probeUrlExists()
+    // below would only ever test "does this hour's file exist at all",
+    // true or false for every layer alike, never whether a specific
+    // field is actually inside it. The real per-field check already
+    // happens naturally on the first real fetch attempt in the main
+    // loop (via DATA_consecutiveFailures/DATA_OptionalGiveup), so this
+    // pre-filtering pass is skipped here rather than giving a
+    // misleading keep-everything-or-drop-everything result.
+    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS")) {
       return;
     }
 
@@ -3142,6 +3180,22 @@ public class App extends PApplet {
     }
 
     else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
+      if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS")) {
+        // RRFS has no grib-filter CGI (see the domain-row comment), so
+        // there's no var_X=on/lev_Y=on query string to build here -
+        // just the one real filename for this forecast hour, the same
+        // for every layer/level (layer selection happens via the
+        // index+byte-range mechanism in the main fetch loop instead,
+        // the same way IFS's ECMWF branch works). Returned early so
+        // none of the var_X/lev_Y CGI-building logic below (which
+        // doesn't apply to this domain at all) ever runs for it.
+        return_txt = "rrfs.t" + nf(DATA_ModelRun, 2) + "z." +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + ".f" + nf(k, 3) + "." +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] +
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
+        return return_txt;
+      }
+
       if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")) {
         //"gec00", "gep01", "gep02", ... "gep20"
 
@@ -5133,7 +5187,165 @@ public class App extends PApplet {
                         break;
                       }
 
-                    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("ECMWF")) {
+                    if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RRFS")) {
+                      // RRFS has no grib-filter CGI (see the domain-row
+                      // comment above getGrib2Link()) - this mirrors
+                      // IFS's own index+byte-range mechanism just below,
+                      // but parses NOAA's plain ":"-delimited text .idx
+                      // format instead of ECMWF's JSON one. Format
+                      // (confirmed universal across every other NCEP
+                      // grib2 product's own NCO inventory .shtml page,
+                      // which is generated straight from this same
+                      // index - could not be fetched and read byte-for-
+                      // byte directly for RRFS itself, 2026-12-08, so
+                      // this is high-confidence inference from every
+                      // other NCEP product's behaviour, not a live
+                      // RRFS-specific confirmation):
+                      //   N:OFFSET:dYYYYMMDDHH:VAR:LEVEL:FCST:
+                      // One message's byte range runs from its own
+                      // OFFSET to the next message's OFFSET; the idx
+                      // carries no file-size field, so the last message
+                      // in the file falls back to a generous sentinel
+                      // length - an HTTP range past the real end of
+                      // file is still honored up to the real end by
+                      // every server this app ranges against.
+                      String indexLink = grib2Link + ".idx";
+
+                      String[] indexLines = prev_indexLines;
+                      if(!prev_indexLink.equals(indexLink)) {
+                        prev_indexLink = indexLink;
+                        println(indexLink);
+                        indexLines = loadStrings(indexLink);
+                        prev_indexLines = indexLines;
+                      }
+
+                      long _offset = -1;
+                      long _length = -1;
+
+                      if (indexLines != null) {
+                        for (int i = 0; i < indexLines.length; i++) {
+                          String[] fields = indexLines[i].split(":");
+                          if (fields.length < 5) continue;
+
+                          long thisOffset;
+                          try {
+                            thisOffset = Long.parseLong(fields[1]);
+                          } catch (Exception e) {
+                            continue;
+                          }
+
+                          String var = fields[3];
+                          String level = fields[4];
+                          // Only consulted below to tell apart an
+                          // instantaneous vs a time-averaged record
+                          // sharing the same VAR+LEVEL (RRFS publishes
+                          // both for several flux/radiation fields,
+                          // confirmed live, 2026-12-08).
+                          String fcst = (fields.length > 5) ? fields[5] : "";
+
+                          boolean foundParam = false;
+
+                          if ((DATA_allLayers[layerID] == LAYER_drybulb) && var.equals("TMP") && level.equals("2 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_dewpoint) && var.equals("DPT") && level.equals("2 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_spchum) && var.equals("SPFH") && level.equals("2 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_relhum) && var.equals("RH") && level.equals("2 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_windU) && var.equals("UGRD") && level.equals("10 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_windV) && var.equals("VGRD") && level.equals("10 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_surfpressure) && var.equals("PRES") && level.equals("surface")) foundParam = true;
+                          // RRFS publishes MSLET ("Eta model reduction"),
+                          // not PRMSL/MSLMA - confirmed live, 2026-12-08
+                          // (its own inventory has no PRMSL/MSLMA row at
+                          // all), same family NAM used to publish.
+                          if ((DATA_allLayers[layerID] == LAYER_meanpressure) && var.equals("MSLET") && level.equals("mean sea level")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_visibility) && var.equals("VIS") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_preciprate) && var.equals("PRATE") && level.equals("surface") && fcst.contains("fcst") && !fcst.contains("ave") && !fcst.contains("max")) foundParam = true;
+                          // Accumulated-since-run-start window (e.g.
+                          // "0-4 hour acc" at f004), matching this app's
+                          // own accumuative-precipitation convention
+                          // used on every other domain.
+                          if ((DATA_allLayers[layerID] == LAYER_precipitation) && var.equals("APCP") && level.equals("surface") && fcst.startsWith("0-")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_depthsnow) && var.equals("SNOD") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_watersnow) && var.equals("WEASD") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_snowaccum) && var.equals("WEASD") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_rain) && var.equals("CRAIN") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_freezingrain) && var.equals("CFRZR") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_icepellets) && var.equals("CICEP") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_snow) && var.equals("CSNOW") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_surfhelicity) && var.equals("HLCY") && level.equals("3000-0 m above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_surflifted) && var.equals("4LFTX") && level.equals("180-0 mb above ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_convpotenergy) && var.equals("CAPE") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudhigh) && var.equals("HCDC") && level.equals("high cloud layer")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudmiddle) && var.equals("MCDC") && level.equals("middle cloud layer")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudlow) && var.equals("LCDC") && level.equals("low cloud layer")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudcover) && var.equals("TCDC") && level.startsWith("entire atmosphere") && fcst.contains("fcst") && !fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudceiling) && var.equals("HGT") && level.equals("cloud ceiling")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_cloudtop) && var.equals("HGT") && level.equals("cloud top")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_ice) && var.equals("ICEC") && level.equals("surface")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_land) && var.equals("LAND") && level.equals("surface")) foundParam = true;
+                          // RRFS's land-surface-model soil layers don't
+                          // match the "0-0.1 m below ground" string GFS/
+                          // HRRR use (confirmed live, 2026-12-08: RRFS's
+                          // own depths are 0/0.01/0.04/0.1/0.3/0.6/1/
+                          // 1.6/3 m below ground, a different land model's
+                          // scheme) - "0.1-0.1 m below ground" is this
+                          // app's judgment-call closest equivalent to
+                          // the ~10cm shallow layer used elsewhere.
+                          if ((DATA_allLayers[layerID] == LAYER_soiltemperature) && var.equals("TSOIL") && level.equals("0.1-0.1 m below ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_soilmoisture) && var.equals("SOILW") && level.equals("0.1-0.1 m below ground")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_solardownshort) && var.equals("DSWRF") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_solardownlong) && var.equals("DLWRF") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_solarupshort) && var.equals("USWRF") && level.equals("top of atmosphere") && fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_solaruplong) && var.equals("ULWRF") && level.equals("top of atmosphere") && fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_surfsensibleheat) && var.equals("SHTFL") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
+                          if ((DATA_allLayers[layerID] == LAYER_surflatentheat) && var.equals("LHTFL") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
+
+                          if (foundParam) {
+                            _offset = thisOffset;
+                            _length = 20000000L; // sentinel for the last message - see comment above
+                            if (i + 1 < indexLines.length) {
+                              String[] nextFields = indexLines[i + 1].split(":");
+                              if (nextFields.length > 1) {
+                                try {
+                                  _length = Long.parseLong(nextFields[1]) - thisOffset;
+                                } catch (Exception e) {
+                                  // keep the sentinel length
+                                }
+                              }
+                            }
+                            break;
+                          }
+                        }
+                      }
+
+                      if (_offset >= 0 && _length > 0) {
+                        long startByte = _offset;
+                        long endByte = _offset + _length;
+
+                        try {
+                          println("Requesting bytes from " + startByte + " to " + endByte);
+
+                          HttpClient client = HttpClient.newHttpClient();
+
+                          HttpRequest request = HttpRequest.newBuilder()
+                            .uri(URI.create(grib2Link))
+                            .header("Range", "bytes=" + startByte + "-" + endByte)
+                            .GET()
+                            .build();
+
+                          HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+
+                          if (response.statusCode() == 206) {
+                              fileBytes = response.body();
+                              println("Successfully loaded " + fileBytes.length + " bytes.");
+                          } else {
+                              println("Server returned status: " + response.statusCode());
+                          }
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                        }
+                      }
+                    }
+                    else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("ECMWF")) {
                       String indexLink = grib2Link.replace(".grib2", ".index");
 
                       String[] indexLines = prev_indexLines;
