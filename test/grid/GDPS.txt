@@ -30,7 +30,6 @@ layers+=solardownshort
 layers+=solardownlong
 layers+=solarabsrbdshort
 layers+=solarabsrbdlong
-layers+=solarcomingshort
 layers+=solaruplong
 
 layers+=surfpressure
