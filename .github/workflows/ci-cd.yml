@@ -701,7 +701,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     env:
-      TZ: 'America/Toronto'
+      # TZ deliberately UTC-11 (not America/Toronto like most jobs) -
+      # ECMWF's open-data oper-fc files for a 00Z cycle can take
+      # several hours to finish publishing (confirmed live, 2026-12-08:
+      # still no oper-fc files 6.5h after the cycle), far slower than
+      # NOAA/CMC. DATA_ModelYear/Month/Day default to year()/month()/
+      # day() - the JVM's local-TZ calendar date - and this domain's
+      # grid file never overrides them, so pushing the local date back
+      # from UTC via TZ is what keeps the "today" this job requests
+      # from ECMWF comfortably clear of the still-publishing cycle,
+      # same trick already used by other jobs' TZ choices in this file.
+      TZ: 'Pacific/Midway'
 
     steps:
     - name: Checkout Code
