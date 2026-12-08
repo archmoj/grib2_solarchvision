@@ -3244,11 +3244,21 @@ public class App extends PApplet {
         }
         // Added 2026-12-08: 4LFTX (surflifted, the best 4-layer lifted
         // index) was falling through to the generic "surface" default
-        // below, which doesn't exist for it - confirmed live on both
-        // RAP and HRRR, 4LFTX is only published at "180-0 mb above
-        // ground", never at plain "surface", so without this case the
-        // fetch would 404 instead of returning real data.
-        else if (l == LAYER_surflifted) {
+        // below, which doesn't exist for it on RAP/HRRR - confirmed
+        // live on both, 4LFTX is only published there at "180-0 mb
+        // above ground", never at plain "surface". Scoped to RAP/HRRR
+        // specifically (not every NOAA domain) after it broke GFS,
+        // 2026-12-08: GFS's own 4LFTX is published at plain "surface"
+        // (confirmed live on both f000 and f003), so the unscoped
+        // version of this case was sending GFS's genuinely-published
+        // field to a level it doesn't have there, turning a
+        // previously-working fetch into a 404. Left to fall through
+        // to the generic "surface" default below for every other
+        // NOAA domain, GFS included.
+        else if ((l == LAYER_surflifted) && (
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RAP") ||
+          DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRRR")
+        )) {
           return_txt += "&lev_180-0_mb_above_ground=on";
         }
 
