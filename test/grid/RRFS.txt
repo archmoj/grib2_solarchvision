@@ -7,50 +7,50 @@ auto=PNG
 levels+=surface
 
 layers+=flowXprecipitation
-layers+=?drybulb
-layers+=?cloudcover
+layers+=drybulb
+layers+=cloudcover
 layers+=dirnorrad
 layers+=dirnoreff
-layers+=?relhum
-layers:=?windU
-layers:=?windV
+layers+=relhum
+layers:=windU
+layers:=windV
 layers+=flowXmeanpressure
-layers:=?meanpressure
-layers+=?precipitation
+layers:=meanpressure
+layers+=precipitation
 
-layers+=?dewpoint
-layers+=?spchum
+layers+=dewpoint
+layers+=spchum
 
-layers+=?convpotenergy
-layers+=?surfhelicity
-layers+=?surfpressure
-layers+=?surflifted
+layers+=convpotenergy
+layers+=surfhelicity
+layers+=surfpressure
+layers+=surflifted
 
-layers+=?preciprate
-layers+=?visibility
-layers+=?depthsnow
-layers+=?snowaccum
-layers+=?watersnow
+layers+=preciprate
+layers+=visibility
+layers+=depthsnow
+layers+=snowaccum
+layers+=watersnow
 
-layers+=?rain
-layers+=?freezingrain
-layers+=?icepellets
-layers+=?snow
+layers+=rain
+layers+=freezingrain
+layers+=icepellets
+layers+=snow
 
-layers+=?cloudceiling
-layers+=?cloudtop
-layers+=?cloudhigh
-layers+=?cloudmiddle
-layers+=?cloudlow
+layers+=cloudceiling
+layers+=cloudtop
+layers+=cloudhigh
+layers+=cloudmiddle
+layers+=cloudlow
 
-layers+=?soiltemperature
-layers+=?soilmoisture
-layers+=?ice
-layers+=?land
+layers+=soiltemperature
+layers+=soilmoisture
+layers+=ice
+layers+=land
 
-layers+=?solardownshort
-layers+=?solardownlong
-layers+=?solaruplong
-layers+=?solarupshort
-layers+=?surfsensibleheat
-layers+=?surflatentheat
+layers+=solardownshort
+layers+=solardownlong
+layers+=solaruplong
+layers+=solarupshort
+layers+=surfsensibleheat
+layers+=surflatentheat
