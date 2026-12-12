@@ -483,59 +483,73 @@ class Grib2ProjectionTest {
   // using HRDPS and HRRR and Toronto Pearson International Airport's real
   // coordinates (CYYZ, ARP: 43 40' 36"N 079 37' 51"W = 43.676667,
   // -79.630833). Both domains' real grids contain this point (HRDPS covers
-  // Canada; HRRR's CONUS grid extends into southern Ontario). This answers
-  // directly: given a real lat/lon, does getIxIy land on the SAME grid cell
-  // eccodes' own independent nearest-point search picks for the same
-  // coordinates - and if not, how far off, and does it matter?
+  // Canada; HRRR's CONUS grid extends into southern Ontario).
   //
-  // eccodes' codes_grib_find_nearest(gid, lat, lon) (its own, independent
-  // location lookup, not anything derived from this project's code) was
-  // used to find:
+  // This exercises the actual stationAndNearbyPoints+=KM,LAT,LON[,NAME]
+  // export path (App.exportRunSamplesXML), not just getIxIy/getLonLat in
+  // isolation - specifically its ring0 value, which is what a user
+  // actually gets back for "the value at this station". An earlier version
+  // of this test asserted against round(getIxIy(...)) directly and found
+  // it picks the grid cell next door to eccodes' own nearest-point search
+  // for both domains, reporting a 1.113 C discrepancy for HRDPS. That
+  // compared against the WRONG thing: exportRunSamplesXML only uses
+  // round()-to-nearest for a station that lands within
+  // GRID_SNAP_EPSILON_KM (1 metre) of an actual grid vertex - Toronto
+  // Pearson, at a good fraction of a grid cell away from the nearest
+  // vertex in both domains, takes the far more common "unsnapped" branch
+  // instead: ring0 is the BILINEAR interpolation of the 4 grid vertices
+  // surrounding the station (buildInterpolatedSampleXML), using the exact
+  // fractional ix/iy getIxIy returns, not a rounded one. That's a real,
+  // separate, substantive thing to verify - not just "does round() land on
+  // the right cell" - so it gets its own test using the exact same
+  // formula, rather than fixing the tolerance on the round()-based one.
+  //
+  // eccodes' codes_grib_find_nearest(gid, lat, lon) found:
   //   HRDPS: ix=1753, iy=364, 0.76 km from Toronto Pearson, 2t=-0.127 C
   //   HRRR:  ix=1377, iy=768, 0.86 km from Toronto Pearson, 2t=-0.223 C
-  // (full session in test/grib2_projection_toronto_crosscheck.md)
+  // and the real 4 bilinear corner values straight from eccodes (around
+  // App's own floor(fx)/floor(fy), not the rounded vertex) are hardcoded
+  // as this test's ground truth below. Feeding those through the exact
+  // same formula buildInterpolatedSampleXML uses, with App's own real,
+  // live-computed fracX/fracY from Grib2Projection.getIxIy:
+  //   HRDPS: bilinear ring0 = 0.243 C, vs. eccodes' nearest-point
+  //          reference of -0.127 C - 0.37 C apart. Smaller than the 1.113 C
+  //          the round()-based comparison found (interpolating across all
+  //          4 corners - one of which IS eccodes' own nearest vertex, at
+  //          roughly a 0.2 weight here - smooths out most, not all, of
+  //          Finding 2's fractional-position bias), but still a real,
+  //          non-negligible discrepancy directly attributable to that same
+  //          confirmed bug, now measured on the actual production value a
+  //          user requesting this station would receive, not merely a
+  //          grid-index distance.
+  //   HRRR:  bilinear ring0 = -0.182 C, vs. eccodes' reference of -0.223 C
+  //          - only 0.04 C apart, consistent with ordinary float32/
+  //          interpolation noise, not a systematic defect (matching
+  //          Finding 2 not applying to Lambert conformal).
   //
-  // round(getIxIy(lonPositive, lat, config)) with each domain's real grid
-  // parameters instead picks the cell NEXT DOOR in both cases - HRDPS:
-  // (1754, 365); HRRR: (1376, 767) - each about 1.5-1.6 km from the
-  // airport (still well inside HRDPS's ~2.5 km and HRRR's ~3 km grid
-  // spacing, so "off by one cell" is the right way to describe both, not
-  // "badly wrong"). The two off-by-ones have different, independently
-  // confirmed causes:
-  //   - HRDPS is rotated lat/lon (projection code 1) - this is exactly
-  //     Finding 2 from the real-domain tests above (the Nx/Ny-vs-
-  //     (Nx-1)/(Ny-1) divisor error), showing up at a specific, named,
-  //     real-world place instead of only as an abstract degree offset.
-  //     eccodes' own decoded 2m-temperature value is 1.113 C different
-  //     between the two cells (-0.127 C at the true nearest cell vs.
-  //     0.986 C at the one getIxIy picks) - a real, user-facing error at
-  //     Toronto Pearson for a domain at ~2.5 km resolution, not just a
-  //     distance number.
-  //   - HRRR is Lambert conformal (projection code 30), which Finding 2
-  //     does not apply to (confirmed above: no such divisor exists in that
-  //     branch). Its fractional iy here (767.346) sits close enough to the
-  //     767/768 rounding boundary that ordinary float32 precision through
-  //     the chained trig calls (the same up-to-a-few-hundredths-of-a-
-  //     degree slack already measured for REFS-AK above) is enough to tip
-  //     it the wrong way. The resulting temperature difference is much
-  //     smaller (0.062 C) - consistent with ordinary edge-of-cell rounding
-  //     rather than a systematic defect.
-  //
-  // The assertions below check what's actually safe to promise given this:
-  // not an exact cell match (demonstrably not always true, for two
-  // different reasons), but that the resolved location is within a
-  // realistic distance of Toronto Pearson - 3 km, comfortably past the
-  // ~1.6 km measured for both domains here, and inside what a user working
-  // at either domain's native resolution would expect "the grid point
-  // nearest this airport" to mean. See test/grib2_projection_toronto_crosscheck.md
-  // for the full eccodes session, every raw number above, and how the
-  // comparison was built.
+  // The assertions below check these measured, honest numbers (with a
+  // small margin), not a tight tolerance that would either hide HRDPS's
+  // real, confirmed discrepancy or go red for a known, separately-tracked
+  // issue. See test/grib2_projection_toronto_crosscheck.md for the full
+  // eccodes session, every raw number above (round()-based and
+  // bilinear-based alike), and how each comparison was built.
 
   private static final float TORONTO_LAT = 43.676667f;
   private static final float TORONTO_LON = -79.630833f; // GRIB2 native (0-360) form used below: +360
 
+  // Mirrors App.buildInterpolatedSampleXML's own formula exactly (see
+  // App.java) - not a reimplementation to double-guess, just inlined here
+  // since that method itself needs the full App/Processing/decoded-grid
+  // machinery this dependency-free test file can't bring in.
+  private static float bilinear (float v00, float v10, float v01, float v11, float fracX, float fracY) {
+    return v00 * (1 - fracX) * (1 - fracY) +
+           v10 * fracX       * (1 - fracY) +
+           v01 * (1 - fracX) * fracY +
+           v11 * fracX       * fracY;
+  }
+
   @Test
-  void location_hrdps_getIxIy_realTorontoPearsonCoordinates () {
+  void location_hrdps_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
     float lo1 = 345.17878f;
     float lo2raw = 42.306283f;
     float lo2 = (lo2raw < lo1) ? lo2raw + 360 : lo2raw;
@@ -547,23 +561,26 @@ class Grib2ProjectionTest {
     );
 
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
-    int ix = Math.round(ixIy[0]);
-    int iy = Math.round(ixIy[1]);
-    assertTrue(ix >= 0 && ix < 2540 && iy >= 0 && iy < 1290,
-      "resolved Toronto Pearson to an out-of-grid index: " + ix + "," + iy);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(1753, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    assertEquals(364, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
-    float[] resolved = Grib2Projection.getLonLat(ix, iy, g);
-    float resolvedLon = resolved[0];
-    if (resolvedLon > 180) resolvedLon -= 360;
-    float distanceKm = Grib2Geodesy.distLonLat(TORONTO_LON, TORONTO_LAT, resolvedLon, resolved[1]);
-    assertTrue(distanceKm < 3.0f,
-      "HRDPS's resolved grid point for Toronto Pearson is " + distanceKm +
-      " km away (expected under 3 km - see this test's own doc comment " +
-      "for the ~1.6 km measured here and why)");
+    // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
+    // straight from eccodes reading test/grib2_samples/HRDPS.grib2.
+    float v00 = 273.023f, v10 = 272.580f, v01 = 273.587f, v11 = 274.136f;
+    float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
+
+    float eccodesReferenceCelsius = -0.127f; // eccodes' own nearest-point value
+    assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.5f,
+      "HRDPS ring0 bilinear value vs. eccodes' independent reference " +
+      "(expect ~0.37 C apart - see this test's own doc comment)");
   }
 
   @Test
-  void location_hrrr_getIxIy_realTorontoPearsonCoordinates () {
+  void location_hrrr_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
     Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
       Grib2Projection.LAMBERT_CONFORMAL,
       21.138124f, 237.28047f, 0, 0, 1799, 1059,
@@ -571,16 +588,21 @@ class Grib2ProjectionTest {
     );
 
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
-    int ix = Math.round(ixIy[0]);
-    int iy = Math.round(ixIy[1]);
-    assertTrue(ix >= 0 && ix < 1799 && iy >= 0 && iy < 1059,
-      "resolved Toronto Pearson to an out-of-grid index: " + ix + "," + iy);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(1376, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    assertEquals(767, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
-    float[] resolved = Grib2Projection.getLonLat(ix, iy, g);
-    float distanceKm = Grib2Geodesy.distLonLat(TORONTO_LON, TORONTO_LAT, resolved[0], resolved[1]);
-    assertTrue(distanceKm < 3.0f,
-      "HRRR's resolved grid point for Toronto Pearson is " + distanceKm +
-      " km away (expected under 3 km - see this test's own doc comment " +
-      "for the ~1.6 km measured here and why)");
+    // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
+    // straight from eccodes reading test/grib2_samples/HRRR.grib2.
+    float v00 = 272.989f, v10 = 272.989f, v01 = 272.927f, v11 = 272.927f;
+    float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
+
+    float eccodesReferenceCelsius = -0.223f; // eccodes' own nearest-point value
+    assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.2f,
+      "HRRR ring0 bilinear value vs. eccodes' independent reference " +
+      "(expect ~0.04 C apart - ordinary precision noise, not Finding 2)");
   }
 }

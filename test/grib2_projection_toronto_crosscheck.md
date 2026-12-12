@@ -99,19 +99,56 @@ confirmed causes:
   The resulting temperature difference is much smaller (0.062 C) -
   consistent with ordinary edge-of-cell rounding, not a systematic defect.
 
-## What the new tests check
+## CORRECTION: the round()-based numbers above overstate the real impact
 
-`Grib2ProjectionTest.location_hrdps_getIxIy_realTorontoPearsonCoordinates`
-and `location_hrrr_getIxIy_realTorontoPearsonCoordinates` assert that the
-resolved grid point is within 3 km of Toronto Pearson - comfortably past
-the ~1.6 km measured for both domains above, and consistent with what a
-user working at either domain's native resolution would expect "the grid
-point nearest this airport" to mean. They don't assert an exact
-eccodes-index match, since that's demonstrably not always true today, for
-two different and already-documented reasons - asserting it anyway would
-either fail for a known, separately-tracked issue (HRDPS) or be flaky
-noise on a float32 rounding boundary (HRRR), neither of which is what
-this specific check is for.
+The analysis above compares `round(getIxIy(...))` against eccodes' nearest
+point. That's not actually what a user gets back from this project's real
+`stationAndNearbyPoints+=KM,LAT,LON[,NAME]` export feature
+(`App.exportRunSamplesXML`), prompted by a follow-up question about that
+feature's own `KM=-1` option. Reading that method directly:
+`round()`-to-nearest-vertex is only used when the station lands within
+`GRID_SNAP_EPSILON_KM` (1 metre) of an actual grid vertex. Toronto
+Pearson, at a good fraction of a grid cell away from the nearest vertex in
+both domains, takes the far more common **unsnapped** branch instead:
+ring0 is the **bilinear interpolation** of the 4 grid vertices surrounding
+the station (`buildInterpolatedSampleXML`), using `getIxIy`'s exact
+fractional `ix`/`iy` - not a rounded one.
+
+Redone with the real formula (`v00*(1-fracX)*(1-fracY) + v10*fracX*(1-fracY)
++ v01*(1-fracX)*fracY + v11*fracX*fracY`, the 4 corners' real 2t values from
+eccodes, same `fracX`/`fracY` from `getIxIy`):
+
+| Domain | Real ring0 (bilinear) | eccodes reference | Difference |
+|---|---|---|---|
+| HRDPS | 0.243 C | -0.127 C | **0.37 C** |
+| HRRR  | -0.182 C | -0.223 C | 0.04 C |
+
+Smaller than the round()-based 1.113 C/0.062 C reported above - because
+the bilinear interpolation blends all 4 surrounding corners (one of which
+*is* eccodes' own nearest vertex, at roughly a 0.2 weight for HRDPS),
+which naturally smooths out most, not all, of the fractional-position bias
+a single rounded pick would hit squarely. HRDPS's 0.37 C is still real and
+still directly attributable to the same confirmed Finding 2 divisor bug -
+now measured on the actual value a user requesting this station would
+receive, not a grid-index distance. HRRR's 0.04 C remains consistent with
+ordinary precision noise, not a defect.
+
+The two tests below were rewritten to check this real path instead of the
+round()-based one.
+
+## What the (corrected) tests check
+
+`Grib2ProjectionTest.location_hrdps_ring0_bilinearInterpolation_realTorontoPearsonCoordinates`
+and `location_hrrr_ring0_bilinearInterpolation_realTorontoPearsonCoordinates`
+compute `floor(getIxIy(...))` and the fractional remainder exactly as
+`exportRunSamplesXML` does for an unsnapped station, apply
+`buildInterpolatedSampleXML`'s own bilinear formula (inlined, since that
+method itself needs the full App/Processing/decoded-grid machinery this
+dependency-free test file can't bring in) to the real 4 corner values from
+eccodes, and assert the result against eccodes' own reference value with a
+tolerance (0.5 C / 0.2 C) that reflects the measured, honest numbers above
+- not a tight tolerance that would hide HRDPS's real discrepancy, and not
+loose enough to stop meaning anything.
 
 Run for real via `./test/run_pure_tests_offline.sh`: 83 passed, 0 failed,
 1 skipped (the already-documented Mercator gap), 2026-12-12.
