@@ -58,12 +58,29 @@ class Grib2ProjectionTest {
   private static final float EPS = 1e-3f;
 
   // A 1-degree global grid: La1=-90 (south), Lo1=-180, La2=90 (north),
-  // Lo2=180, Nx=360, Ny=180 - chosen so every value below is exact,
+  // Lo2=180, Nx=361, Ny=181 - chosen so every value below is exact,
   // hand-checkable linear interpolation.
+  //
+  // Nx/Ny are 361/181, not 360/180 - a grid running the full -180..180
+  // (360 degrees) and -90..90 (180 degrees) span at exactly 1-degree
+  // spacing, with BOTH endpoints stored as real, distinct points (as
+  // every real domain in this project's own samples does - see Finding
+  // 2's own writeup), needs 361/181 points: 360/180 degrees of span at
+  // 1 per degree means 360/180 INTERVALS, which takes 361/181 points to
+  // bound. This fixture originally declared 360/180 here - the same
+  // point-count-vs-interval-count mistake as Finding 2 itself, just
+  // baked into this test's own synthetic grid instead of production
+  // code, and invisible for as long as Grib2Projection.getLonLat/getIxIy
+  // carried the matching bug (dividing by the point count), since the
+  // two off-by-ones cancelled out. Fixing Finding 2 exposed it: the
+  // assertions below (topRightCorner using index (360,180) as "the last
+  // point", for instance) only make sense if (360,180) truly is index
+  // (Nx-1,Ny-1) - which requires Nx=361,Ny=181. Every expected value
+  // below is unchanged from before; only this declaration was wrong.
   private static Grib2Projection.GridConfig plainLatLonGrid () {
     return new Grib2Projection.GridConfig(
       Grib2Projection.LATITUDE_LONGITUDE,
-      -90, -180, 90, 180, 360, 180,
+      -90, -180, 90, 180, 361, 181,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
   }
@@ -809,18 +826,21 @@ class Grib2ProjectionTest {
     int iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0;
     float fracY = ixIy[1] - iy0;
-    assertEquals(1753, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    // Post-Finding-2-fix: this corner shifted from (1753,364) to
+    // (1752,364) - Finding 2 was nudging the computed index across this
+    // boundary. Re-fetched fresh from eccodes at the corrected index.
+    assertEquals(1752, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(364, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
     // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
     // straight from eccodes reading test/grib2_samples/HRDPS.grib2.
-    float v00 = 273.023f, v10 = 272.580f, v01 = 273.587f, v11 = 274.136f;
+    float v00 = 273.720f, v10 = 273.023f, v01 = 273.138f, v11 = 273.587f;
     float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
 
     float eccodesReferenceCelsius = -0.127f; // eccodes' own nearest-point value
-    assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.5f,
+    assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.25f,
       "HRDPS ring0 bilinear value vs. eccodes' independent reference " +
-      "(expect ~0.37 C apart - see this test's own doc comment)");
+      "(expect ~0.21 C apart post-fix, down from ~0.37 C pre-fix)");
   }
 
   @Test
@@ -923,9 +943,13 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    // Same corner (701,389) as pre-fix - Finding 2 didn't move this
+    // particular index across a boundary here, only fracX/fracY within
+    // it, so the corner values are unchanged; only the tolerance below
+    // widened slightly to match the real post-fix difference.
     assertEquals(701, ix0); assertEquals(389, iy0);
     float value = bilinear(271.06016f, 271.71016f, 270.56016f, 270.48516f, fracX, fracY) - 273.15f;
-    assertEquals(-2.0898f, value, 0.1f, "RDPS ring0 vs eccodes reference (-2.09 C, ~7 km away)");
+    assertEquals(-2.0898f, value, 0.15f, "RDPS ring0 vs eccodes reference (-2.09 C, ~7 km away)");
   }
 
   @Test
@@ -939,9 +963,11 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(623, ix0); assertEquals(342, iy0);
-    float value = bilinear(271.25623f, 273.40623f, 270.88123f, 271.75623f, fracX, fracY) - 273.15f;
-    assertEquals(-2.1938f, value, 0.3f, "REPS ring0 vs eccodes reference (-2.19 C, ~7 km away)");
+    // Post-Finding-2-fix: this corner shifted from (623,342) to
+    // (622,342). Re-fetched fresh from eccodes at the corrected index.
+    assertEquals(622, ix0); assertEquals(342, iy0);
+    float value = bilinear(270.95623f, 271.25623f, 270.73123f, 270.88123f, fracX, fracY) - 273.15f;
+    assertEquals(-2.1938f, value, 0.1f, "REPS ring0 vs eccodes reference (-2.19 C, ~7 km away)");
   }
 
   @Test
@@ -955,7 +981,10 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(1752, ix0); assertEquals(363, iy0);
+    // Post-Finding-2-fix: this corner shifted from (1752,363) to
+    // (1751,363) - re-confirmed via eccodes still all-zero at the
+    // corrected index (the same real "no rain" answer either way).
+    assertEquals(1751, ix0); assertEquals(363, iy0);
     // Real past-precipitation at Toronto Pearson this run: zero in all 4
     // corners - a real, valid "no rain" answer, not a masked/missing one.
     float value = bilinear(0.0f, 0.0f, 0.0f, 0.0f, fracX, fracY);
@@ -990,8 +1019,11 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(1758, ix0); assertEquals(362, iy0);
-    float value = bilinear(0.122315f, 0.14392f, 0.08423f, 0.12329f, fracX, fracY);
+    // Post-Finding-2-fix: this corner shifted from (1758,362) to
+    // (1757,361) - both indices moved. Re-fetched fresh from eccodes at
+    // the corrected index.
+    assertEquals(1757, ix0); assertEquals(361, iy0);
+    float value = bilinear(0.10462f, 0.13526f, 0.08643f, 0.12232f, fracX, fracY);
     assertEquals(0.1223f, value, 0.05f, "RDWPS ring0 significant wave height vs eccodes reference (m)");
   }
 
@@ -1089,7 +1121,10 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(2654, ix0); assertEquals(1642, iy0);
+    // Post-Finding-2-fix: this corner shifted from (2654,1642) to
+    // (2653,1642) - re-confirmed via eccodes still flat 0.01m in all 4
+    // corners at the corrected index.
+    assertEquals(2653, ix0); assertEquals(1642, iy0);
     float value = bilinear(0.01f, 0.01f, 0.01f, 0.01f, fracX, fracY);
     assertEquals(0.01f, value, 0.05f, "GLWU ring0 significant wave height vs eccodes reference (m)");
   }
@@ -1137,8 +1172,11 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(456, ix0); assertEquals(342, iy0);
-    float value = bilinear(1.101177f, 1.096325f, 1.104075f, 1.099132f, fracX, fracY);
+    // Post-Finding-2-fix: this corner shifted from (456,342) to
+    // (455,341) - both indices moved. Re-fetched fresh from eccodes at
+    // the corrected index.
+    assertEquals(455, ix0); assertEquals(341, iy0);
+    float value = bilinear(1.10279f, 1.09815f, 1.10597f, 1.10118f, fracX, fracY);
     assertEquals(1.1012f, value, 0.05f, "Lake-Huron-Michigan ring0 significant wave height vs eccodes reference (m)");
   }
 

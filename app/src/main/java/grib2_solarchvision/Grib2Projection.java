@@ -98,8 +98,8 @@ final class Grib2Projection {
       float lat2 = g.gridLa2;
       float lon2 = g.gridLo2;
 
-      lon = ix * (lon2 - lon1) / g.gridNx + lon1;
-      lat = iy * (lat2 - lat1) / g.gridNy + lat1;
+      lon = ix * (lon2 - lon1) / (g.gridNx - 1) + lon1;
+      lat = iy * (lat2 - lat1) / (g.gridNy - 1) + lat1;
     }
 
     if (g.gridTypeOfProjection == ROTATED_LATITUDE_LONGITUDE) {
@@ -110,8 +110,8 @@ final class Grib2Projection {
       float lat2 = g.gridLa2;
       float lon2 = g.gridLo2;
 
-      lon = ix * (lon2 - lon1) / g.gridNx + lon1;
-      lat = iy * (lat2 - lat1) / g.gridNy + lat1;
+      lon = ix * (lon2 - lon1) / (g.gridNx - 1) + lon1;
+      lat = iy * (lat2 - lat1) / (g.gridNy - 1) + lat1;
 
       float t1 = 90 - g.gridSouthLon;
       float t2 = -g.gridSouthLat - 90;
@@ -278,8 +278,8 @@ final class Grib2Projection {
         if (lon < 0) lon += 360;
       }
 
-      ix = (lon - lon1) * g.gridNx / (lon2 - lon1);
-      iy = (lat - lat1) * g.gridNy / (lat2 - lat1);
+      ix = (lon - lon1) * (g.gridNx - 1) / (lon2 - lon1);
+      iy = (lat - lat1) * (g.gridNy - 1) / (lat2 - lat1);
     }
 
     if (g.gridTypeOfProjection == ROTATED_LATITUDE_LONGITUDE) {
@@ -336,8 +336,8 @@ final class Grib2Projection {
       if (lon < lon1) lon += 360;
       else if (lon > lon2) lon -= 360;
 
-      ix = (lon - lon1) * g.gridNx / (lon2 - lon1);
-      iy = (lat - lat1) * g.gridNy / (lat2 - lat1);
+      ix = (lon - lon1) * (g.gridNx - 1) / (lon2 - lon1);
+      iy = (lat - lat1) * (g.gridNy - 1) / (lat2 - lat1);
     }
 
     if (g.gridTypeOfProjection == POLAR_STEREOGRAPHIC) {
