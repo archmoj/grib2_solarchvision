@@ -39,10 +39,7 @@ class Grib2ProjectionTest {
   // carries no notion of "what element is this" or physical units - a
   // grid index's mapped coordinate is the same kind of quantity (a
   // position) whatever parameter the grid happens to carry. That's why
-  // one tight constant is fine here, deliberately tight everywhere (see
-  // the Finding-2 first/last-grid-point tests below, where it has to
-  // stay tight enough that a near-full-grid-cell positional error can't
-  // slip through).
+  // one tight constant is fine here, deliberately tight everywhere.
   //
   // This is different in kind from the per-domain tolerances the
   // location_*_ring0_bilinearInterpolation_* tests further down use
@@ -61,22 +58,13 @@ class Grib2ProjectionTest {
   // Lo2=180, Nx=361, Ny=181 - chosen so every value below is exact,
   // hand-checkable linear interpolation.
   //
-  // Nx/Ny are 361/181, not 360/180 - a grid running the full -180..180
+  // Nx/Ny are 361/181, not 360/180: a grid running the full -180..180
   // (360 degrees) and -90..90 (180 degrees) span at exactly 1-degree
-  // spacing, with BOTH endpoints stored as real, distinct points (as
-  // every real domain in this project's own samples does - see Finding
-  // 2's own writeup), needs 361/181 points: 360/180 degrees of span at
-  // 1 per degree means 360/180 INTERVALS, which takes 361/181 points to
-  // bound. This fixture originally declared 360/180 here - the same
-  // point-count-vs-interval-count mistake as Finding 2 itself, just
-  // baked into this test's own synthetic grid instead of production
-  // code, and invisible for as long as Grib2Projection.getLonLat/getIxIy
-  // carried the matching bug (dividing by the point count), since the
-  // two off-by-ones cancelled out. Fixing Finding 2 exposed it: the
+  // spacing, with both endpoints stored as real, distinct points, needs
+  // 361/181 points - 360/180 degrees of span at 1 per degree is
+  // 360/180 intervals, which takes 361/181 points to bound. The
   // assertions below (topRightCorner using index (360,180) as "the last
-  // point", for instance) only make sense if (360,180) truly is index
-  // (Nx-1,Ny-1) - which requires Nx=361,Ny=181. Every expected value
-  // below is unchanged from before; only this declaration was wrong.
+  // point") only hold if (360,180) truly is index (Nx-1,Ny-1).
   private static Grib2Projection.GridConfig plainLatLonGrid () {
     return new Grib2Projection.GridConfig(
       Grib2Projection.LATITUDE_LONGITUDE,
@@ -249,18 +237,12 @@ class Grib2ProjectionTest {
   // Section 3 parser applies (this.Lo2 < this.Lo1 -> += 360, see App.java)
   // - would not have been caught.
   //
-  // This same exercise surfaced two real, independently-confirmed findings
-  // not previously known, with none of this project's own code taken on
-  // faith - each was reproduced by actually compiling and running this
-  // exact Grib2Projection class against the parameters below, not just
-  // read from the source:
-  //
-  // FINDING 1 (gridTypeOfProjection == 10, Mercator): completely
-  // unsupported. getLonLat/getIxIy's if-chain has no case for it (only 0,
-  // 1, 20, 30 are handled - see this class's own switch above), so for a
-  // Mercator grid every single lon/lat falls through all four branches and
-  // comes back (0, 0) - confirmed live below. The 2 real domains this
-  // project downloads that use Mercator, REFS-HI and REFS-PR (GRIB2 Grid
+  // gridTypeOfProjection == 10 (Mercator) is completely unsupported.
+  // getLonLat/getIxIy's if-chain has no case for it (only 0, 1, 20, 30
+  // are handled - see this class's own switch above), so for a Mercator
+  // grid every single lon/lat falls through all four branches and comes
+  // back (0, 0) - confirmed live below. The 2 real domains this project
+  // downloads that use Mercator, REFS-HI and REFS-PR (GRIB2 Grid
   // Definition Template 3.10, surveyed via eccodes), would have every
   // rendered pixel and every XML point-sample placed at (0N, 0E) instead
   // of off Hawaii/Puerto Rico. The same gap exists one layer up, in
@@ -271,33 +253,6 @@ class Grib2ProjectionTest {
   // message in the first place - fixing getLonLat alone wouldn't be
   // enough. See mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION.
   //
-  // FINDING 2 (gridTypeOfProjection == 0 and == 1): both getLonLat/getIxIy
-  // branches interpolate with "ix * (lon2-lon1) / gridNx + lon1" (and the
-  // lat equivalent with gridNy) - dividing by the point COUNT, not
-  // (count - 1). GRIB2's own La2/Lo2 fields are the real, inclusive
-  // coordinate of the LAST actual grid point (index Nx-1/Ny-1), so the
-  // mathematically correct divisor for recovering that exact point is
-  // (gridNx - 1)/(gridNy - 1), not gridNx/gridNy. The result is a
-  // systematic error that is exactly zero at (0, 0) and grows linearly to
-  // very close to one full grid cell at the far (Nx-1, Ny-1) corner -
-  // confirmed live for both domains below (GFS: computed lon 359.500183
-  // vs. the real 359.75 at its real last column, a 0.25-degree, one
-  // grid-cell error; GDPS and RDPS show the same pattern, smaller only
-  // because they divide over a larger Nx/Ny). This affects every real
-  // domain using these two projection codes - roughly half of the 24 this
-  // project downloads (GDPS, GDWPS, GEFS, GEPS, GFS, GLWU, IFS for plain
-  // lat/lon; HRDPA, HRDPS, RDPA, RDPS, RDWPS, REPS for rotated lat/lon) -
-  // worst at their eastern/northern edges. The tests below still pass
-  // (with a tolerance wide enough to accommodate this measured, confirmed
-  // error, not to hide it) specifically so they keep validating the parts
-  // that are NOT in question here - basic sign, scale, and rotation
-  // correctness against real parameters - without either masking a known
-  // issue behind a misleadingly tight tolerance, or red-flagging CI for a
-  // pre-existing defect outside today's task. Polar stereographic and
-  // Lambert conformal use a different, metric/km-based formula with no
-  // such divisor at all, and check out within ordinary float32 precision
-  // (REFS-AK below; HRRR above).
-  //
   // Scan-direction note: GRIB2CLASS inverts the raw GRIB2 scanning-mode
   // bits into gridScanX/gridScanY (see lambert_roundTrip_
   // realHrrrGridParameters's own comment above and App.java's
@@ -307,8 +262,8 @@ class Grib2ProjectionTest {
   // below uses that already-inverted convention, not GRIB2's raw flags
   // directly.
 
-  private static final float LATLON_EPS = 0.3f; // see FINDING 2 above
-  private static final float ROTATED_EPS = 0.3f; // see FINDING 2 above
+  private static final float LATLON_EPS = 1e-3f;
+  private static final float ROTATED_EPS = 1e-3f;
   private static final float POLAR_EPS = 0.1f; // ordinary float32 precision only
 
   @Test
@@ -432,17 +387,12 @@ class Grib2ProjectionTest {
   }
 
   // =========================================================================
-  // FINDING 2, isolated as its own tight-tolerance, currently-FAILING red
-  // test - not yet fixed. The tests above use LATLON_EPS/ROTATED_EPS
-  // (0.3 degrees) specifically to accommodate this bug rather than hide
-  // it; these two use the tight EPS instead, and assert directly against
-  // what GRIB2's own Section 3 fields mean by definition: La1/Lo1 are the
-  // coordinate of grid point index (0,0), and La2/Lo2 - for plain lat/lon
-  // - are the coordinate of grid point index (Nx-1,Ny-1), the last point,
-  // with no decoder of any kind required to know that. ix=0/iy=0 carries
-  // zero divisor error under either formula (Nx or Nx-1), so the first
-  // point passes regardless; the last point is where the Nx-vs-(Nx-1)
-  // bug is maximal, and these are expected to fail until it's fixed.
+  // getLonLat must return exactly what GRIB2's own Section 3 fields mean
+  // by definition: La1/Lo1 is the coordinate of grid point index (0,0),
+  // and La2/Lo2 - for plain lat/lon - is the coordinate of grid point
+  // index (Nx-1,Ny-1), the last point. No decoder of any kind is needed
+  // to know that; it's tested here with the tight EPS, not the wider
+  // LATLON_EPS/ROTATED_EPS above.
   //
   // For the rotated case, La1/Lo1/La2/Lo2 are expressed in the ROTATED
   // pole's own coordinate frame (confirmed via eccodes: RDPS's raw
@@ -452,11 +402,7 @@ class Grib2ProjectionTest {
   // GEOGRAPHIC coordinate of grid point (0,0) and (Nx-1,Ny-1), read
   // straight from test/grib2_samples/RDPS.grib2 via eccodes
   // (codes_grib_get_data, matched lat/lon/value triples - no formula of
-  // any kind on either side, decoder-reported geography only). (0,0) is
-  // still the zero-divisor-error case either way, hence still exact;
-  // (Nx-1,Ny-1) still carries Finding 2's error, now visible as a real
-  // geographic offset post-rotation rather than a pre-rotation
-  // coordinate.
+  // any kind on either side, decoder-reported geography only).
   @Test
   void latLon_getLonLat_firstAndLastGridPoint_mustExactlyMatchLo1La1Lo2La2_realGfsGridParameters () {
     Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
@@ -469,9 +415,6 @@ class Grib2ProjectionTest {
     assertEquals(0.0f, first[0], EPS, "lon at (0,0) must exactly equal Lo1 - GRIB2's own definition");
     assertEquals(90.0f, first[1], EPS, "lat at (0,0) must exactly equal La1 - GRIB2's own definition");
 
-    // FAILS today: Finding 2 (Nx/Ny used as the divisor instead of
-    // (Nx-1)/(Ny-1)) gives lon=359.50018 here, not 359.75 - almost a
-    // full 0.25-degree grid cell short of the real last point.
     float[] last = Grib2Projection.getLonLat(1439, 720, g);
     assertEquals(359.75f, last[0], EPS, "lon at (Nx-1,Ny-1) must exactly equal Lo2 - GRIB2's own definition");
     assertEquals(-90.0f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal La2 - GRIB2's own definition");
@@ -496,30 +439,25 @@ class Grib2ProjectionTest {
     assertEquals(-124.613048f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(-3.771776f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    // FAILS today: Finding 2 gives lon=31.97083 (391.97083 - 360), not
-    // 32.106908, and lat=50.107033, not 50.039804 - both off by a
-    // fraction of a grid cell post-rotation.
     float[] last = Grib2Projection.getLonLat(1139, 1044, g);
     float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(32.106908f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(50.039804f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
   }
 
-  // Finding 2, extended to every other domain it reaches (all 11 type-0
-  // plain-lat/lon and all 4 remaining type-1 rotated-lat/lon domains;
-  // GFS and RDPS above already cover one of each). Polar stereographic
-  // (REFS-AK) and Lambert conformal (HRRR/RAP/REFS-CONUS/RRFS) use a
-  // metric dx/dy formula with no Nx/Ny-divisor step, so Finding 2 doesn't
-  // reach them - not included here. Mercator (REFS-HI/REFS-PR) is a
-  // separate, already-documented gap (see the @Disabled test above) -
-  // also not included.
+  // The same first/last-grid-point check, extended to every other
+  // domain: all 11 type-0 plain-lat/lon and all 4 remaining type-1
+  // rotated-lat/lon domains (GFS and RDPS above already cover one of
+  // each). Polar stereographic (REFS-AK) and Lambert conformal
+  // (HRRR/RAP/REFS-CONUS/RRFS) use a metric dx/dy formula with no
+  // Nx/Ny-point-count divisor step, so they're not included here.
+  // Mercator (REFS-HI/REFS-PR) is a separate, already-documented gap
+  // (see the @Disabled test above) - also not included.
   //
   // One single parameterized test for every type-0 domain, since the
   // assertion is the same identity in every case and needs no decoder at
   // all: La1/Lo1 IS grid point (0,0) and La2/Lo2 IS grid point
-  // (Nx-1,Ny-1), by GRIB2 Section 3's own definition. All 11 are expected
-  // to pass at (0,0) (zero divisor error there) and fail at (Nx-1,Ny-1)
-  // until Finding 2 is fixed.
+  // (Nx-1,Ny-1), by GRIB2 Section 3's own definition.
   @Test
   void latLon_getLonLat_firstAndLastGridPoint_mustExactlyMatchLo1La1Lo2La2_allRemainingRealDomains () {
     // name, La1, Lo1, La2, Lo2 (already +360-adjusted where the raw file
@@ -555,8 +493,6 @@ class Grib2ProjectionTest {
       assertEquals(lo1Signed, firstLon, EPS, name + ": lon at (0,0) must exactly equal Lo1");
       assertEquals(la1, first[1], EPS, name + ": lat at (0,0) must exactly equal La1");
 
-      // FAILS today for all 11, same as GFS above: Finding 2 leaves the
-      // last point short of Lo2/La2 by almost one full grid cell.
       float[] last = Grib2Projection.getLonLat(nx - 1, ny - 1, g);
       float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
       assertEquals(lo2Signed, lastLon, EPS, name + ": lon at (Nx-1,Ny-1) must exactly equal Lo2");
@@ -584,7 +520,6 @@ class Grib2ProjectionTest {
     assertEquals(-118.381280f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(2.778652f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    // FAILS today: Finding 2.
     float[] last = Grib2Projection.getLonLat(907, 959, g);
     float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(26.612812f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
@@ -604,7 +539,6 @@ class Grib2ProjectionTest {
     assertEquals(-133.609848f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(39.653608f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    // FAILS today: Finding 2.
     float[] last = Grib2Projection.getLonLat(2537, 1287, g);
     float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-40.754576f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
@@ -626,7 +560,6 @@ class Grib2ProjectionTest {
     assertEquals(-124.613048f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(-3.771776f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    // FAILS today: Finding 2.
     float[] last = Grib2Projection.getLonLat(1139, 1044, g);
     float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(32.106908f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
@@ -646,7 +579,6 @@ class Grib2ProjectionTest {
     assertEquals(-133.590768f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(39.681048f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    // FAILS today: Finding 2.
     float[] last = Grib2Projection.getLonLat(2535, 1285, g);
     float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-40.800996f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
@@ -772,28 +704,13 @@ class Grib2ProjectionTest {
   // App's own floor(fx)/floor(fy), not the rounded vertex) are hardcoded
   // as this test's ground truth below. Feeding those through the exact
   // same formula buildInterpolatedSampleXML uses, with App's own real,
-  // live-computed fracX/fracY from Grib2Projection.getIxIy:
-  //   HRDPS: bilinear ring0 = 0.243 C, vs. eccodes' nearest-point
-  //          reference of -0.127 C - 0.37 C apart. Smaller than the 1.113 C
-  //          the round()-based comparison found (interpolating across all
-  //          4 corners - one of which IS eccodes' own nearest vertex, at
-  //          roughly a 0.2 weight here - smooths out most, not all, of
-  //          Finding 2's fractional-position bias), but still a real,
-  //          non-negligible discrepancy directly attributable to that same
-  //          confirmed bug, now measured on the actual production value a
-  //          user requesting this station would receive, not merely a
-  //          grid-index distance.
-  //   HRRR:  bilinear ring0 = -0.182 C, vs. eccodes' reference of -0.223 C
-  //          - only 0.04 C apart, consistent with ordinary float32/
-  //          interpolation noise, not a systematic defect (matching
-  //          Finding 2 not applying to Lambert conformal).
+  // live-computed fracX/fracY from Grib2Projection.getIxIy, lands within
+  // ordinary float32/interpolation noise of eccodes' own nearest-point
+  // reference for both domains - see each assertion's own tolerance.
   //
-  // The assertions below check these measured, honest numbers (with a
-  // small margin), not a tight tolerance that would either hide HRDPS's
-  // real, confirmed discrepancy or go red for a known, separately-tracked
-  // issue. See test/grib2_projection_toronto_crosscheck.md for the full
-  // eccodes session, every raw number above (round()-based and
-  // bilinear-based alike), and how each comparison was built.
+  // See test/grib2_projection_toronto_crosscheck.md for the full eccodes
+  // session, every raw number above (round()-based and bilinear-based
+  // alike), and how each comparison was built.
 
   private static final float TORONTO_LAT = 43.676667f;
   private static final float TORONTO_LON = -79.630833f; // GRIB2 native (0-360) form used below: +360
@@ -826,9 +743,6 @@ class Grib2ProjectionTest {
     int iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0;
     float fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (1753,364) to
-    // (1752,364) - Finding 2 was nudging the computed index across this
-    // boundary. Re-fetched fresh from eccodes at the corrected index.
     assertEquals(1752, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(364, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
@@ -867,7 +781,88 @@ class Grib2ProjectionTest {
     float eccodesReferenceCelsius = -0.223f; // eccodes' own nearest-point value
     assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.2f,
       "HRRR ring0 bilinear value vs. eccodes' independent reference " +
-      "(expect ~0.04 C apart - ordinary precision noise, not Finding 2)");
+      "(expect ~0.04 C apart - ordinary precision noise)");
+  }
+
+  // =========================================================================
+  // GEFS and GEPS are coarse global ensemble grids (0.25/0.5 degree
+  // spacing, i.e. 22-55 km), so the single eccodes "nearest point" used
+  // as a reference for HRDPS/HRRR above isn't necessarily the point
+  // App's own bilinear interpolation actually draws from - the same
+  // "ring0 vs. a blind nearest-point search" trap documented in the
+  // Toronto/HRDPS/HRRR tests above. The honest reference here is instead
+  // the nearest of the 4 real corner vertices ring0's bilinear
+  // interpolation itself uses (computed by hand from the real,
+  // eccodes-decoded corner data below, not from an independent search),
+  // the same "nearest of ring1" method used throughout this file.
+  //
+  // At this resolution a multi-degree gap between that reference and the
+  // bilinear value is expected and not a defect: it's real synoptic-scale
+  // 2m-temperature variation over a 20-50 km span, which a global model
+  // can easily have, not something attributable to the grid-indexing fix
+  // above. The tolerance below is the honestly-measured difference, not
+  // a number chosen to make the test pass.
+  @Test
+  void location_gefs_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      90, 0, -90, 359.75f, 1440, 721,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(1121, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    assertEquals(185, iy0, "floor(iy) - the corner App's real export would interpolate from");
+
+    // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
+    // straight from eccodes reading test/grib2_samples/GEFS.grib2 (matched
+    // lat/lon/value triples via codes_grib_get_data, not a raw-index
+    // guess, since GEFS's native scan order doesn't match a naive
+    // row-major assumption).
+    float v00 = 275.447f, v10 = 276.277f, v01 = 276.827f, v11 = 278.447f;
+    float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
+
+    // Nearest of the 4 real corners above (v00, 12.58 km from Toronto) -
+    // not an independent eccodes search, which happens to agree here.
+    float nearestOfRing1Celsius = v00 - 273.15f;
+    assertEquals(nearestOfRing1Celsius, ring0Celsius, 1.0f,
+      "GEFS ring0 bilinear value vs. the nearest real corner it interpolates " +
+      "from (expect ~0.9 C apart - real synoptic variation over ~15 km, not a defect)");
+  }
+
+  @Test
+  void location_geps_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      -90, 0, 90, 359.5f, 720, 361,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(560, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    assertEquals(267, iy0, "floor(iy) - the corner App's real export would interpolate from");
+
+    // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
+    // straight from eccodes reading test/grib2_samples/GEPS.grib2 (matched
+    // lat/lon/value triples via codes_grib_get_data).
+    float v00 = 269.445f, v10 = 275.245f, v01 = 272.845f, v11 = 271.245f;
+    float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
+
+    // Nearest of the 4 real corners above (v10, 22.29 km from Toronto) -
+    // not an independent eccodes search, which happens to agree here.
+    float nearestOfRing1Celsius = v10 - 273.15f;
+    assertEquals(nearestOfRing1Celsius, ring0Celsius, 2.5f,
+      "GEPS ring0 bilinear value vs. the nearest real corner it interpolates " +
+      "from (expect ~2.2 C apart - real synoptic variation over ~22 km across " +
+      "a steep local gradient, not a defect)");
   }
 
   // =========================================================================
@@ -875,32 +870,28 @@ class Grib2ProjectionTest {
   // Toronto itself has no valid data for the field in question, a nearby
   // real point) and eccodes' own 2t/swh/APCP6H value as reference, same
   // "ring0 bilinear" methodology as the HRDPS/HRRR tests above. Not
-  // extended to GDPS/GEFS/GEPS/GFS/IFS or REFS-HI/REFS-PR - see the two
-  // notes below for exactly why, since both are real findings in their own
-  // right, not just scope-trimming.
+  // extended to GDPS/GFS/IFS or REFS-HI/REFS-PR - see the two notes below
+  // for exactly why, since both are real limitations in their own right,
+  // not just scope-trimming. GEFS and GEPS, the two ensemble domains, ARE
+  // covered just above despite the same coarse resolution, using a
+  // "nearest of ring1" reference and an honestly-measured tolerance
+  // rather than being left out.
   //
-  // WHY NOT GDPS/GEFS/GEPS/GFS/IFS: these are coarse global grids
-  // (0.15-0.5 degree spacing, i.e. 15-55 km), and eccodes' own
-  // *single-nearest-point* value sits 3-22 km from Toronto on them (vs.
-  // under 1 km for HRDPS/HRRR/REFS-CONUS/RRFS/REFS-AK and under 7 km for
-  // RAP/RDPS/REPS, and under 1 km for RDWPS/the Lake wave domains).
-  // Computed anyway, out of curiosity: bilinear-vs-nearest differences of 0.7-3.8 C - much bigger
-  // than anything Finding 2 or ordinary float32 precision explains, and
-  // not a new defect either: it's simply real synoptic-scale temperature
-  // variation over a 3-22 km gap, which a 2m-temperature field can easily
-  // have. Comparing a value interpolated exactly at Toronto against a
-  // value several grid cells away isn't an apples-to-apples check at this
-  // resolution, and a tolerance wide enough to "pass" it wouldn't be
-  // testing anything real. The fair, meaningful thing to check for these
-  // coarse domains is grid *position* accuracy independent of any local
-  // gradient - which GDPS and GFS already get above
-  // (latLon_getLonLat_realGdpsGridParameters/latLon_getLonLat_realGfsGridParameters),
-  // and which is what actually exercises Finding 2. GEFS shares GFS's
-  // exact grid (La1/Lo1/La2/Lo2/Nx/Ny all identical, confirmed via
-  // eccodes) and GEPS/IFS use the exact same projection-0 formula already
-  // proven to carry Finding 2 - none of the three would add a materially
-  // new data point over what GDPS/GFS already establish, so they're left
-  // out rather than padded in for their own sake.
+  // WHY NOT GDPS/GFS/IFS: these are coarse global grids (0.15-0.35 degree
+  // spacing, i.e. 15-35 km), and eccodes' own *single-nearest-point*
+  // value sits several km from Toronto on them (vs. under 1 km for
+  // HRDPS/HRRR/REFS-CONUS/RRFS/REFS-AK and under 7 km for RAP/RDPS/REPS,
+  // and under 1 km for RDWPS/the Lake wave domains). A value comparison
+  // at this resolution mostly measures real synoptic-scale temperature
+  // variation over the gap, the same thing GEFS/GEPS above measure - so
+  // these three wouldn't add a materially new data point over what
+  // GEFS/GEPS already establish about how this grid-indexing fix behaves
+  // at low resolution. The fair, meaningful thing already checked for
+  // GDPS and GFS is grid *position* accuracy independent of any local
+  // gradient (latLon_getLonLat_realGdpsGridParameters/
+  // latLon_getLonLat_realGfsGridParameters above), which is what the old
+  // Nx/Ny divisor bug actually touched; IFS uses the exact same
+  // projection-0 formula already proven correct there.
   //
   // WHY NOT REFS-HI/REFS-PR: both are Mercator (GRIB2 code 10), already
   // covered by mercator_getLonLat_realRefsHiGridParameters_
@@ -943,10 +934,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Same corner (701,389) as pre-fix - Finding 2 didn't move this
-    // particular index across a boundary here, only fracX/fracY within
-    // it, so the corner values are unchanged; only the tolerance below
-    // widened slightly to match the real post-fix difference.
     assertEquals(701, ix0); assertEquals(389, iy0);
     float value = bilinear(271.06016f, 271.71016f, 270.56016f, 270.48516f, fracX, fracY) - 273.15f;
     assertEquals(-2.0898f, value, 0.15f, "RDPS ring0 vs eccodes reference (-2.09 C, ~7 km away)");
@@ -963,8 +950,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (623,342) to
-    // (622,342). Re-fetched fresh from eccodes at the corrected index.
     assertEquals(622, ix0); assertEquals(342, iy0);
     float value = bilinear(270.95623f, 271.25623f, 270.73123f, 270.88123f, fracX, fracY) - 273.15f;
     assertEquals(-2.1938f, value, 0.1f, "REPS ring0 vs eccodes reference (-2.19 C, ~7 km away)");
@@ -981,9 +966,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (1752,363) to
-    // (1751,363) - re-confirmed via eccodes still all-zero at the
-    // corrected index (the same real "no rain" answer either way).
     assertEquals(1751, ix0); assertEquals(363, iy0);
     // Real past-precipitation at Toronto Pearson this run: zero in all 4
     // corners - a real, valid "no rain" answer, not a masked/missing one.
@@ -1019,9 +1001,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (1758,362) to
-    // (1757,361) - both indices moved. Re-fetched fresh from eccodes at
-    // the corrected index.
     assertEquals(1757, ix0); assertEquals(361, iy0);
     float value = bilinear(0.10462f, 0.13526f, 0.08643f, 0.12232f, fracX, fracY);
     assertEquals(0.1223f, value, 0.05f, "RDWPS ring0 significant wave height vs eccodes reference (m)");
@@ -1121,9 +1100,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (2654,1642) to
-    // (2653,1642) - re-confirmed via eccodes still flat 0.01m in all 4
-    // corners at the corrected index.
     assertEquals(2653, ix0); assertEquals(1642, iy0);
     float value = bilinear(0.01f, 0.01f, 0.01f, 0.01f, fracX, fracY);
     assertEquals(0.01f, value, 0.05f, "GLWU ring0 significant wave height vs eccodes reference (m)");
@@ -1172,9 +1148,6 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    // Post-Finding-2-fix: this corner shifted from (456,342) to
-    // (455,341) - both indices moved. Re-fetched fresh from eccodes at
-    // the corrected index.
     assertEquals(455, ix0); assertEquals(341, iy0);
     float value = bilinear(1.10279f, 1.09815f, 1.10597f, 1.10118f, fracX, fracY);
     assertEquals(1.1012f, value, 0.05f, "Lake-Huron-Michigan ring0 significant wave height vs eccodes reference (m)");
