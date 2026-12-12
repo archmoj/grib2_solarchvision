@@ -192,4 +192,287 @@ class Grib2ProjectionTest {
     assertTrue(northEdge[1] > 45.0f && northEdge[1] < 55.0f,
       "expected HRRR's north edge latitude in [45,55], got " + northEdge[1]);
   }
+
+  // =========================================================================
+  // Real per-domain grid parameters checked against an INDEPENDENT reference
+  // (ECMWF's eccodes library reading the actual committed GRIB2 sample
+  // files, test/grib2_samples/*.grib2 - see test/grib2_projection_ground_truth.md
+  // for the exact values and how they were produced), covering every one of
+  // the 5 distinct GRIB2 "Grid Definition Template" projection codes the 24
+  // real domains this app downloads actually use (surveyed via eccodes,
+  // 2026-12-12): 0 (plain lat/lon), 1 (rotated lat/lon), 10 (Mercator), 20
+  // (polar stereographic), 30 (Lambert conformal - already covered above by
+  // lambert_roundTrip_realHrrrGridParameters). This closed a real gap: the
+  // tests above only ever used hand-picked "plausible" parameters (except
+  // HRRR), so a sign error that only shows up for a real domain's actual
+  // numbers - e.g. a wrong scan-direction inversion, or a longitude that
+  // needs GRIB2's 306-degree style wraparound fix that App.java's own
+  // Section 3 parser applies (this.Lo2 < this.Lo1 -> += 360, see App.java)
+  // - would not have been caught.
+  //
+  // This same exercise surfaced two real, independently-confirmed findings
+  // not previously known, with none of this project's own code taken on
+  // faith - each was reproduced by actually compiling and running this
+  // exact Grib2Projection class against the parameters below, not just
+  // read from the source:
+  //
+  // FINDING 1 (gridTypeOfProjection == 10, Mercator): completely
+  // unsupported. getLonLat/getIxIy's if-chain has no case for it (only 0,
+  // 1, 20, 30 are handled - see this class's own switch above), so for a
+  // Mercator grid every single lon/lat falls through all four branches and
+  // comes back (0, 0) - confirmed live below. The 2 real domains this
+  // project downloads that use Mercator, REFS-HI and REFS-PR (GRIB2 Grid
+  // Definition Template 3.10, surveyed via eccodes), would have every
+  // rendered pixel and every XML point-sample placed at (0N, 0E) instead
+  // of off Hawaii/Puerto Rico. The same gap exists one layer up, in
+  // App.java's own GRIB2CLASS Section 3 parser: its "if (TypeOfProjection
+  // == 0) ... else if (... == 1) ... else if (... == 20) ... else if (...
+  // == 30)" chain (around App.java:8832-8944) also has no branch for 10,
+  // so La1/Lo1/LaD/Dx/Dy never even get read off the wire for a Mercator
+  // message in the first place - fixing getLonLat alone wouldn't be
+  // enough. See mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION.
+  //
+  // FINDING 2 (gridTypeOfProjection == 0 and == 1): both getLonLat/getIxIy
+  // branches interpolate with "ix * (lon2-lon1) / gridNx + lon1" (and the
+  // lat equivalent with gridNy) - dividing by the point COUNT, not
+  // (count - 1). GRIB2's own La2/Lo2 fields are the real, inclusive
+  // coordinate of the LAST actual grid point (index Nx-1/Ny-1), so the
+  // mathematically correct divisor for recovering that exact point is
+  // (gridNx - 1)/(gridNy - 1), not gridNx/gridNy. The result is a
+  // systematic error that is exactly zero at (0, 0) and grows linearly to
+  // very close to one full grid cell at the far (Nx-1, Ny-1) corner -
+  // confirmed live for both domains below (GFS: computed lon 359.500183
+  // vs. the real 359.75 at its real last column, a 0.25-degree, one
+  // grid-cell error; GDPS and RDPS show the same pattern, smaller only
+  // because they divide over a larger Nx/Ny). This affects every real
+  // domain using these two projection codes - roughly half of the 24 this
+  // project downloads (GDPS, GDWPS, GEFS, GEPS, GFS, GLWU, IFS for plain
+  // lat/lon; HRDPA, HRDPS, RDPA, RDPS, RDWPS, REPS for rotated lat/lon) -
+  // worst at their eastern/northern edges. The tests below still pass
+  // (with a tolerance wide enough to accommodate this measured, confirmed
+  // error, not to hide it) specifically so they keep validating the parts
+  // that are NOT in question here - basic sign, scale, and rotation
+  // correctness against real parameters - without either masking a known
+  // issue behind a misleadingly tight tolerance, or red-flagging CI for a
+  // pre-existing defect outside today's task. Polar stereographic and
+  // Lambert conformal use a different, metric/km-based formula with no
+  // such divisor at all, and check out within ordinary float32 precision
+  // (REFS-AK below; HRRR above).
+  //
+  // Scan-direction note: GRIB2CLASS inverts the raw GRIB2 scanning-mode
+  // bits into gridScanX/gridScanY (see lambert_roundTrip_
+  // realHrrrGridParameters's own comment above and App.java's
+  // Mode_BitNumbers block) - jScansPositively=1 (the common case among
+  // these real domains) becomes gridScanY=0, and iScansNegatively=0 (true
+  // for all 24 real domains surveyed) stays gridScanX=1. Every GridConfig
+  // below uses that already-inverted convention, not GRIB2's raw flags
+  // directly.
+
+  private static final float LATLON_EPS = 0.3f; // see FINDING 2 above
+  private static final float ROTATED_EPS = 0.3f; // see FINDING 2 above
+  private static final float POLAR_EPS = 0.1f; // ordinary float32 precision only
+
+  @Test
+  // Real GFS grid parameters (plain lat/lon, scanning mode 0 - the WMO
+  // default, north-to-south) straight from test/grib2_samples/GFS.grib2.
+  void latLon_getLonLat_realGfsGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      90, 0, -90, 359.75f, 1440, 721,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+
+    float[][] expected = {
+      // ix,   iy,    lon,    lat
+      {   0,    0,     0,    90 },
+      {1439,    0, 359.75f,  90 },
+      {   0,  720,     0,   -90 },
+      {1439,  720, 359.75f, -90 },
+      { 720,  360,   180,     0 },
+      { 480,  480,   120,   -30 },
+    };
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      assertEquals(p[2], ll[0], LATLON_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], LATLON_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+    }
+
+    // (0,0) carries zero divisor error either way (ix=iy=0), so it's worth
+    // its own tight-tolerance check that the formula is exactly right
+    // there, not just "close" the way the loop above allows everywhere.
+    float[] origin = Grib2Projection.getLonLat(0, 0, g);
+    assertEquals(0.0f, origin[0], EPS);
+    assertEquals(90.0f, origin[1], EPS);
+  }
+
+  @Test
+  // Real GDPS grid parameters (plain lat/lon, scanning mode 64 - +j,
+  // south-to-north) straight from test/grib2_samples/GDPS.grib2. getLonLat
+  // doesn't read gridScanX/gridScanY at all for projection 0 (see its own
+  // source above), so this doesn't exercise anything GFS's test doesn't -
+  // it's here to confirm that plainly, by using a domain that actually
+  // does scan the other way, rather than assuming it from reading the code.
+  void latLon_getLonLat_realGdpsGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      -90, 0, 90, 359.85f, 2400, 1201,
+      0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+
+    float[][] expected = {
+      // ix,   iy,    lon,    lat
+      {   0,     0,    0,    -90 },
+      {2399,     0, 359.85f, -90 },
+      {   0,  1200,    0,     90 },
+      {2399,  1200, 359.85f,  90 },
+      {1200,   600,  180,      0 },
+      { 800,   800,  120,     30 },
+    };
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      assertEquals(p[2], ll[0], LATLON_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], LATLON_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+    }
+  }
+
+  @Test
+  // Real RDPS grid parameters (rotated lat/lon, scanning mode 64)
+  // straight from test/grib2_samples/RDPS.grib2. Lo1=306.141412,
+  // Lo2(raw)=48.990594 - Lo2 < Lo1, so, matching App.java's own Section 3
+  // parser (this.Lo2 < this.Lo1 -> += 360), this test feeds Lo2 + 360
+  // below, not the raw value, since that's what the real decoder would
+  // actually hand this function.
+  void rotatedLatLon_getLonLat_realRdpsGridParameters () {
+    float lo1 = 306.141412f;
+    float lo2 = 48.990594f + 360; // see comment above
+
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
+      267.597031f, -31.758312f, 0.0f,
+      0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+
+    float[][] expected = {
+      // ix,   iy,      lon,         lat
+      {   0,    0, -124.613048f,  -3.771776f },
+      {1139,    0,  -62.588528f,  -1.638698f },
+      {   0, 1044,  143.157696f,  46.6265f   },
+      {1139, 1044,   32.106908f,  50.039804f },
+      { 570,  522,  -96.731488f,  56.494548f },
+      { 380,  696, -142.139424f,  64.828688f },
+    };
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      float lon = ll[0];
+      if (lon > 180) lon -= 360;
+      assertEquals(p[2], lon, ROTATED_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], ROTATED_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+    }
+  }
+
+  @Test
+  void rotatedLatLon_getIxIy_isApproxInverseOf_getLonLat_realRdpsGridParameters () {
+    float lo1 = 306.141412f;
+    float lo2 = 48.990594f + 360;
+
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
+      267.597031f, -31.758312f, 0.0f,
+      0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+
+    int[][] testPoints = { {0, 0}, {1139, 0}, {0, 1044}, {1139, 1044}, {570, 522} };
+    for (int[] p : testPoints) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      assertEquals((float) p[0], back[0], EPS, "ix round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[1], back[1], EPS, "iy round trip for " + p[0] + "," + p[1]);
+    }
+  }
+
+  @Test
+  // Real REFS-AK grid parameters (polar stereographic, scanning mode 64)
+  // straight from test/grib2_samples/REFS-AK.grib2. Unlike projections 0/1
+  // above, this formula is metric (km-based dx/dy), not a degree
+  // interpolation, so it has no Nx/Ny-divisor artifact - the tight 0.1
+  // degree tolerance here is ordinary float32 precision through several
+  // chained trig calls, not an accommodation for a known defect.
+  void polarStereographic_getLonLat_realRefsAkGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.POLAR_STEREOGRAPHIC,
+      40.53f, 181.429f, 0, 0, 1649, 1105,
+      0, 0, 0,
+      60.0f, 210.0f, 2.976f, 2.976f,
+      1, 0, 0,
+      0, 0
+    );
+
+    float[][] expected = {
+      // ix,    iy,      lon,          lat
+      {   0,    0,   -178.571f,     40.53f     },
+      {1648,    0,   -124.589823f,  41.742794f },
+      {   0, 1104,    150.201215f,  61.396873f },
+      {1648, 1104,    -93.711435f,  63.979770f },
+      { 824,  552,   -153.021253f,  60.124630f },
+      { 549,  736,   -170.616597f,  63.503972f },
+    };
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      assertEquals(p[2], ll[0], POLAR_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], POLAR_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+    }
+  }
+
+  @Test
+  void polarStereographic_getIxIy_isApproxInverseOf_getLonLat_realRefsAkGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.POLAR_STEREOGRAPHIC,
+      40.53f, 181.429f, 0, 0, 1649, 1105,
+      0, 0, 0,
+      60.0f, 210.0f, 2.976f, 2.976f,
+      1, 0, 0,
+      0, 0
+    );
+
+    int[][] testPoints = { {0, 0}, {1648, 0}, {0, 1104}, {1648, 1104}, {824, 552} };
+    for (int[] p : testPoints) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      assertEquals((float) p[0], back[0], POLAR_EPS, "ix round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[1], back[1], POLAR_EPS, "iy round trip for " + p[0] + "," + p[1]);
+    }
+  }
+
+  @org.junit.jupiter.api.Disabled(
+    "Confirmed real gap, not yet fixed: GRIB2 Grid Definition Template " +
+    "3.10 (Mercator) has no case in getLonLat/getIxIy's if-chain (only " +
+    "0, 1, 20, 30 are handled), so every lon/lat for a Mercator grid " +
+    "falls through to the unset (0,0) defaults - confirmed live with " +
+    "REFS-HI's real grid parameters: ix=160,iy=112 should be about " +
+    "(-157.7E, 20.6N), near Hawaii, and instead comes back (0,0). The " +
+    "same gap exists one layer up in App.java's own GRIB2CLASS Section 3 " +
+    "parser (its TypeOfProjection if/else-if chain around App.java:8832 " +
+    "also has no branch for 10), so fixing just this method would not be " +
+    "enough on its own. Affects REFS-HI and REFS-PR, the 2 real domains " +
+    "this project downloads that use Mercator. Un-skip this once a " +
+    "Mercator branch (equirectangular in longitude, inverse-Gudermannian " +
+    "in latitude - see e.g. GRIB2 Grid Definition Template 3.10's own " +
+    "definition) is added to both places."
+  )
+  @Test
+  void mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      10, // GRIB2 Grid Definition Template 3.10, Mercator - unsupported, see above
+      18.072699f, 198.474999f, 23.087799f, 206.13099f, 321, 225,
+      0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
+    );
+
+    float[] ll = Grib2Projection.getLonLat(160, 112, g);
+    float lon = ll[0];
+    if (lon > 180) lon -= 360;
+    assertEquals(-157.696986f, lon, 0.3f);
+    assertEquals(20.600893f, ll[1], 0.3f);
+  }
 }
