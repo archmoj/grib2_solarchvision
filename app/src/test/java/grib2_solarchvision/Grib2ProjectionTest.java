@@ -551,12 +551,45 @@ class Grib2ProjectionTest {
     }
   }
 
-  // The remaining 4 rotated (type-1) domains, one test each to match this
+  // The remaining 5 rotated (type-1) domains, one test each to match this
   // file's existing per-domain convention - La1/Lo1/La2/Lo2 for a rotated
   // grid are in the ROTATED pole's own frame (not geographic), so unlike
   // the type-0 test above these assert against real geographic
   // coordinates read straight from each domain's own sample file via
   // eccodes (codes_grib_get_data), the same approach as the RDPS test.
+
+  @Test
+  void rotatedLatLon_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realHrdpsGridParameters () {
+    float lo1 = 345.17878f;
+    float lo2raw = 42.306283f;
+    float lo2 = (lo2raw < lo1) ? lo2raw + 360 : lo2raw;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -12.302501f, lo1, 16.700001f, lo2, 2540, 1290,
+      245.305142f, -36.08852f, 0.0f,
+      0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+
+    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    assertEquals(-133.629520f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
+    assertEquals(39.626032f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
+
+    float[] last = Grib2Projection.getLonLat(2539, 1289, g);
+    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    assertEquals(-40.708560f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.876456f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+
+    float[] topRight = Grib2Projection.getLonLat(2539, 0, g);
+    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    assertEquals(-66.966424f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
+    assertEquals(27.284598f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
+
+    float[] bottomLeft = Grib2Projection.getLonLat(0, 1289, g);
+    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    assertEquals(-152.730672f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(66.568540f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
+  }
 
   @Test
   void rotatedLatLon_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realRepsGridParameters () {
