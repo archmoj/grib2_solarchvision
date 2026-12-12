@@ -605,4 +605,312 @@ class Grib2ProjectionTest {
       "HRRR ring0 bilinear value vs. eccodes' independent reference " +
       "(expect ~0.04 C apart - ordinary precision noise, not Finding 2)");
   }
+
+  // =========================================================================
+  // Extended to every remaining real domain with Toronto (and, where
+  // Toronto itself has no valid data for the field in question, a nearby
+  // real point) and eccodes' own 2t/swh/APCP6H value as reference, same
+  // "ring0 bilinear" methodology as the HRDPS/HRRR tests above. Not
+  // extended to GDPS/GEFS/GEPS/GFS/IFS or REFS-HI/REFS-PR - see the two
+  // notes below for exactly why, since both are real findings in their own
+  // right, not just scope-trimming.
+  //
+  // WHY NOT GDPS/GEFS/GEPS/GFS/IFS: these are coarse global grids
+  // (0.15-0.5 degree spacing, i.e. 15-55 km), and eccodes' own
+  // *single-nearest-point* value sits 3-22 km from Toronto on them (vs.
+  // under 1 km for HRDPS/HRRR/REFS-CONUS/RRFS/REFS-AK and under 7 km for
+  // RAP/RDPS/REPS/RDWPS/the Lake domains). Computed anyway, out of
+  // curiosity: bilinear-vs-nearest differences of 0.7-3.8 C - much bigger
+  // than anything Finding 2 or ordinary float32 precision explains, and
+  // not a new defect either: it's simply real synoptic-scale temperature
+  // variation over a 3-22 km gap, which a 2m-temperature field can easily
+  // have. Comparing a value interpolated exactly at Toronto against a
+  // value several grid cells away isn't an apples-to-apples check at this
+  // resolution, and a tolerance wide enough to "pass" it wouldn't be
+  // testing anything real. The fair, meaningful thing to check for these
+  // coarse domains is grid *position* accuracy independent of any local
+  // gradient - which GDPS and GFS already get above
+  // (latLon_getLonLat_realGdpsGridParameters/latLon_getLonLat_realGfsGridParameters),
+  // and which is what actually exercises Finding 2. GEFS shares GFS's
+  // exact grid (La1/Lo1/La2/Lo2/Nx/Ny all identical, confirmed via
+  // eccodes) and GEPS/IFS use the exact same projection-0 formula already
+  // proven to carry Finding 2 - none of the three would add a materially
+  // new data point over what GDPS/GFS already establish, so they're left
+  // out rather than padded in for their own sake.
+  //
+  // WHY NOT REFS-HI/REFS-PR: both are Mercator (GRIB2 code 10), already
+  // covered by mercator_getLonLat_realRefsHiGridParameters_
+  // DOCUMENTS_UNSUPPORTED_PROJECTION above - getLonLat/getIxIy return
+  // (0,0) for them regardless of input, so a Toronto-specific version
+  // would just reconfirm the same already-documented gap with extra
+  // ceremony.
+  //
+  // Wave/precip domains needed a real point with actual, unmasked data -
+  // Toronto Pearson itself is dry land, so every Great Lakes/ocean wave
+  // model reports it as masked (bitmapPresent=1, value 9999 - correct
+  // behaviour, not a bug: wave height is undefined over land). Lake-Erie
+  // and Lake-Superior don't cover the Toronto area at all (confirmed via
+  // eccodes: "point is out of the grid area"). So:
+  //   - GLWU, RDWPS, Lake-Ontario: a real point just offshore from Toronto
+  //     in Lake Ontario (43.60 N, 79.45 W)
+  //   - GDWPS (global wave - the Great Lakes aren't resolved at all at its
+  //     0.25-degree resolution, confirmed masked even over open Lake
+  //     Ontario water): a real North Atlantic point (40 N, 50 W)
+  //   - Lake-Erie, Lake-Huron-Michigan, Lake-Superior: each lake's own
+  //     real open-water center, since none of them cover Toronto's area
+  //   - REFS-AK (Alaska-only ensemble - genuinely doesn't cover Toronto,
+  //     confirmed via eccodes: nearest point was 2732 km away and masked):
+  //     Anchorage, Alaska (61.2181 N, 149.9003 W), squarely inside its
+  //     real domain
+  // HRDPA/RDPA (precipitation) do cover Toronto directly and report a
+  // real (non-masked) value there.
+  //
+  // Full survey, every raw number, and the exact eccodes session for all
+  // of the above are in test/grib2_projection_all_domains_crosscheck.md.
+
+  @Test
+  void location_rdps_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    float lo1 = 306.141412f, lo2 = 48.990594f + 360;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
+      267.597031f, -31.758312f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(701, ix0); assertEquals(389, iy0);
+    float value = bilinear(271.06016f, 271.71016f, 270.56016f, 270.48516f, fracX, fracY) - 273.15f;
+    assertEquals(-2.0898f, value, 0.1f, "RDPS ring0 vs eccodes reference (-2.09 C, ~7 km away)");
+  }
+
+  @Test
+  void location_reps_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    float lo1 = 312.289478f, lo2 = 33.919483f + 360;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -50.760002f, lo1, 35.550003f, lo2, 908, 960,
+      269.555534f, -25.64728f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(623, ix0); assertEquals(342, iy0);
+    float value = bilinear(271.25623f, 273.40623f, 270.88123f, 271.75623f, fracX, fracY) - 273.15f;
+    assertEquals(-2.1938f, value, 0.3f, "REPS ring0 vs eccodes reference (-2.19 C, ~7 km away)");
+  }
+
+  @Test
+  void location_hrdpa_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    float lo1 = 345.201287f, lo2 = 42.283776f + 360;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -12.280001f, lo1, 16.6775f, lo2, 2538, 1288,
+      245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(1752, ix0); assertEquals(363, iy0);
+    // Real past-precipitation at Toronto Pearson this run: zero in all 4
+    // corners - a real, valid "no rain" answer, not a masked/missing one.
+    float value = bilinear(0.0f, 0.0f, 0.0f, 0.0f, fracX, fracY);
+    assertEquals(0.0f, value, 0.05f, "HRDPA ring0 vs eccodes reference (0.0 mm - no precipitation)");
+  }
+
+  @Test
+  void location_rdpa_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    float lo1 = 306.141412f, lo2 = 48.990594f + 360;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
+      267.597031f, -31.758312f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(701, ix0); assertEquals(389, iy0);
+    float value = bilinear(0.0f, 0.001f, 0.004f, 0.00525f, fracX, fracY);
+    assertEquals(0.0f, value, 0.05f, "RDPA ring0 vs eccodes reference (0.0 mm - no precipitation nearby)");
+  }
+
+  @Test
+  void location_rdwps_ring0_bilinearInterpolation_realLakeOntarioCoordinates () {
+    float lat = 43.60f, lon = -79.45f;
+    float lo1 = 345.22329f, lo2 = 42.260796f + 360;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      -12.2575f, lo1, 16.655001f, lo2, 2536, 1286,
+      245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(1758, ix0); assertEquals(362, iy0);
+    float value = bilinear(0.122315f, 0.14392f, 0.08423f, 0.12329f, fracX, fracY);
+    assertEquals(0.1223f, value, 0.05f, "RDWPS ring0 significant wave height vs eccodes reference (m)");
+  }
+
+  @Test
+  void location_refsAk_ring0_bilinearInterpolation_realAnchorageCoordinates () {
+    float lat = 61.2181f, lon = -149.9003f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.POLAR_STEREOGRAPHIC,
+      40.53f, 181.429f, 0, 0, 1649, 1105,
+      0, 0, 0, 60.0f, 210.0f, 2.976f, 2.976f, 1, 0, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(881, ix0); assertEquals(590, iy0);
+    float value = bilinear(260.48796f, 260.23796f, 261.92546f, 261.55046f, fracX, fracY) - 273.15f;
+    assertEquals(-11.5995f, value, 0.2f, "REFS-AK ring0 vs eccodes reference, Anchorage (-11.6 C)");
+  }
+
+  @Test
+  void location_rap_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      16.281f, 233.862f, 0, 0, 451, 337,
+      0, 0, 0, 25.0f, 265.0f, 13.545f, 13.545f, 1, 0, 0, 25.0f, 25.0f
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(342, ix0); assertEquals(205, iy0);
+    float value = bilinear(273.60797f, 273.92047f, 273.98297f, 273.54547f, fracX, fracY) - 273.15f;
+    // RAP's own grid spacing is ~13.5 km, coarser than the other Lambert
+    // domains here, so its ~6 km nearest-distance (about half a grid
+    // cell) gets a slightly wider tolerance than REFS-CONUS/RRFS below.
+    assertEquals(0.4580f, value, 0.2f, "RAP ring0 vs eccodes reference (0.46 C, ~6 km away)");
+  }
+
+  @Test
+  void location_refsConus_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.138123f, 237.280472f, 0, 0, 1799, 1059,
+      0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(1376, ix0); assertEquals(767, iy0);
+    float value = bilinear(273.48462f, 273.54712f, 273.54712f, 273.48462f, fracX, fracY) - 273.15f;
+    assertEquals(0.3346f, value, 0.1f, "REFS-CONUS ring0 vs eccodes reference (0.33 C)");
+  }
+
+  @Test
+  void location_rrfs_ring0_bilinearInterpolation_realTorontoPearsonCoordinates () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.138123f, 237.280472f, 0, 0, 1799, 1059,
+      0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
+    );
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(1376, ix0); assertEquals(767, iy0);
+    float value = bilinear(273.61998f, 273.58998f, 273.72998f, 273.45998f, fracX, fracY) - 273.15f;
+    // RRFS is a genuinely different model run from REFS-CONUS despite
+    // sharing its exact grid, so some real model-to-model difference at
+    // the same point (on top of Toronto's own distance from the nearest
+    // vertex) is expected here, not just numerical slack.
+    assertEquals(0.3100f, value, 0.3f, "RRFS ring0 vs eccodes reference (0.31 C)");
+  }
+
+  @Test
+  void location_gdwps_ring0_bilinearInterpolation_realNorthAtlanticCoordinates () {
+    float lat = 40.0f, lon = -50.0f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      -90, 0, 90, 359.75f, 1440, 721, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(1240, ix0); assertEquals(520, iy0);
+    float value = bilinear(1.94385f, 1.95166f, 1.95899f, 1.96851f, fracX, fracY);
+    assertEquals(1.9439f, value, 0.1f, "GDWPS ring0 significant wave height vs eccodes reference, N Atlantic (m)");
+  }
+
+  @Test
+  void location_glwu_ring0_bilinearInterpolation_realLakeOntarioCoordinates () {
+    float lat = 43.60f, lon = -79.45f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      49.347f, 267.280032f, 41.1675f, 284.455008f, 3436, 2338,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(2654, ix0); assertEquals(1642, iy0);
+    float value = bilinear(0.01f, 0.01f, 0.01f, 0.01f, fracX, fracY);
+    assertEquals(0.01f, value, 0.05f, "GLWU ring0 significant wave height vs eccodes reference (m)");
+  }
+
+  @Test
+  void location_lakeOntario_ring0_bilinearInterpolation_realLakeOntarioCoordinates () {
+    float lat = 43.60f, lon = -79.45f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      43.064f, 280.0264f, 44.476686f, 284.32573f, 348, 158,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(42, ix0); assertEquals(59, iy0);
+    float value = bilinear(0.11783f, 0.12487f, 0.10386f, 0.10877f, fracX, fracY);
+    assertEquals(0.1039f, value, 0.05f, "Lake-Ontario ring0 significant wave height vs eccodes reference (m)");
+  }
+
+  @Test
+  void location_lakeErie_ring0_bilinearInterpolation_realLakeErieCoordinates () {
+    float lat = 42.2f, lon = -81.2f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      41.219f, 276.393184f, 43.099582f, 281.312014f, 398, 210,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(194, ix0); assertEquals(109, iy0);
+    float value = bilinear(0.403568f, 0.403476f, 0.40279f, 0.402713f, fracX, fracY);
+    assertEquals(0.4036f, value, 0.05f, "Lake-Erie ring0 significant wave height vs eccodes reference (m)");
+  }
+
+  @Test
+  void location_lakeHuronMichigan_ring0_bilinearInterpolation_realLakeHuronCoordinates () {
+    float lat = 44.5f, lon = -82.5f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      41.426f, 271.854784f, 46.572856f, 280.490614f, 698, 573,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(456, ix0); assertEquals(342, iy0);
+    float value = bilinear(1.101177f, 1.096325f, 1.104075f, 1.099132f, fracX, fracY);
+    assertEquals(1.1012f, value, 0.05f, "Lake-Huron-Michigan ring0 significant wave height vs eccodes reference (m)");
+  }
+
+  @Test
+  void location_lakeSuperior_ring0_bilinearInterpolation_realLakeSuperiorCoordinates () {
+    float lat = 47.7f, lon = -87.5f;
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LATITUDE_LONGITUDE,
+      46.259f, 267.688384f, 49.111366f, 275.828614f, 658, 318,
+      0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    assertEquals(388, ix0); assertEquals(160, iy0);
+    float value = bilinear(0.743180f, 0.743547f, 0.742478f, 0.742814f, fracX, fracY);
+    assertEquals(0.7432f, value, 0.05f, "Lake-Superior ring0 significant wave height vs eccodes reference (m)");
+  }
 }
