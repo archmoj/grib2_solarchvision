@@ -36,8 +36,9 @@ Tried this first, honestly, before deciding to leave them out. GDPS,
 GEFS, GEPS, GFS and IFS are global grids at 0.15-0.5 degree spacing
 (roughly 15-55 km). At that resolution, eccodes' own *single-nearest-point*
 value sits 3-22 km from Toronto - much further than HRDPS/HRRR/
-REFS-CONUS/RRFS/REFS-AK (under 1 km) or RAP/RDPS/REPS/RDWPS/the Lake
-domains (under 7 km). Computed the comparison anyway, for completeness:
+REFS-CONUS/RRFS/REFS-AK (under 1 km) or RAP/RDPS/REPS (under 7 km), and
+further than RDWPS/the Lake wave domains (under 1 km). Computed the
+comparison anyway, for completeness:
 
 ```
 GDPS   bilinear=-2.335 C  eccodes_ref=-1.610 C  diff=-0.725 C  (dist=3.3 km)

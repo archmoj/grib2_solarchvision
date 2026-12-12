@@ -619,8 +619,8 @@ class Grib2ProjectionTest {
   // (0.15-0.5 degree spacing, i.e. 15-55 km), and eccodes' own
   // *single-nearest-point* value sits 3-22 km from Toronto on them (vs.
   // under 1 km for HRDPS/HRRR/REFS-CONUS/RRFS/REFS-AK and under 7 km for
-  // RAP/RDPS/REPS/RDWPS/the Lake domains). Computed anyway, out of
-  // curiosity: bilinear-vs-nearest differences of 0.7-3.8 C - much bigger
+  // RAP/RDPS/REPS, and under 1 km for RDWPS/the Lake wave domains).
+  // Computed anyway, out of curiosity: bilinear-vs-nearest differences of 0.7-3.8 C - much bigger
   // than anything Finding 2 or ordinary float32 precision explains, and
   // not a new defect either: it's simply real synoptic-scale temperature
   // variation over a 3-22 km gap, which a 2m-temperature field can easily
