@@ -52,7 +52,24 @@ class Grib2ProjectionTest {
   // those tolerances was sized to what was actually measured for that
   // domain's own element and units (see each test's own assertion
   // message), not copied from a shared default.
-  private static final float EPS = 1e-3f;
+  // EPS: for a single forward-only transform call (getLonLat or getIxIy,
+  // never both composed), checked against a hardcoded expected value -
+  // GRIB2's own Section 3 definition for plain lat/lon, or real
+  // eccodes-decoded geography for rotated grids. Measured residual for
+  // every such assertion in this file: exactly 0 for plain lat/lon (pure
+  // arithmetic, no trig), up to ~6e-5 for rotated-grid corners (a few
+  // chained trig calls through float32). 1e-4 leaves honest headroom
+  // above that measured worst case without being padded to hide
+  // anything.
+  //
+  // ROUNDTRIP_EPS: for getIxIy(getLonLat(...)) (or the reverse)
+  // specifically - composing both directions roughly doubles the number
+  // of chained trig calls, so it accumulates more float32 error than a
+  // single-direction check. Measured worst case across every round-trip
+  // assertion in this file: ~7.3e-4 (real RDPS parameters). 1e-3 keeps a
+  // deliberate, not-too-thin margin above that.
+  private static final float EPS = 1e-4f;
+  private static final float ROUNDTRIP_EPS = 1e-3f;
 
   // A 1-degree global grid: La1=-90 (south), Lo1=-180, La2=90 (north),
   // Lo2=180, Nx=361, Ny=181 - chosen so every value below is exact,
@@ -106,8 +123,8 @@ class Grib2ProjectionTest {
     Grib2Projection.GridConfig g = plainLatLonGrid();
     float[] ll = Grib2Projection.getLonLat(123.4f, 56.7f, g);
     float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-    assertEquals(123.4f, back[0], EPS);
-    assertEquals(56.7f, back[1], EPS);
+    assertEquals(123.4f, back[0], ROUNDTRIP_EPS);
+    assertEquals(56.7f, back[1], ROUNDTRIP_EPS);
   }
 
   @Test
@@ -122,8 +139,8 @@ class Grib2ProjectionTest {
     );
     float[] ll = Grib2Projection.getLonLat(40.2f, 60.3f, g);
     float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-    assertEquals(40.2f, back[0], EPS);
-    assertEquals(60.3f, back[1], EPS);
+    assertEquals(40.2f, back[0], ROUNDTRIP_EPS);
+    assertEquals(60.3f, back[1], ROUNDTRIP_EPS);
   }
 
   @Test
@@ -138,8 +155,8 @@ class Grib2ProjectionTest {
     );
     float[] ll = Grib2Projection.getLonLat(300.5f, 200.25f, g);
     float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-    assertEquals(300.5f, back[0], EPS);
-    assertEquals(200.25f, back[1], EPS);
+    assertEquals(300.5f, back[0], ROUNDTRIP_EPS);
+    assertEquals(200.25f, back[1], ROUNDTRIP_EPS);
   }
 
   @Test
@@ -174,15 +191,15 @@ class Grib2ProjectionTest {
     );
     float[] ll = Grib2Projection.getLonLat(0, 0, g);
     float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-    assertEquals(0.0f, back[0], EPS);
-    assertEquals(0.0f, back[1], EPS);
+    assertEquals(0.0f, back[0], ROUNDTRIP_EPS);
+    assertEquals(0.0f, back[1], ROUNDTRIP_EPS);
 
     // Also a point well away from the origin, not just the one corner
     // the old test happened to check.
     float[] ll2 = Grib2Projection.getLonLat(1500, 900, g);
     float[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
-    assertEquals(1500.0f, back2[0], EPS);
-    assertEquals(900.0f, back2[1], EPS);
+    assertEquals(1500.0f, back2[0], ROUNDTRIP_EPS);
+    assertEquals(900.0f, back2[1], ROUNDTRIP_EPS);
   }
 
   @Test
@@ -205,8 +222,8 @@ class Grib2ProjectionTest {
     for (int[] p : testPoints) {
       float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-      assertEquals((float) p[0], back[0], EPS);
-      assertEquals((float) p[1], back[1], EPS);
+      assertEquals((float) p[0], back[0], ROUNDTRIP_EPS);
+      assertEquals((float) p[1], back[1], ROUNDTRIP_EPS);
     }
 
     // The grid's north edge should be in HRRR's real northern-extent
@@ -262,8 +279,12 @@ class Grib2ProjectionTest {
   // below uses that already-inverted convention, not GRIB2's raw flags
   // directly.
 
-  private static final float LATLON_EPS = 1e-3f;
-  private static final float ROTATED_EPS = 1e-3f;
+  // ROTATED_EPS: for a single forward getLonLat call checked against an
+  // arbitrary (non-corner) point's real decoded geography, where the
+  // fractional ix/iy is further from 0 or 1 than the corner tests EPS
+  // covers - measured worst case ~2.9e-4 (real RDPS parameters), so this
+  // needs more headroom than EPS's tight 1e-4.
+  private static final float ROTATED_EPS = 5e-4f;
   private static final float POLAR_EPS = 0.1f; // ordinary float32 precision only
 
   @Test
@@ -287,8 +308,8 @@ class Grib2ProjectionTest {
     };
     for (float[] p : expected) {
       float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      assertEquals(p[2], ll[0], LATLON_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
-      assertEquals(p[3], ll[1], LATLON_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[2], ll[0], EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
     }
 
     // (0,0) carries zero divisor error either way (ix=iy=0), so it's worth
@@ -324,8 +345,8 @@ class Grib2ProjectionTest {
     };
     for (float[] p : expected) {
       float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      assertEquals(p[2], ll[0], LATLON_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
-      assertEquals(p[3], ll[1], LATLON_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[2], ll[0], EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      assertEquals(p[3], ll[1], EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
     }
   }
 
@@ -381,8 +402,8 @@ class Grib2ProjectionTest {
     for (int[] p : testPoints) {
       float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-      assertEquals((float) p[0], back[0], EPS, "ix round trip for " + p[0] + "," + p[1]);
-      assertEquals((float) p[1], back[1], EPS, "iy round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[0], back[0], ROUNDTRIP_EPS, "ix round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[1], back[1], ROUNDTRIP_EPS, "iy round trip for " + p[0] + "," + p[1]);
     }
   }
 
@@ -392,7 +413,7 @@ class Grib2ProjectionTest {
   // and La2/Lo2 - for plain lat/lon - is the coordinate of grid point
   // index (Nx-1,Ny-1), the opposite corner. No decoder of any kind is
   // needed to know that; it's tested here with the tight EPS, not the
-  // wider LATLON_EPS/ROTATED_EPS above.
+  // wider ROTATED_EPS/ROUNDTRIP_EPS above.
   //
   // All 4 corners of the grid rectangle are checked, not just the two on
   // the main diagonal: (0,0) and (Nx-1,Ny-1) exercise the x- and y-axis
