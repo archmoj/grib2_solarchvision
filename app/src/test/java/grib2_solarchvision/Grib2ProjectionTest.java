@@ -33,6 +33,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // property confirmed against real decoded GRIB2 values).
 class Grib2ProjectionTest {
 
+  // EPS is a GEOMETRIC tolerance only - degrees of longitude/latitude
+  // (or raw ix/iy grid-index units in the round-trip tests) out of
+  // getLonLat/getIxIy. It never compares a decoded weather value, so it
+  // carries no notion of "what element is this" or physical units - a
+  // grid index's mapped coordinate is the same kind of quantity (a
+  // position) whatever parameter the grid happens to carry. That's why
+  // one tight constant is fine here, deliberately tight everywhere (see
+  // the Finding-2 first/last-grid-point tests below, where it has to
+  // stay tight enough that a near-full-grid-cell positional error can't
+  // slip through).
+  //
+  // This is different in kind from the per-domain tolerances the
+  // location_*_ring0_bilinearInterpolation_* tests further down use
+  // (0.05-0.5, as literals, not a shared constant) - those DO compare
+  // decoded physical values (temperature in C, precipitation in mm, wave
+  // height in m), so a single shared tolerance there would be wrong: a
+  // tenth of a degree C is negligible against a field spanning tens of
+  // degrees, but a tenth of a metre is not negligible against a wave
+  // height field that's mostly sub-metre to a few metres here. Each of
+  // those tolerances was sized to what was actually measured for that
+  // domain's own element and units (see each test's own assertion
+  // message), not copied from a shared default.
   private static final float EPS = 1e-3f;
 
   // A 1-degree global grid: La1=-90 (south), Lo1=-180, La2=90 (north),
