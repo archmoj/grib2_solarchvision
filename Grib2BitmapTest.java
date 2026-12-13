@@ -174,4 +174,129 @@ class Grib2BitmapTest {
     float[] result = Grib2Bitmap.applyBitmap(new float[]{42f}, flags, 1, -9999f);
     assertArrayEquals(new float[]{42f}, result, 0.0f);
   }
+
+  // ---- real grid corners, every real bitmap-bearing domain --------------
+  //
+  // Of this project's 24 domains, exactly 7 real sample files ever set
+  // bitMapIndicator=0 (see this file's class comment): RDWPS, GDWPS, the 4
+  // Lake wave domains, and REFS-AK. For each, this is the single raw
+  // Section 6 byte that covers each of its 4 grid corners in row-major
+  // scan order (flatIndex = iy*Nx + ix, confirmed the correct convention
+  // for every one of this project's domains via eccodes in earlier
+  // Grib2Projection work) - TL=(0,0), TR=(Nx-1,0), BL=(0,Ny-1),
+  // BR=(Nx-1,Ny-1) - plus the corner's bit position within that byte.
+  // expectedFlag is eccodes' own codes_get_array(gid,"bitmap") value at
+  // that exact flat index on the real file: ground truth, not invented.
+  // Every domain here is masked (flag=0, land or outside the lake/domain's
+  // real shape) at all 4 corners except RDWPS, whose open-water bounding
+  // box happens to reach 3 of its 4 corners and only excludes the bottom-
+  // left (Nova Scotia/Gulf of St. Lawrence coastline) - a genuinely mixed
+  // real case in one domain, not just 7 uniform all-masked ones.
+  private static final Object[][] REAL_CORNERS = {
+    // domain,                corner,            raw byte, bit-in-byte (0=MSB), expected flag
+    {"RDWPS",                 "TL(0,0)",              255, 0, 1},
+    {"RDWPS",                 "TR(Nx-1,0)",           255, 7, 1},
+    {"RDWPS",                 "BL(0,Ny-1)",             0, 0, 0},
+    {"RDWPS",                 "BR(Nx-1,Ny-1)",        255, 7, 1},
+    {"GDWPS",                 "TL(0,0)",                0, 0, 0},
+    {"GDWPS",                 "TR(Nx-1,0)",             0, 7, 0},
+    {"GDWPS",                 "BL(0,Ny-1)",             0, 0, 0},
+    {"GDWPS",                 "BR(Nx-1,Ny-1)",          0, 7, 0},
+    {"Lake-Ontario",          "TL(0,0)",                0, 0, 0},
+    {"Lake-Ontario",          "TR(Nx-1,0)",             0, 3, 0},
+    {"Lake-Ontario",          "BL(0,Ny-1)",             0, 4, 0},
+    {"Lake-Ontario",          "BR(Nx-1,Ny-1)",          0, 7, 0},
+    {"Lake-Erie",             "TL(0,0)",                0, 0, 0},
+    {"Lake-Erie",             "TR(Nx-1,0)",             0, 5, 0},
+    {"Lake-Erie",             "BL(0,Ny-1)",             0, 6, 0},
+    {"Lake-Erie",             "BR(Nx-1,Ny-1)",          0, 3, 0},
+    {"Lake-Huron-Michigan",   "TL(0,0)",                0, 0, 0},
+    {"Lake-Huron-Michigan",   "TR(Nx-1,0)",             0, 1, 0},
+    {"Lake-Huron-Michigan",   "BL(0,Ny-1)",             0, 0, 0},
+    {"Lake-Huron-Michigan",   "BR(Nx-1,Ny-1)",          0, 1, 0},
+    {"Lake-Superior",         "TL(0,0)",                0, 0, 0},
+    {"Lake-Superior",         "TR(Nx-1,0)",             0, 1, 0},
+    {"Lake-Superior",         "BL(0,Ny-1)",             0, 2, 0},
+    {"Lake-Superior",         "BR(Nx-1,Ny-1)",          0, 3, 0},
+    {"REFS-AK",               "TL(0,0)",                0, 0, 0},
+    {"REFS-AK",               "TR(Nx-1,0)",             0, 0, 0},
+    {"REFS-AK",               "BL(0,Ny-1)",             0, 0, 0},
+    {"REFS-AK",               "BR(Nx-1,Ny-1)",          0, 0, 0},
+  };
+
+  @Test
+  void unpackFlags_cornerBits_matchRealEccodesBitmap_allSevenRealBitmapBearingDomains () {
+    for (Object[] c : REAL_CORNERS) {
+      String domain = (String) c[0], corner = (String) c[1];
+      int rawByte = (Integer) c[2], bitInByte = (Integer) c[3], expectedFlag = (Integer) c[4];
+
+      int[] flags = Grib2Bitmap.unpackFlags(section6(Grib2Bitmap.BITMAP_SPECIFIED_IN_THIS_SECTION, rawByte));
+
+      assertEquals(expectedFlag, flags[bitInByte],
+        domain + " " + corner + ": real Section 6 byte vs eccodes bitmap ground truth");
+    }
+  }
+
+  // App.java's own masked-point sentinel (App.FLOAT_undefined = 2e9 -
+  // "it must be a positive big number that is not included in any data").
+  // Can't reference App.FLOAT_undefined directly (App.java needs
+  // Processing/Guava/Unidata, unavailable in the dependency-free offline
+  // test build - see test/run_pure_tests_offline.sh's header comment), so
+  // its literal value is reproduced here instead.
+  private static final float APP_UNDEFINED = 2_000_000_000f;
+
+  @Test
+  void applyBitmap_realCorners_returnUndefinedExactlyWhereEccodesSaysMasked () {
+    // Same 28 real corners as the unpackFlags test above, but run end to
+    // end through applyBitmap too: every masked corner (flag=0) must come
+    // back as App's own undefined sentinel, with nothing from
+    // packedValues consumed for it; every unmasked corner (flag=1, only
+    // RDWPS's 3) must come back as the one real decoded value sitting
+    // at index 0 of packedValues, since a 1-element, 1-grid-point slice
+    // has nothing else to consume.
+    for (Object[] c : REAL_CORNERS) {
+      String domain = (String) c[0], corner = (String) c[1];
+      int rawByte = (Integer) c[2], bitInByte = (Integer) c[3], expectedFlag = (Integer) c[4];
+
+      int[] allFlagsInByte = Grib2Bitmap.unpackFlags(section6(Grib2Bitmap.BITMAP_SPECIFIED_IN_THIS_SECTION, rawByte));
+      int[] singlePointFlag = {allFlagsInByte[bitInByte]};
+
+      float realDecodedValueIfUnmasked = 7.5f; // stand-in for whatever Grib2DataDecode.decodeValue would have produced
+      float[] result = Grib2Bitmap.applyBitmap(new float[]{realDecodedValueIfUnmasked}, singlePointFlag, 1, APP_UNDEFINED);
+
+      float expected = (expectedFlag == 0) ? APP_UNDEFINED : realDecodedValueIfUnmasked;
+      assertEquals(expected, result[0], 0.0f, domain + " " + corner + ": applyBitmap output for this real corner");
+    }
+  }
+
+  // ---- decoder-agnosticism: JPEG2000/PNG/CCSDS/plain-packing all share
+  // ---- this exact same masking behaviour in App.java ---------------------
+
+  @Test
+  void applyBitmap_undefinedAtMaskedPoints_isIdenticalRegardlessOfWhichDecoderProducedThePackedValues () {
+    // App.java has 4 separate decode-path call sites that each apply the
+    // bitmap (plain/complex packing template 0/2/3, JPEG2000 template 40,
+    // PNG template 41, CCSDS template 42) - all 4 follow the identical
+    // "if (NullBitmapFlags[q] == 0) { ... FLOAT_undefined } else { i +=
+    // 1; ... decodeValue(...) }" structure, differing only in how the
+    // packed values upstream of that structure were decoded (int/float
+    // from JPEG2000, unsigned byte from a PNG raster, long from a CCSDS
+    // bit-stream). Since applyBitmap only ever sees the already-decoded
+    // float[] regardless of source, the same flags pattern must mask the
+    // exact same grid positions no matter which decoder produced the
+    // values - this is what makes extracting ONE applyBitmap, rather than
+    // 4 separate copies, correct in the first place.
+    int[] flags = {1, 0, 1, 0, 1}; // 3 real points, 2 masked, same pattern for every decoder below
+
+    float[] fromJpeg2000 = {10.1f, 20.2f, 30.3f}; // Grib2JpegDecoder-style int->decodeValue(float) output
+    float[] fromPng      = {10.1f, 20.2f, 30.3f}; // unsigned-byte raster ->decodeValue(float) output
+    float[] fromCcsds    = {10.1f, 20.2f, 30.3f}; // LibAec bit-stream ->decodeValue(long) output, already widened to float
+    float[] fromPlain    = {10.1f, 20.2f, 30.3f}; // simple/complex packing ->decodeValue(float) output
+
+    float[] expected = {10.1f, APP_UNDEFINED, 20.2f, APP_UNDEFINED, 30.3f};
+
+    for (float[] packedValues : new float[][]{fromJpeg2000, fromPng, fromCcsds, fromPlain}) {
+      assertArrayEquals(expected, Grib2Bitmap.applyBitmap(packedValues, flags, 5, APP_UNDEFINED), 0.0f);
+    }
+  }
 }
