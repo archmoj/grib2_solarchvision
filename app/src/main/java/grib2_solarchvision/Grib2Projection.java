@@ -181,7 +181,7 @@ final class Grib2Projection {
         LonV -= 180;
       }
 
-      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.EARTH_RADIUS_KM;
+      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
       float dr = de * cos(Lat1) / (1 + h * sin(Lat1));
 
       float xp = -h * (sin(Lon1 - LonV)) * dr / dx;
@@ -233,8 +233,8 @@ final class Grib2Projection {
 
       float f = (cos(latin1r) * pow(tan(45 + 0.5f * latin1r), n)) / n;
 
-      float rho_ooo = Grib2Geodesy.EARTH_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
-      float rho_ref = Grib2Geodesy.EARTH_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
+      float rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
+      float rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
 
       float d_lon = Lon1 - LonV;
 
@@ -251,7 +251,7 @@ final class Grib2Projection {
       float rho_new = sqrt(x * x + tmp * tmp);
       if (n < 0) rho_new *= -1;
 
-      lat = 2.0f * Grib2Geodesy.atanAng(pow(Grib2Geodesy.EARTH_RADIUS_KM * f / rho_new, 1.0f / n)) - 90;
+      lat = 2.0f * Grib2Geodesy.atanAng(pow(Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / rho_new, 1.0f / n)) - 90;
       lon = LonV + theta_new / n;
 
       lon = (lon + 360) % 360;
@@ -360,7 +360,7 @@ final class Grib2Projection {
       if (g.gridScanX == 0) dx = -dx;
       if (g.gridScanY == 0) dy = -dy;
 
-      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.EARTH_RADIUS_KM;
+      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
       float dr = de * cos(Lat1) / (1 + h * sin(Lat1));
 
       float xp = -h * (sin(Lon1 - LonV)) * dr / dx;
@@ -417,8 +417,8 @@ final class Grib2Projection {
 
       float f = (cos(latin1r) * pow(tan(45 + 0.5f * latin1r), n)) / n;
 
-      float rho_ooo = Grib2Geodesy.EARTH_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
-      float rho_ref = Grib2Geodesy.EARTH_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
+      float rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
+      float rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
 
       float d_lon = Lon1 - LonV;
 
@@ -464,7 +464,7 @@ final class Grib2Projection {
 
       float theta_new = n * (lon - LonV);
 
-      float rho_new = Grib2Geodesy.EARTH_RADIUS_KM * f / pow(tan(0.5f * (lat + 90)), n);
+      float rho_new = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / pow(tan(0.5f * (lat + 90)), n);
 
       if (n < 0) rho_new *= -1;
 

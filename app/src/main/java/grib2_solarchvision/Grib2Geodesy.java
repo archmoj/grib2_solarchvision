@@ -30,9 +30,34 @@ final class Grib2Geodesy {
   private static final float PI_F = (float) Math.PI;
 
   // Mean Earth radius in km, matching App.java's own FLOAT_r_Earth_km
-  // field (kept as a separate field there since it's also read directly,
-  // outside these three geodesy functions, at several other call sites).
+  // field. Used only by distLonLat and the angular-distance helper below
+  // (general-purpose great-circle distance between two already-decoded
+  // lat/lon points, e.g. station-to-grid-point distance for ring
+  // selection) - NOT by the map-projection formulas in Grib2Projection,
+  // which need GRIB2_SPHERE_RADIUS_KM below instead. (App.java's
+  // FLOAT_r_Earth_km field itself turned out to be otherwise unused -
+  // declared but never read anywhere else in App.java - so there is no
+  // other call site this needs to match.)
   static final float EARTH_RADIUS_KM = 6367.470f;
+
+  // The Earth radius GRIB2 itself specifies for "shapeOfTheEarth" code 6
+  // (GRIB2 Code Table 3.2: "Earth assumed spherical with radius of
+  // 6,371,229.0 m") - not an approximation choice, a fixed value the
+  // spec defines. Every real domain this project decodes with a
+  // POLAR_STEREOGRAPHIC or LAMBERT_CONFORMAL grid (HRRR, RAP,
+  // REFS-CONUS, RRFS, REFS-AK) declares exactly this shapeOfTheEarth
+  // (confirmed via eccodes on each one's own sample file), so this is
+  // the radius their forward/inverse map-projection math must use to
+  // agree with the grid they're actually projecting. Using
+  // EARTH_RADIUS_KM (6367.470, a different generic mean-radius value)
+  // here instead was a real bug: it introduced a geometric scale error
+  // of about 0.06% - small near a grid's own reference point, but up to
+  // several km of real position error at the far edges of a
+  // continental-scale grid like HRRR's. See
+  // Grib2ProjectionTest's lambert_getLonLat_allFourCorners_
+  // mustExactlyMatchRealGeography_realHrrrGridParameters for the
+  // measured before/after.
+  static final float GRIB2_SPHERE_RADIUS_KM = 6371.229f;
 
   static float sinAng (float a) {
     return (float) Math.sin(a * PI_F / 180);

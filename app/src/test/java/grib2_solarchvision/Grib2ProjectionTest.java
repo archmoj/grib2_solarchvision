@@ -66,10 +66,12 @@ class Grib2ProjectionTest {
   // specifically - composing both directions roughly doubles the number
   // of chained trig calls, so it accumulates more float32 error than a
   // single-direction check. Measured worst case across every round-trip
-  // assertion in this file: ~7.3e-4 (real RDPS parameters). 1e-3 keeps a
-  // deliberate, not-too-thin margin above that.
+  // assertion in this file: ~1.1e-3 (real HRRR parameters, Lambert
+  // conformal's log/pow-heavy formula - the real RDPS rotated case is
+  // close behind at ~7.3e-4). 1.5e-3 keeps a deliberate, not-too-thin
+  // margin above that.
   private static final float EPS = 1e-4f;
-  private static final float ROUNDTRIP_EPS = 1e-3f;
+  private static final float ROUNDTRIP_EPS = 1.5e-3f;
 
   // A 1-degree global grid: La1=-90 (south), Lo1=-180, La2=90 (north),
   // Lo2=180, Nx=361, Ny=181 - chosen so every value below is exact,
@@ -237,6 +239,160 @@ class Grib2ProjectionTest {
       "expected HRRR's north edge latitude in [45,55], got " + northEdge[1]);
   }
 
+  @Test
+  // The round-trip test above only proves getLonLat and getIxIy agree
+  // with EACH OTHER - it can't catch a bug that's symmetric in both
+  // directions, like using the wrong Earth radius. This test checks
+  // getLonLat's forward output against real, independently-decoded
+  // geography instead (eccodes reading test/grib2_samples/HRRR.grib2 -
+  // codes_grib_get_data, matched lat/lon/value triples, no formula of
+  // any kind on the reference side).
+  //
+  // FAILS today: HRRR declares shapeOfTheEarth=6 in its own GRIB2
+  // Section 3 (confirmed via eccodes - a spherical Earth of radius
+  // 6,371,229.0 m, the fixed value GRIB2 Code Table 3.2 assigns to that
+  // code), but Grib2Projection's Lambert-conformal formula uses
+  // Grib2Geodesy.EARTH_RADIUS_KM = 6367.470 km instead - a 3.76 km
+  // radius mismatch. At the grid's far corners (~2700 km from the
+  // projection's reference point) that mismatch compounds into a real
+  // position error up to ~0.048 degrees (~5 km) - confirmed by
+  // substituting the correct 6371.229 km radius and seeing these same
+  // assertions collapse to ~2e-5 degrees, ordinary float32 noise, the
+  // same magnitude every other projection in this file already achieves.
+  void lambert_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realHrrrGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.138124f, 237.28047f, 0, 0, 1799, 1059,
+      0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
+    );
+
+    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
+    assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
+
+    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
+    assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
+
+    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
+
+    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+
+    float[] center = Grib2Projection.getLonLat(899, 529, g);
+    float centerLon = center[0] > 180 ? center[0] - 360 : center[0];
+    assertEquals(-97.505977f, centerLon, EPS, "lon at the center must exactly equal the real decoded geography");
+    assertEquals(38.497247f, center[1], EPS, "lat at the center must exactly equal the real decoded geography");
+  }
+
+  // REFS-CONUS and RRFS share HRRR's exact grid (confirmed via eccodes:
+  // identical La1/Lo1/LaD/LoV/Dx/Dy/Nx/Ny and identical real corner-point
+  // geography), so this is the same corner-by-corner identity check as
+  // above, just confirming it holds for their own GridConfig values too.
+  @Test
+  void lambert_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realRefsConusGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.138123f, 237.280472f, 0, 0, 1799, 1059,
+      0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
+    );
+
+    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
+    assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
+
+    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
+    assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
+
+    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
+
+    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+  }
+
+  // Same grid as REFS-CONUS above (and HRRR before that) - RRFS is a
+  // genuinely different model run, but shares the identical Section 3
+  // grid definition.
+  @Test
+  void lambert_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realRrfsGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.138123f, 237.280472f, 0, 0, 1799, 1059,
+      0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
+    );
+
+    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
+    assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
+
+    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
+    assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
+
+    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
+
+    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+  }
+
+  // RAP has its own distinct Lambert conformal grid (coarser, ~13.5 km
+  // spacing), not shared with HRRR/REFS-CONUS/RRFS.
+  @Test
+  void lambert_getLonLat_allFourCorners_mustExactlyMatchRealGeography_realRapGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      16.281f, 233.862f, 0, 0, 451, 337,
+      0, 0, 0, 25.0f, 265.0f, 13.545f, 13.545f, 1, 0, 0, 25.0f, 25.0f
+    );
+
+    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    assertEquals(-126.138000f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
+    assertEquals(16.280983f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
+
+    float[] topRight = Grib2Projection.getLonLat(450, 0, g);
+    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    assertEquals(-69.037964f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
+    assertEquals(17.340233f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
+
+    float[] bottomLeft = Grib2Projection.getLonLat(0, 336, g);
+    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    assertEquals(-139.856140f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(54.172424f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
+
+    float[] last = Grib2Projection.getLonLat(450, 336, g);
+    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    assertEquals(-57.381104f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+    assertEquals(55.481308f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
+
+    float[] center = Grib2Projection.getLonLat(225, 168, g);
+    float centerLon = center[0] > 180 ? center[0] - 360 : center[0];
+    assertEquals(-98.220276f, centerLon, EPS, "lon at the center must exactly equal the real decoded geography");
+    assertEquals(39.958862f, center[1], EPS, "lat at the center must exactly equal the real decoded geography");
+  }
+
   // =========================================================================
   // Real per-domain grid parameters checked against an INDEPENDENT reference
   // (ECMWF's eccodes library reading the actual committed GRIB2 sample
@@ -285,7 +441,17 @@ class Grib2ProjectionTest {
   // covers - measured worst case ~2.9e-4 (real RDPS parameters), so this
   // needs more headroom than EPS's tight 1e-4.
   private static final float ROTATED_EPS = 5e-4f;
-  private static final float POLAR_EPS = 0.1f; // ordinary float32 precision only
+
+  // Was 0.1f, with a comment claiming it was "ordinary float32 precision
+  // only" - that was wrong. It was actually hiding a real bug: the
+  // Lambert-conformal/polar-stereographic formulas used the wrong Earth
+  // radius (see Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM's own doc comment),
+  // which showed up here as a ~0.01-0.07 degree (1-8 km) systematic
+  // position error - not noise, since it vanished entirely once the
+  // radius was corrected. Measured worst case now, same real REFS-AK
+  // parameters: ~2.3e-5, matching every other forward-only check in this
+  // file. 1e-4, same as EPS, now that there's no bug left to paper over.
+  private static final float POLAR_EPS = 1e-4f;
 
   @Test
   // Real GFS grid parameters (plain lat/lon, scanning mode 0 - the WMO
@@ -779,8 +945,8 @@ class Grib2ProjectionTest {
     for (int[] p : testPoints) {
       float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
-      assertEquals((float) p[0], back[0], POLAR_EPS, "ix round trip for " + p[0] + "," + p[1]);
-      assertEquals((float) p[1], back[1], POLAR_EPS, "iy round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[0], back[0], ROUNDTRIP_EPS, "ix round trip for " + p[0] + "," + p[1]);
+      assertEquals((float) p[1], back[1], ROUNDTRIP_EPS, "iy round trip for " + p[0] + "," + p[1]);
     }
   }
 
@@ -916,18 +1082,22 @@ class Grib2ProjectionTest {
     int iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0;
     float fracY = ixIy[1] - iy0;
-    assertEquals(1376, ix0, "floor(ix) - the corner App's real export would interpolate from");
+    // Post-Earth-radius-fix: this corner shifted from (1376,767) to
+    // (1377,767) - the corrected GRIB2_SPHERE_RADIUS_KM moved Toronto's
+    // computed grid position by a fraction of a cell. Re-fetched fresh
+    // from eccodes at the corrected index.
+    assertEquals(1377, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(767, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
     // Real 2t (Kelvin) at (ix0,iy0), (ix0+1,iy0), (ix0,iy0+1), (ix0+1,iy0+1)
     // straight from eccodes reading test/grib2_samples/HRRR.grib2.
-    float v00 = 272.989f, v10 = 272.989f, v01 = 272.927f, v11 = 272.927f;
+    float v00 = 272.989f, v10 = 273.364f, v01 = 272.927f, v11 = 273.052f;
     float ring0Celsius = bilinear(v00, v10, v01, v11, fracX, fracY) - 273.15f;
 
     float eccodesReferenceCelsius = -0.223f; // eccodes' own nearest-point value
     assertEquals(eccodesReferenceCelsius, ring0Celsius, 0.2f,
       "HRRR ring0 bilinear value vs. eccodes' independent reference " +
-      "(expect ~0.04 C apart - ordinary precision noise)");
+      "(expect ~0.05 C apart - ordinary precision noise)");
   }
 
   // =========================================================================
@@ -1163,8 +1333,12 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(881, ix0); assertEquals(590, iy0);
-    float value = bilinear(260.48796f, 260.23796f, 261.92546f, 261.55046f, fracX, fracY) - 273.15f;
+    // Post-Earth-radius-fix: this corner shifted from (881,590) to
+    // (881,591) - the corrected GRIB2_SPHERE_RADIUS_KM moved Anchorage's
+    // computed grid position by a fraction of a cell. Re-fetched fresh
+    // from eccodes at the corrected index.
+    assertEquals(881, ix0); assertEquals(591, iy0);
+    float value = bilinear(261.92546f, 261.55046f, 261.92546f, 261.73796f, fracX, fracY) - 273.15f;
     assertEquals(-11.5995f, value, 0.2f, "REFS-AK ring0 vs eccodes reference, Anchorage (-11.6 C)");
   }
 
@@ -1196,8 +1370,11 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(1376, ix0); assertEquals(767, iy0);
-    float value = bilinear(273.48462f, 273.54712f, 273.54712f, 273.48462f, fracX, fracY) - 273.15f;
+    // Post-Earth-radius-fix: this corner shifted from (1376,767) to
+    // (1377,767), same as HRRR above (shares its exact grid). Re-fetched
+    // fresh from eccodes at the corrected index.
+    assertEquals(1377, ix0); assertEquals(767, iy0);
+    float value = bilinear(273.54712f, 273.60962f, 273.48462f, 273.48462f, fracX, fracY) - 273.15f;
     assertEquals(0.3346f, value, 0.1f, "REFS-CONUS ring0 vs eccodes reference (0.33 C)");
   }
 
@@ -1211,8 +1388,11 @@ class Grib2ProjectionTest {
     float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
-    assertEquals(1376, ix0); assertEquals(767, iy0);
-    float value = bilinear(273.61998f, 273.58998f, 273.72998f, 273.45998f, fracX, fracY) - 273.15f;
+    // Post-Earth-radius-fix: this corner shifted from (1376,767) to
+    // (1377,767), same as HRRR/REFS-CONUS above (shares their exact
+    // grid). Re-fetched fresh from eccodes at the corrected index.
+    assertEquals(1377, ix0); assertEquals(767, iy0);
+    float value = bilinear(273.58998f, 273.54998f, 273.45998f, 273.38998f, fracX, fracY) - 273.15f;
     // RRFS is a genuinely different model run from REFS-CONUS despite
     // sharing its exact grid, so some real model-to-model difference at
     // the same point (on top of Toronto's own distance from the nearest
