@@ -107,4 +107,86 @@ class Grib2DecodeTest {
         assertEquals(0f, decoded[50], 0.001f);
         assertEquals(1f, decoded[51], 0.001f);
     }
+
+    // Mercator (Grid Definition Template 3.10) end-to-end byte-parsing
+    // check. Every Mercator test elsewhere in this project
+    // (Grib2ProjectionTest's own, and grib2class.js's) sets
+    // gridLa1/gridLo1/gridLa2/gridLo2/gridLaD/gridNx/gridNy directly on a
+    // hand-built GridConfig and exercises only the projection math in
+    // isolation - never the real Section 3 octet offsets this project
+    // derived from the GRIB2 manual (GridDEF_Mercator_* in App.java) and
+    // never actually decoded a byte. synthetic_mercator.grib2 closes that
+    // gap: no real REFS-HI/REFS-PR sample exists to parse (see this
+    // project's own README and grib2class.js's), so this one was
+    // synthesized with eccodes (codes_grib_new_from_samples("GRIB2") +
+    // codes_set(gridType="mercator", shapeOfTheEarth=6, Ni=10, Nj=8,
+    // latitudeOfFirstGridPointInDegrees=18.072699,
+    // longitudeOfFirstGridPointInDegrees=198.474999, LaDInDegrees=20,
+    // DiInMetres=DjInMetres=2500, latitudeOfLastGridPointInDegrees/
+    // longitudeOfLastGridPointInDegrees set to that grid's own eccodes-
+    // computed corner, orientationOfTheGridInDegrees=0,
+    // jScansPositively=1) - the exact same fixture grib2class.js's own
+    // "synthetic Mercator file" test in grib2Projection.test.js uses, at
+    // the same REFS-HI-like scanning mode (jScansPositively=1, i.e. this
+    // project's own gridScanY=0 - the combination that caught the real
+    // ScanX/ScanY sign-flip bug Grib2Projection's MERCATOR branch used to
+    // have, see its own doc comment). codes_get(gid, "scanningMode") on
+    // the written file reads back 64 (binary 01000000, bit 1 set - "j
+    // scans positively"), confirming the byte was actually written this
+    // way, not merely requested of the API.
+    @Test
+    void decodesMercatorGridSection3FieldsAgainstEccodes() throws IOException {
+        byte[] fileBytes = loadFixture("synthetic_mercator.grib2");
+
+        App app = GribTestSupport.newApp();
+        App.GRIB2CLASS grid = app.new GRIB2CLASS();
+        grid.fileBytes = fileBytes;
+        grid.readGrib2Members(1);
+
+        assertEquals(10, grid.TypeOfProjection, "TypeOfProjection byte (octet 15) decoded as Mercator");
+        assertEquals(10, grid.Nx, "Nx parsed from the real file");
+        assertEquals(8, grid.Ny, "Ny parsed from the real file");
+
+        // Values below are eccodes' own decode of the same written file
+        // (codes_get on latitudeOfFirstGridPointInDegrees etc, not
+        // re-derived from this project's own offset constants) - ground
+        // truth for whether GridDEF_Mercator_LatitudeOfFirstGridPoint
+        // etc. point at the right octets.
+        assertEquals(18.072699f, grid.La1, 1e-4f, "La1 (octets 39-42)");
+        assertEquals(198.474999f, grid.Lo1, 1e-4f, "Lo1 (octets 43-46)");
+        assertEquals(20.0f, grid.LaD, 1e-4f, "LaD (octets 48-51)");
+        assertEquals(18.23184f, grid.La2, 1e-4f, "La2 (octets 52-55)");
+        assertEquals(198.690325f, grid.Lo2, 1e-4f, "Lo2 (octets 56-59)");
+        assertEquals(0.0f, grid.Orientation, 1e-4f, "Orientation (octets 61-64)");
+        assertEquals(2.5f, grid.Dx, 1e-4f, "Dx (octets 65-68)");
+        assertEquals(2.5f, grid.Dy, 1e-4f, "Dy (octets 69-72)");
+        assertEquals(0, grid.ScanY, "jScansPositively=1 decoded as this project's own ScanY=0 convention");
+
+        // And that the real parsed fields feed correctly into
+        // Grib2Projection's getLonLat/getIxIy end to end - not just that
+        // the raw fields are right.
+        Grib2Projection.GridConfig config = new Grib2Projection.GridConfig(
+          grid.TypeOfProjection,
+          grid.La1, grid.Lo1, grid.La2, grid.Lo2,
+          grid.Nx, grid.Ny,
+          grid.SouthLon, grid.SouthLat, grid.Rotation,
+          grid.LaD, grid.LoV, grid.Dx, grid.Dy,
+          grid.ScanX, grid.ScanY, grid.PCF,
+          grid.FirstLatIn, grid.SecondLatIn
+        );
+
+        float[] tl = Grib2Projection.getLonLat(0, 0, config);
+        float tlLon = tl[0] > 180 ? tl[0] - 360 : tl[0];
+        assertEquals(198.474999f, tlLon, 1e-4f, "TL(0,0) lon");
+        assertEquals(18.072699f, tl[1], 1e-4f, "TL(0,0) lat");
+
+        float[] br = Grib2Projection.getLonLat(grid.Nx - 1, grid.Ny - 1, config);
+        float brLon = br[0] > 180 ? br[0] - 360 : br[0];
+        assertEquals(198.690325f, brLon, 1e-4f, "BR(Nx-1,Ny-1) lon");
+        assertEquals(18.23184f, br[1], 1e-4f, "BR(Nx-1,Ny-1) lat");
+
+        float[] back = Grib2Projection.getIxIy(br[0], br[1], config);
+        assertEquals((float) (grid.Nx - 1), back[0], 1e-2f, "BR round trip ix");
+        assertEquals((float) (grid.Ny - 1), back[1], 1e-2f, "BR round trip iy");
+    }
 }
