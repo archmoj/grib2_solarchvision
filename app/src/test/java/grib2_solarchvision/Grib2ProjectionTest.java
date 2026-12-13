@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Regression guard for Grib2Projection's forward (getLonLat) and inverse
-// (getIxIy) map-projection transforms, covering all 4 projection types
-// this decoder supports (plain lat/lon, rotated lat/lon, polar
+// (getIxIy) map-projection transforms, covering all 5 projection types
+// this decoder supports (plain lat/lon, rotated lat/lon, Mercator, polar
 // stereographic, Lambert conformal). These run for literally every
 // rendered pixel and every XML point-sample lookup, but had zero direct
 // test coverage before this extraction - only ever exercised indirectly,
@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 //
 // Strategy: projection 0 (plain lat/lon) is simple enough to verify with
 // independently-computed exact values (straight linear interpolation).
+// Mercator is checked against eccodes-synthesized-grid ground truth (see
+// its own tests below - no real sample file for it exists in this repo).
 // The other 3 are nontrivial spherical/conic math with no independent
 // reference implementation handy in this sandbox, so they're tested for
 // *round-trip consistency* instead - getIxIy(getLonLat(ix, iy)) should
@@ -143,6 +145,155 @@ class Grib2ProjectionTest {
     float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
     assertEquals(40.2f, back[0], ROUNDTRIP_EPS);
     assertEquals(60.3f, back[1], ROUNDTRIP_EPS);
+  }
+
+  // Mercator (Template 3.10) ground truth: eccodes-synthesized grids
+  // (codes_grib_new_from_samples("GRIB2") + codes_set(gridType="mercator",
+  // shapeOfTheEarth=6, ...) + codes_get_array("latitudes"/"longitudes")),
+  // the same two independent grids and reference points already verified
+  // this way against grib2class.js's own _toMercator/_fromMercator (see
+  // test/grib2MercatorProjection.test.js in that repo) - reused here
+  // rather than re-derived, since it's the same spherical-Mercator math
+  // ported mechanically into this file's Grib2Projection.MERCATOR branch.
+  // gridLa2/gridLo2 below are each grid's own (Nx-1,Ny-1) corner, read
+  // from that same eccodes output - the real "last grid point" a
+  // self-consistent GRIB2 message would declare, and what
+  // Grib2Projection.MERCATOR's step-size formula now derives from
+  // directly (see its own comment for why, and
+  // mercator_getLonLat_realRefsHiGridParameters below for the real bug
+  // that caught - this project's own eccodes grids all use
+  // gridScanY=1/unflipped, so they never exercised that bug themselves).
+  // No real Mercator sample file ships with this repo either (only
+  // REFS-HI/REFS-PR would need one, and neither has a fixture here), so
+  // eccodes synthesis plus REFS-HI's own real parameters together are the
+  // only ground truth available for this projection.
+  @Test
+  void mercator_getLonLat_matchesEccodesDecodedGeography_gridA () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      10.0f, 280.0f, 13.280141951859228f, 284.30651649101395f, 10, 8,
+      0, 0, 0, 20.0f, 0, 50.0f, 50.0f, 1, 1, 0, 0, 0
+    );
+
+    // lon columns are eccodes' own raw 0-360 output (280.0, 280.4785...,
+    // etc.) renormalized to this file's own -180..180 convention (every
+    // other projection's getLonLat output in this file is checked the
+    // same way, e.g. the Lambert "allFourCorners" tests above) - that
+    // renormalization is exactly the "(lon + 360) % 360; if (lon > 180)
+    // lon -= 360;" the MERCATOR branch itself ends with, so 280.0 here
+    // becomes -80.0, not a different value.
+    float[][] expected = {
+      {0, 0, -80.0f, 10.0f},
+      {1, 0, -79.52149816766513f, 10.0f},
+      {0, 1, -80.0f, 10.470885483371754f},
+      {9, 7, -75.69348350898605f, 13.280141951859228f},
+      {5, 4, -77.6074908383256f, 11.879135261223626f}
+    };
+
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      float lon = ll[0] > 180 ? ll[0] - 360 : ll[0];
+      assertEquals(p[2], lon, EPS, "lon at (" + p[0] + "," + p[1] + ")");
+      assertEquals(p[3], ll[1], EPS, "lat at (" + p[0] + "," + p[1] + ")");
+    }
+  }
+
+  @Test
+  void mercator_getLonLat_matchesEccodesDecodedGeography_gridB () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      40.0f, 10.0f, 41.7431569100998f, 12.964139658403354f, 10, 8,
+      0, 0, 0, 35.0f, 0, 30.0f, 30.0f, 1, 1, 0, 0, 0
+    );
+
+    float[][] expected = {
+      {0, 0, 10.0f, 40.0f},
+      {1, 0, 10.329348850933707f, 40.0f},
+      {0, 1, 10.0f, 40.25182951688246f},
+      {9, 7, 12.964139658403354f, 41.7431569100998f},
+      {5, 4, 11.64674425466853f, 41.00171117482718f}
+    };
+
+    for (float[] p : expected) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      assertEquals(p[2], ll[0], EPS, "lon at (" + p[0] + "," + p[1] + ")");
+      assertEquals(p[3], ll[1], EPS, "lat at (" + p[0] + "," + p[1] + ")");
+    }
+  }
+
+  @Test
+  void mercator_roundTrip_arbitraryPoints () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      10.0f, 280.0f, 13.280141951859228f, 284.30651649101395f, 10, 8,
+      0, 0, 0, 20.0f, 0, 50.0f, 50.0f, 1, 1, 0, 0, 0
+    );
+
+    float[][] points = { {0, 0}, {1, 0}, {0, 1}, {9, 7}, {5, 4} };
+    for (float[] p : points) {
+      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      assertEquals(p[0], back[0], ROUNDTRIP_EPS);
+      assertEquals(p[1], back[1], ROUNDTRIP_EPS);
+    }
+  }
+
+  @Test
+  // Lon given across the antimeridian from Lon1 (280 degrees, i.e. -80 in
+  // a -180..180 convention) must not come out 360 degrees off in ix -
+  // same domain issue _fromLongitudeLatitude's own Lo1/Lo2 handling
+  // already guards against, mirrored here per getIxIy's MERCATOR branch's
+  // own comment.
+  void mercator_getIxIy_handlesLongitudeAcrossAntimeridianFromLon1 () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      10.0f, 280.0f, 13.280141951859228f, 284.30651649101395f, 10, 8,
+      0, 0, 0, 20.0f, 0, 50.0f, 50.0f, 1, 1, 0, 0, 0
+    );
+    float[] ll = Grib2Projection.getLonLat(1, 0, g); // (280.4785..., 10)
+    float asNegative = ll[0] - 360; // -79.52149816766513
+    float[] back = Grib2Projection.getIxIy(asNegative, ll[1], g);
+    assertEquals(1.0f, back[0], ROUNDTRIP_EPS);
+    assertEquals(0.0f, back[1], ROUNDTRIP_EPS);
+  }
+
+  @Test
+  // REFS-HI's own real, decoded Section 3 Mercator grid parameters -
+  // previously sitting in this file as a @Disabled test
+  // (mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION,
+  // see git history) documenting Mercator as completely unsupported. Now
+  // that it's implemented, this is real, independently-known ground
+  // truth (not eccodes synthesis) - and checking it is what caught a real
+  // bug: an earlier version of the MERCATOR branch copied the
+  // ScanX/ScanY sign-flip convention from POLAR_STEREOGRAPHIC/
+  // LAMBERT_CONFORMAL by analogy (this file's own eccodes-synthesized
+  // grids above all use gridScanY=1/unflipped, so they never exercised
+  // gridScanY=0), and that put this exact point at (-157.697, 15.508) -
+  // 5.09 degrees of latitude off the real answer near Hawaii. The fix
+  // (see Grib2Projection.MERCATOR's own comment) derives the step size
+  // from gridLa2/gridLo2 directly instead, which needs no ScanX/ScanY
+  // interpretation and matches this real point to a few millionths of a
+  // degree.
+  void mercator_getLonLat_realRefsHiGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      18.072699f, 198.474999f, 23.087799f, 206.13099f, 321, 225,
+      0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
+    );
+
+    float[] ll = Grib2Projection.getLonLat(160, 112, g);
+    float lon = ll[0];
+    if (lon > 180) lon -= 360;
+    // 0.001 degree tolerance: La1/Lo1/La2/Lo2 above are themselves only
+    // known to 6 decimal places, and so is the real-world reference point
+    // (-157.696986, 20.600893) they were checked against - not re-derived
+    // from this formula.
+    assertEquals(-157.696986f, lon, 0.001f);
+    assertEquals(20.600893f, ll[1], 0.001f);
+
+    float[] back = Grib2Projection.getIxIy(lon, ll[1], g);
+    assertEquals(160.0f, back[0], 1e-3f);
+    assertEquals(112.0f, back[1], 1e-3f);
   }
 
   @Test
@@ -410,21 +561,13 @@ class Grib2ProjectionTest {
   // Section 3 parser applies (this.Lo2 < this.Lo1 -> += 360, see App.java)
   // - would not have been caught.
   //
-  // gridTypeOfProjection == 10 (Mercator) is completely unsupported.
-  // getLonLat/getIxIy's if-chain has no case for it (only 0, 1, 20, 30
-  // are handled - see this class's own switch above), so for a Mercator
-  // grid every single lon/lat falls through all four branches and comes
-  // back (0, 0) - confirmed live below. The 2 real domains this project
-  // downloads that use Mercator, REFS-HI and REFS-PR (GRIB2 Grid
-  // Definition Template 3.10, surveyed via eccodes), would have every
-  // rendered pixel and every XML point-sample placed at (0N, 0E) instead
-  // of off Hawaii/Puerto Rico. The same gap exists one layer up, in
-  // App.java's own GRIB2CLASS Section 3 parser: its "if (TypeOfProjection
-  // == 0) ... else if (... == 1) ... else if (... == 20) ... else if (...
-  // == 30)" chain (around App.java:8832-8944) also has no branch for 10,
-  // so La1/Lo1/LaD/Dx/Dy never even get read off the wire for a Mercator
-  // message in the first place - fixing getLonLat alone wouldn't be
-  // enough. See mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION.
+  // gridTypeOfProjection == 10 (Mercator) is now implemented too - see
+  // the MERCATOR tests near the top of this file, including
+  // mercator_getLonLat_realRefsHiGridParameters, which checks this exact
+  // REFS-HI domain (the 2 real domains this project downloads that use
+  // Mercator are REFS-HI and REFS-PR, GRIB2 Grid Definition Template
+  // 3.10, surveyed via eccodes) against real, independently-known
+  // geography rather than hand-picked "plausible" parameters.
   //
   // Scan-direction note: GRIB2CLASS inverts the raw GRIB2 scanning-mode
   // bits into gridScanX/gridScanY (see lambert_roundTrip_
@@ -950,36 +1093,14 @@ class Grib2ProjectionTest {
     }
   }
 
-  @org.junit.jupiter.api.Disabled(
-    "Confirmed real gap, not yet fixed: GRIB2 Grid Definition Template " +
-    "3.10 (Mercator) has no case in getLonLat/getIxIy's if-chain (only " +
-    "0, 1, 20, 30 are handled), so every lon/lat for a Mercator grid " +
-    "falls through to the unset (0,0) defaults - confirmed live with " +
-    "REFS-HI's real grid parameters: ix=160,iy=112 should be about " +
-    "(-157.7E, 20.6N), near Hawaii, and instead comes back (0,0). The " +
-    "same gap exists one layer up in App.java's own GRIB2CLASS Section 3 " +
-    "parser (its TypeOfProjection if/else-if chain around App.java:8832 " +
-    "also has no branch for 10), so fixing just this method would not be " +
-    "enough on its own. Affects REFS-HI and REFS-PR, the 2 real domains " +
-    "this project downloads that use Mercator. Un-skip this once a " +
-    "Mercator branch (equirectangular in longitude, inverse-Gudermannian " +
-    "in latitude - see e.g. GRIB2 Grid Definition Template 3.10's own " +
-    "definition) is added to both places."
-  )
-  @Test
-  void mercator_getLonLat_realRefsHiGridParameters_DOCUMENTS_UNSUPPORTED_PROJECTION () {
-    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
-      10, // GRIB2 Grid Definition Template 3.10, Mercator - unsupported, see above
-      18.072699f, 198.474999f, 23.087799f, 206.13099f, 321, 225,
-      0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
-    );
-
-    float[] ll = Grib2Projection.getLonLat(160, 112, g);
-    float lon = ll[0];
-    if (lon > 180) lon -= 360;
-    assertEquals(-157.696986f, lon, 0.3f);
-    assertEquals(20.600893f, ll[1], 0.3f);
-  }
+  // mercator_getLonLat_realRefsHiGridParameters above (near the top of
+  // this file, alongside the rest of the Mercator tests) now covers this
+  // same real REFS-HI grid, with Mercator implemented and this test
+  // un-skipped and tightened from the old 0.3-degree "just confirm the
+  // gap exists" tolerance to the real ~0.001-degree precision the fix
+  // achieves. Kept this comment here, in its original spot, only as a
+  // pointer, since someone reading the surrounding real-sample tests
+  // might otherwise go looking for it nearby.
 
   // =========================================================================
   // A named, real-world location check, cross-referenced against a second,
@@ -1210,11 +1331,12 @@ class Grib2ProjectionTest {
   // projection-0 formula already proven correct there.
   //
   // WHY NOT REFS-HI/REFS-PR: both are Mercator (GRIB2 code 10), already
-  // covered by mercator_getLonLat_realRefsHiGridParameters_
-  // DOCUMENTS_UNSUPPORTED_PROJECTION above - getLonLat/getIxIy return
-  // (0,0) for them regardless of input, so a Toronto-specific version
-  // would just reconfirm the same already-documented gap with extra
-  // ceremony.
+  // covered above by mercator_getLonLat_realRefsHiGridParameters against
+  // REFS-HI's own real grid parameters and a real-world point near
+  // Hawaii - and neither domain has a real .grib2 sample file in this
+  // repo to read an actual value from in the first place (same gap
+  // grib2class.js's own README notes), so a Toronto-location version of
+  // this test isn't possible here regardless.
   //
   // Wave/precip domains needed a real point with actual, unmasked data -
   // Toronto Pearson itself is dry land, so every Great Lakes/ocean wave

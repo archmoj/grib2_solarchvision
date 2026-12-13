@@ -8125,6 +8125,8 @@ public class App extends PApplet {
     float Dx = 1;
     float Dy = 1;
 
+    float Orientation = 0; // Mercator (Template 3.10) only - see its own parse branch
+
     float FirstLatIn = 0;
     float SecondLatIn = 0;
     float SouthLat = 0;
@@ -8300,6 +8302,21 @@ public class App extends PApplet {
       final int GridDEF_Lambert_2ndLatitudeIn = 70;
       final int GridDEF_Lambert_SouthPoleLatitude = 74;
       final int GridDEF_Lambert_SouthPoleLongitude = 78;
+
+      // Grid Definition Template 3.10 (Mercator) - same offset convention
+      // as the blocks above (offset === spec octet number), confirmed
+      // against the WMO GRIB2 manual's own template table and
+      // cross-checked against the pre-existing (if previously unused for
+      // actual field parsing) "case 10: GridDEF_ScanningMode = 60" below.
+      final int GridDEF_Mercator_LatitudeOfFirstGridPoint = 39;
+      final int GridDEF_Mercator_LongitudeOfFirstGridPoint = 43;
+      final int GridDEF_Mercator_ResolutionAndComponentFlags = 47;
+      final int GridDEF_Mercator_DeclinationOfTheGrid = 48; // LaD
+      final int GridDEF_Mercator_LatitudeOfLastGridPoint = 52;
+      final int GridDEF_Mercator_LongitudeOfLastGridPoint = 56;
+      final int GridDEF_Mercator_OrientationOfTheGrid = 61;
+      final int GridDEF_Mercator_XDirectionGridLength = 65;
+      final int GridDEF_Mercator_YDirectionGridLength = 69;
 
       int GridDEF_ScanningMode = 72;
 
@@ -8942,6 +8959,48 @@ public class App extends PApplet {
 
             this.SouthLon = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Lambert_SouthPoleLongitude], SectionNumbers[GridDEF_Lambert_SouthPoleLongitude + 1], SectionNumbers[GridDEF_Lambert_SouthPoleLongitude + 2], SectionNumbers[GridDEF_Lambert_SouthPoleLongitude + 3]);
             _println("Longitude of the southern pole of projection:\t" + this.SouthLon);
+
+          }
+          else if (this.TypeOfProjection == 10) { // Mercator Projection
+
+            this.ResolutionAndComponentFlags = SectionNumbers[GridDEF_Mercator_ResolutionAndComponentFlags];
+            _println("Resolution and component flags:\t" + this.ResolutionAndComponentFlags);
+
+            this.La1 = 0.000001f * S_NUMx4(SectionNumbers[GridDEF_Mercator_LatitudeOfFirstGridPoint], SectionNumbers[GridDEF_Mercator_LatitudeOfFirstGridPoint + 1], SectionNumbers[GridDEF_Mercator_LatitudeOfFirstGridPoint + 2], SectionNumbers[GridDEF_Mercator_LatitudeOfFirstGridPoint + 3]);
+            _println("Latitude of first grid point:\t" + this.La1);
+
+            this.Lo1 = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Mercator_LongitudeOfFirstGridPoint], SectionNumbers[GridDEF_Mercator_LongitudeOfFirstGridPoint + 1], SectionNumbers[GridDEF_Mercator_LongitudeOfFirstGridPoint + 2], SectionNumbers[GridDEF_Mercator_LongitudeOfFirstGridPoint + 3]);
+            _println("Longitude of first grid point:\t" + this.Lo1);
+
+            this.LaD = 0.000001f * S_NUMx4(SectionNumbers[GridDEF_Mercator_DeclinationOfTheGrid], SectionNumbers[GridDEF_Mercator_DeclinationOfTheGrid + 1], SectionNumbers[GridDEF_Mercator_DeclinationOfTheGrid + 2], SectionNumbers[GridDEF_Mercator_DeclinationOfTheGrid + 3]);
+            _println("Latitude at which Di and Dj are specified:\t" + this.LaD);
+
+            this.La2 = 0.000001f * S_NUMx4(SectionNumbers[GridDEF_Mercator_LatitudeOfLastGridPoint], SectionNumbers[GridDEF_Mercator_LatitudeOfLastGridPoint + 1], SectionNumbers[GridDEF_Mercator_LatitudeOfLastGridPoint + 2], SectionNumbers[GridDEF_Mercator_LatitudeOfLastGridPoint + 3]);
+            _println("Latitude of last grid point:\t" + this.La2);
+
+            this.Lo2 = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Mercator_LongitudeOfLastGridPoint], SectionNumbers[GridDEF_Mercator_LongitudeOfLastGridPoint + 1], SectionNumbers[GridDEF_Mercator_LongitudeOfLastGridPoint + 2], SectionNumbers[GridDEF_Mercator_LongitudeOfLastGridPoint + 3]);
+            // Same wraparound fix the Latitude/longitude branch above
+            // applies to its own Lo2 - Grib2Projection's MERCATOR branch
+            // derives its x step directly from Lo2-Lo1, so Lo2 must come
+            // out east of Lo1 (as GRIB2 scanning normally runs) for that
+            // step to have the right sign.
+            if (this.Lo2 < this.Lo1) this.Lo2 += 360;
+            _println("Longitude of last grid point:\t" + this.Lo2);
+
+            // Decoded for completeness, but the forward/inverse math
+            // below (ported from grib2class.js's own _toMercator /
+            // _fromMercator, itself verified against eccodes-synthesized
+            // grids) only supports the common Orientation = 0 case (grid
+            // i axis running due east-west) - see Grib2Projection's
+            // MERCATOR branch and grib2class.js's README note for why.
+            this.Orientation = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Mercator_OrientationOfTheGrid], SectionNumbers[GridDEF_Mercator_OrientationOfTheGrid + 1], SectionNumbers[GridDEF_Mercator_OrientationOfTheGrid + 2], SectionNumbers[GridDEF_Mercator_OrientationOfTheGrid + 3]);
+            _println("Orientation of the grid:\t" + this.Orientation);
+
+            this.Dx = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Mercator_XDirectionGridLength], SectionNumbers[GridDEF_Mercator_XDirectionGridLength + 1], SectionNumbers[GridDEF_Mercator_XDirectionGridLength + 2], SectionNumbers[GridDEF_Mercator_XDirectionGridLength + 3]);
+            _println("X-direction (longitudinal) grid length (km):\t" + this.Dx);
+
+            this.Dy = 0.000001f * U_NUMx4(SectionNumbers[GridDEF_Mercator_YDirectionGridLength], SectionNumbers[GridDEF_Mercator_YDirectionGridLength + 1], SectionNumbers[GridDEF_Mercator_YDirectionGridLength + 2], SectionNumbers[GridDEF_Mercator_YDirectionGridLength + 3]);
+            _println("Y-direction (latitudinal) grid length (km):\t" + this.Dy);
 
           }
 

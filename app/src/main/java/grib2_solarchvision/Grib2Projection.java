@@ -4,10 +4,11 @@ package grib2_solarchvision;
 // Grib2NumericCodec's own doc comment for why that matters).
 //
 // Pulled out of App.java's getLonLat(ix,iy) / getIxIy(lon,lat), the
-// forward/inverse coordinate transforms for all 4 map projections this
-// decoder supports (plain lat/lon, rotated lat/lon, polar stereographic,
-// Lambert conformal - GRIB2 Template 3.0/3.1/3.20/3.30's own projection
-// codes 0/1/20/30). These run for literally every rendered pixel and
+// forward/inverse coordinate transforms for all 5 map projections this
+// decoder supports (plain lat/lon, rotated lat/lon, Mercator, polar
+// stereographic, Lambert conformal - GRIB2 Template 3.0/3.1/3.10/3.20/
+// 3.30's own projection codes 0/1/10/20/30). These run for literally
+// every rendered pixel and
 // every XML point-sample lookup, but had zero direct test coverage before
 // this extraction - only ever exercised indirectly, and only for
 // whichever one projection type happened to be loaded in a given manual
@@ -33,6 +34,7 @@ final class Grib2Projection {
 
   static final int LATITUDE_LONGITUDE = 0;
   static final int ROTATED_LATITUDE_LONGITUDE = 1;
+  static final int MERCATOR = 10;
   static final int POLAR_STEREOGRAPHIC = 20;
   static final int LAMBERT_CONFORMAL = 30;
 
@@ -159,6 +161,63 @@ final class Grib2Projection {
       if (lon < lon1) lon += 360;
       else if (lon > lon2) lon -= 360;
 
+    }
+
+    if (g.gridTypeOfProjection == MERCATOR) {
+
+      // Spherical Mercator (Template 3.10), Orientation = 0 only (grid i
+      // axis running due east-west - see GridConfig's own doc comment and
+      // App.java's Mercator parse branch for the scope note). Ported
+      // mechanically from grib2class.js's own _toMercator, itself derived
+      // from the GRIB2 manual's Template 3.10 definition. Reuses the same
+      // isometric-latitude tan(45 + 0.5*lat) term Lambert Conformal's own
+      // rho calculations above use, and the GRIB2_SPHERE_RADIUS_KM sphere
+      // radius every other projection here already uses.
+      //
+      // Deliberately does NOT use gridDx/gridDy or gridScanX/gridScanY,
+      // unlike every other projection above - the per-step size is
+      // instead derived from (gridLa1,gridLo1) and (gridLa2,gridLo2), the
+      // first and last grid points, the same way LATITUDE_LONGITUDE above
+      // already derives its own step from lon2-lon1/lat2-lat1, rather
+      // than from Dx/Dy plus a ScanX/ScanY-based sign flip (the
+      // convention POLAR_STEREOGRAPHIC/LAMBERT_CONFORMAL use). An earlier
+      // version of this branch did copy that ScanX/ScanY convention over
+      // by analogy - checked against REFS-HI's own real grid parameters
+      // (gridLa1=18.072699, gridLo1=198.474999, gridLa2=23.087799,
+      // gridLo2=206.13099, gridNx=321, gridNy=225, gridLaD=20,
+      // gridDx=gridDy=2.5km, gridScanX=1, gridScanY=0 - see
+      // mercator_getLonLat_realRefsHiGridParameters in
+      // Grib2ProjectionTest), that put point (160,112) at (-157.697,
+      // 15.508) - 5.09 degrees of LATITUDE off the real, independently-
+      // known answer near Hawaii (-157.696986, 20.600893). Deriving the
+      // step from gridLa2/gridLo2 directly instead - no ScanX/ScanY
+      // guesswork needed - reproduces that real value to ~2e-6 degrees,
+      // and still matches every eccodes-synthesized grid this was also
+      // checked against (mathematically equivalent to the old formula's
+      // un-flipped case, which is what those synthetic grids all used).
+      float Lat1 = g.gridLa1;
+      float Lon1 = g.gridLo1;
+      float Lat2 = g.gridLa2;
+      float Lon2 = g.gridLo2;
+      float LatD = g.gridLaD;
+
+      float scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
+      float x1 = scale * (float) Math.toRadians(Lon1);
+      float x2 = scale * (float) Math.toRadians(Lon2);
+      float y1 = scale * log(tan(45 + 0.5f * Lat1));
+      float y2 = scale * log(tan(45 + 0.5f * Lat2));
+
+      float dx = (x2 - x1) / (g.gridNx - 1);
+      float dy = (y2 - y1) / (g.gridNy - 1);
+
+      float x = x1 + ix * dx;
+      float y = y1 + iy * dy;
+
+      lon = (float) Math.toDegrees(x / scale);
+      lat = 2.0f * Grib2Geodesy.atanAng((float) Math.exp(y / scale)) - 90;
+
+      lon = (lon + 360) % 360;
+      if (lon > 180) lon -= 360;
     }
 
     if (g.gridTypeOfProjection == POLAR_STEREOGRAPHIC) {
@@ -338,6 +397,41 @@ final class Grib2Projection {
 
       ix = (lon - lon1) * (g.gridNx - 1) / (lon2 - lon1);
       iy = (lat - lat1) * (g.gridNy - 1) / (lat2 - lat1);
+    }
+
+    if (g.gridTypeOfProjection == MERCATOR) {
+
+      // Inverse of the MERCATOR branch in getLonLat above - see its own
+      // comment for provenance and for why this derives dx/dy from
+      // gridLa2/gridLo2 rather than gridDx/gridDy + gridScanX/gridScanY.
+      // Normalizes lon into the same +-180 window around Lon1 that
+      // _fromMercator (grib2class.js) and _fromLongitudeLatitude's own
+      // Lo1/Lo2 domain handling both use, so a lon given just across the
+      // antimeridian from Lon1 doesn't come out hundreds of grid cells
+      // off.
+      float Lat1 = g.gridLa1;
+      float Lon1 = g.gridLo1;
+      float Lat2 = g.gridLa2;
+      float Lon2 = g.gridLo2;
+      float LatD = g.gridLaD;
+
+      while (lon < Lon1 - 180) lon += 360;
+      while (lon >= Lon1 + 180) lon -= 360;
+
+      float scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
+      float x1 = scale * (float) Math.toRadians(Lon1);
+      float x2 = scale * (float) Math.toRadians(Lon2);
+      float y1 = scale * log(tan(45 + 0.5f * Lat1));
+      float y2 = scale * log(tan(45 + 0.5f * Lat2));
+
+      float dx = (x2 - x1) / (g.gridNx - 1);
+      float dy = (y2 - y1) / (g.gridNy - 1);
+
+      float x = scale * (float) Math.toRadians(lon);
+      float y = scale * log(tan(45 + 0.5f * lat));
+
+      ix = (x - x1) / dx;
+      iy = (y - y1) / dy;
     }
 
     if (g.gridTypeOfProjection == POLAR_STEREOGRAPHIC) {
