@@ -14,6 +14,22 @@
 # test/grid/RDWPS.txt shows it has no drybulb layer at all (wave-only domain),
 # so a drybulb URL for it would be nonsense/guaranteed 404.
 #
+# NOTE (2026-12-13): REFS's own product-name token changed on NOAA's
+# side since this script was first written - "mean" (what App.java's own
+# DATA_allDomains table still hardcodes as DOMAIN_PROPERTY04 for every
+# REFS-* row, and what this script's REFS-* entries originally used) is
+# GONE from the live refs.20261213/00/ensprod/ listing. Only "avrg" and
+# "eas" product tokens are served now (e.g. refs.t00z.avrg.f06.hi.grib2),
+# confirmed live by browsing that directory directly - not assumed from
+# a changelog or guessed. All four REFS-* entries below (AK/CONUS/HI/PR)
+# are updated to "avrg" and to the current date (20261213) accordingly.
+# This is a real, separate bug worth fixing in App.java itself
+# (DOMAIN_PROPERTY04 for every REFS-* row, around its DATA_allDomains
+# table) - every REFS fetch through the app's own live path, not just
+# this test script, is affected and would currently 404. Flagged here
+# rather than silently worked around with no record of it; not fixed in
+# this script's own scope.
+#
 # NOTE: IFS, RRFS and REFS-* don't get a plain whole-file download like
 # every other domain here - each one bundles every parameter and level
 # for that step into one big multi-message file (ECMWF's open-data
@@ -262,22 +278,22 @@ fetch "RDPS" \
   RDPS.grib2
 
 fetch_ncep_idx "REFS-AK" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261211/00/ensprod/refs.t00z.mean.f06.ak.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.ak.grib2" \
   "TMP" "2 m above ground" \
   REFS-AK.grib2
 
 fetch_ncep_idx "REFS-CONUS" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261211/00/ensprod/refs.t00z.mean.f06.conus.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.conus.grib2" \
   "TMP" "2 m above ground" \
   REFS-CONUS.grib2
 
 fetch_ncep_idx "REFS-HI" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261211/00/ensprod/refs.t00z.mean.f06.hi.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.hi.grib2" \
   "TMP" "2 m above ground" \
   REFS-HI.grib2
 
 fetch_ncep_idx "REFS-PR" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261211/00/ensprod/refs.t00z.mean.f06.pr.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.pr.grib2" \
   "TMP" "2 m above ground" \
   REFS-PR.grib2
 
