@@ -5,7 +5,7 @@ Used by cross-decoder-agreement.yml to independently re-derive, on every
 run, the same ring0/ring1 literals
 app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java
 hardcodes - using eccodes, GDAL and wgrib2 (three separate codebases,
-none of them this project's own) plus grib2class v2.0.0 (this project's
+none of them this project's own) plus grib2class v2.0.1 (this project's
 own JS sibling port, kept as a fourth, non-independent cross-check only
 - see that Java test's own doc comment for why it's never treated as
 sole ground truth for anything, and for which domains it's skipped on).
@@ -30,7 +30,7 @@ Requires (installed by cross-decoder-agreement.yml, not by this script):
   - eccodes          (Python bindings; pip)
   - gdallocationinfo  (GDAL CLI; conda-forge gdal)
   - wgrib2            (CLI; conda-forge wgrib2)
-  - node + grib2class@2.0.0 (npm, installed into NODE_PATH or a local
+  - node + grib2class@2.0.1 (npm, installed into NODE_PATH or a local
     node_modules/ this script can require() via a small inline driver) +
     pngjs (npm, test-only - only needed for a domain whose "decoder" is
     "png")
@@ -159,7 +159,7 @@ def wgrib2_value(domain, lon, lat):
 
 
 def grib2class_ring0_and_corners(domain, station, decoder, grib2class_dir):
-    # Drives grib2class v2.0.0 (installed by the workflow at
+    # Drives grib2class v2.0.1 (installed by the workflow at
     # grib2class_dir, pinned via npm) through a tiny inline Node script,
     # the same way its own test/ringSamples.test.js exercises
     # ringSamples(). km=-1 returns ring0 (bilinear) + ring1 (4 raw
