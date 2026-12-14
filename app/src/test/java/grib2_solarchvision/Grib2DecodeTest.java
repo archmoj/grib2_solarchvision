@@ -175,14 +175,22 @@ class Grib2DecodeTest {
           grid.FirstLatIn, grid.SecondLatIn
         );
 
+        // getLonLat's own native convention is 0-360 (same convention
+        // Lo1/Lo2 are asserted in above, and the same one Grib2Projection
+        // uses throughout - see Grib2ProjectionTest.java's own
+        // "lambert_roundTrip_requiresGrib2NativeZeroTo360Convention").
+        // This grid's own footprint (Lo1/Lo2 both ~198.5) never crosses
+        // the antimeridian, so there is nothing here to fold into
+        // -180..180 the way Toronto's -79.63 longitude needs folding
+        // into native 0-360 before being passed to getIxIy elsewhere in
+        // this suite - comparing directly against the native-convention
+        // Lo1/Lo2 values above is the correct, and simpler, check.
         float[] tl = Grib2Projection.getLonLat(0, 0, config);
-        float tlLon = tl[0] > 180 ? tl[0] - 360 : tl[0];
-        assertEquals(198.474999f, tlLon, 1e-4f, "TL(0,0) lon");
+        assertEquals(198.474999f, tl[0], 1e-4f, "TL(0,0) lon");
         assertEquals(18.072699f, tl[1], 1e-4f, "TL(0,0) lat");
 
         float[] br = Grib2Projection.getLonLat(grid.Nx - 1, grid.Ny - 1, config);
-        float brLon = br[0] > 180 ? br[0] - 360 : br[0];
-        assertEquals(198.690325f, brLon, 1e-4f, "BR(Nx-1,Ny-1) lon");
+        assertEquals(198.690325f, br[0], 1e-4f, "BR(Nx-1,Ny-1) lon");
         assertEquals(18.23184f, br[1], 1e-4f, "BR(Nx-1,Ny-1) lat");
 
         float[] back = Grib2Projection.getIxIy(br[0], br[1], config);
