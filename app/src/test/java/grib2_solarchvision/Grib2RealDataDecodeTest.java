@@ -16,9 +16,11 @@ import java.util.Arrays;
  * Grib2DecodeTest exercises.
  *
  * Why this test exists: a survey of the 24 real files under
- * test/grib2_samples/ (fetched 2026-12-11 00Z by
- * test/download_grib2_samples.sh, one per domain, reconstructing
- * App.java's own getGrib2Link()/getGrib2Filename() URLs) found that NONE
+ * test/grib2_samples/ (fetched by test/download_grib2_samples.sh, one
+ * per domain, reconstructing App.java's own getGrib2Link()/
+ * getGrib2Filename() URLs - originally the 2026-12-11 00Z run, refreshed
+ * to 2026-12-13 00Z since; see test/grib2_samples_ground_truth.md for
+ * when the expected values below were last regenerated) found that NONE
  * of them use Template 5.0 - every real domain this app downloads uses
  * one of:
  *   - 5.3  Complex packing with spatial differencing (GEFS, GFS, GLWU,
@@ -169,19 +171,19 @@ class Grib2RealDataDecodeTest {
     float[] decoded = grid.DataValues[0];
     assertEquals(2882400, decoded.length);
 
-    assertEquals(246.34033f, decoded[0], 0.01f);
-    assertEquals(246.34033f, decoded[1], 0.01f);
-    assertEquals(246.34033f, decoded[2], 0.01f);
-    assertEquals(246.34033f, decoded[2399], 0.01f);
-    assertEquals(246.19033f, decoded[2400], 0.01f);
-    assertEquals(246.19033f, decoded[2401], 0.01f);
-    assertEquals(302.79033f, decoded[1441200], 0.01f);
-    assertEquals(302.79033f, decoded[1441201], 0.01f);
-    assertEquals(258.39033f, decoded[2880000], 0.01f);
-    assertEquals(258.39033f, decoded[2882398], 0.01f);
-    assertEquals(258.39033f, decoded[2882399], 0.01f);
+    assertEquals(245.83843f, decoded[0], 0.01f);
+    assertEquals(245.83843f, decoded[1], 0.01f);
+    assertEquals(245.83843f, decoded[2], 0.01f);
+    assertEquals(245.83843f, decoded[2399], 0.01f);
+    assertEquals(245.78843f, decoded[2400], 0.01f);
+    assertEquals(245.78843f, decoded[2401], 0.01f);
+    assertEquals(302.96343f, decoded[1441200], 0.01f);
+    assertEquals(302.93843f, decoded[1441201], 0.01f);
+    assertEquals(256.33843f, decoded[2880000], 0.01f);
+    assertEquals(256.33843f, decoded[2882398], 0.01f);
+    assertEquals(256.33843f, decoded[2882399], 0.01f);
 
-    assertGlobalStats(decoded, 213.49033f, 316.74033f, 278.77540f);
+    assertGlobalStats(decoded, 220.48843f, 318.13843f, 278.43921f);
   }
 
   // ---- Template 5.40 (JPEG 2000): RAP, drybulb (2t) @ surface, 451x337 ----
@@ -195,19 +197,19 @@ class Grib2RealDataDecodeTest {
     float[] decoded = grid.DataValues[0];
     assertEquals(151987, decoded.length);
 
-    assertEquals(298.04547f, decoded[0], 0.01f);
-    assertEquals(297.98297f, decoded[1], 0.01f);
-    assertEquals(297.92047f, decoded[2], 0.01f);
-    assertEquals(301.29547f, decoded[450], 0.01f);
-    assertEquals(297.92047f, decoded[451], 0.01f);
-    assertEquals(297.85797f, decoded[452], 0.01f);
-    assertEquals(277.17047f, decoded[75993], 0.01f);
-    assertEquals(276.29547f, decoded[75994], 0.01f);
-    assertEquals(278.54547f, decoded[151536], 0.01f);
-    assertEquals(272.79547f, decoded[151985], 0.01f);
-    assertEquals(272.79547f, decoded[151986], 0.01f);
+    assertEquals(297.42416f, decoded[0], 0.01f);
+    assertEquals(297.54916f, decoded[1], 0.01f);
+    assertEquals(297.92416f, decoded[2], 0.01f);
+    assertEquals(301.29916f, decoded[450], 0.01f);
+    assertEquals(297.23666f, decoded[451], 0.01f);
+    assertEquals(297.23666f, decoded[452], 0.01f);
+    assertEquals(269.04916f, decoded[75993], 0.01f);
+    assertEquals(269.04916f, decoded[75994], 0.01f);
+    assertEquals(279.92416f, decoded[151536], 0.01f);
+    assertEquals(271.54916f, decoded[151985], 0.01f);
+    assertEquals(271.67416f, decoded[151986], 0.01f);
 
-    assertGlobalStats(decoded, 249.54547f, 301.85797f, 280.70434f);
+    assertGlobalStats(decoded, 247.61166f, 301.98666f, 279.59003f);
   }
 
   // ---- Template 5.41 (PNG): RDPA, past precip (tp) @ surface, 1140x1045 ----
@@ -222,18 +224,18 @@ class Grib2RealDataDecodeTest {
     assertEquals(1191300, decoded.length);
 
     assertEquals(0.0f, decoded[0], 0.01f);
-    assertEquals(0.0f, decoded[1], 0.01f);
-    assertEquals(0.0f, decoded[2], 0.01f);
+    assertEquals(0.2388f, decoded[1], 0.01f);
+    assertEquals(0.7163f, decoded[2], 0.01f);
     assertEquals(0.0f, decoded[1139], 0.01f);
-    assertEquals(0.0f, decoded[1140], 0.01f);
-    assertEquals(0.0f, decoded[1141], 0.01f);
-    assertEquals(0.041f, decoded[595650], 0.01f);
-    assertEquals(0.04175f, decoded[595651], 0.01f);
+    assertEquals(1.4098f, decoded[1140], 0.01f);
+    assertEquals(1.3285f, decoded[1141], 0.01f);
+    assertEquals(2.1505f, decoded[595650], 0.01f);
+    assertEquals(2.1804f, decoded[595651], 0.01f);
     assertEquals(0.0f, decoded[1190160], 0.01f);
-    assertEquals(0.159f, decoded[1191298], 0.01f);
-    assertEquals(0.169f, decoded[1191299], 0.01f);
+    assertEquals(0.0478f, decoded[1191298], 0.01f);
+    assertEquals(0.0505f, decoded[1191299], 0.01f);
 
-    assertGlobalStats(decoded, 0.0f, 147.72075f, 0.75880f);
+    assertGlobalStats(decoded, 0.0f, 82.006f, 0.72078f);
   }
 
   // ---- Template 5.42 (CCSDS): IFS, drybulb (2t) @ surface, 1440x721 ----
@@ -247,19 +249,19 @@ class Grib2RealDataDecodeTest {
     float[] decoded = grid.DataValues[0];
     assertEquals(1038240, decoded.length);
 
-    assertEquals(263.28731f, decoded[0], 0.01f);
-    assertEquals(263.28731f, decoded[1], 0.01f);
-    assertEquals(263.28731f, decoded[2], 0.01f);
-    assertEquals(263.28731f, decoded[1439], 0.01f);
-    assertEquals(263.28731f, decoded[1440], 0.01f);
-    assertEquals(263.28731f, decoded[1441], 0.01f);
-    assertEquals(300.03731f, decoded[519120], 0.01f);
-    assertEquals(299.78731f, decoded[519121], 0.01f);
-    assertEquals(245.28731f, decoded[1036800], 0.01f);
-    assertEquals(245.28731f, decoded[1038238], 0.01f);
-    assertEquals(245.28731f, decoded[1038239], 0.01f);
+    assertEquals(252.21532f, decoded[0], 0.01f);
+    assertEquals(252.21532f, decoded[1], 0.01f);
+    assertEquals(252.21532f, decoded[2], 0.01f);
+    assertEquals(252.21532f, decoded[1439], 0.01f);
+    assertEquals(251.96532f, decoded[1440], 0.01f);
+    assertEquals(251.96532f, decoded[1441], 0.01f);
+    assertEquals(300.21532f, decoded[519120], 0.01f);
+    assertEquals(300.71532f, decoded[519121], 0.01f);
+    assertEquals(247.21532f, decoded[1036800], 0.01f);
+    assertEquals(247.21532f, decoded[1038238], 0.01f);
+    assertEquals(247.21532f, decoded[1038239], 0.01f);
 
-    assertGlobalStats(decoded, 216.03731f, 317.03731f, 278.74047f);
+    assertGlobalStats(decoded, 218.46532f, 318.96532f, 278.32065f);
   }
 
   // ---- Template 5.3 (complex packing + spatial differencing): HRRR ----
@@ -277,17 +279,17 @@ class Grib2RealDataDecodeTest {
 
     float[] sorted = decoded.clone();
     Arrays.sort(sorted);
-    assertEquals(252.92674f, sorted[0], 0.01f);
-    assertEquals(268.42674f, sorted[95257], 0.01f);
-    assertEquals(270.61424f, sorted[190514], 0.01f);
-    assertEquals(274.11424f, sorted[476285], 0.01f);
-    assertEquals(279.11424f, sorted[952570], 0.01f);
-    assertEquals(289.36424f, sorted[1428855], 0.01f);
-    assertEquals(295.61424f, sorted[1714626], 0.01f);
-    assertEquals(297.61424f, sorted[1809883], 0.01f);
-    assertEquals(301.23924f, sorted[1905140], 0.01f);
+    assertEquals(244.75249f, sorted[0], 0.01f);
+    assertEquals(261.56499f, sorted[95257], 0.01f);
+    assertEquals(264.62749f, sorted[190514], 0.01f);
+    assertEquals(271.00249f, sorted[476285], 0.01f);
+    assertEquals(280.81499f, sorted[952570], 0.01f);
+    assertEquals(289.75249f, sorted[1428855], 0.01f);
+    assertEquals(295.81499f, sorted[1714626], 0.01f);
+    assertEquals(298.18999f, sorted[1809883], 0.01f);
+    assertEquals(301.25249f, sorted[1905140], 0.01f);
 
-    assertGlobalStats(decoded, 252.92674f, 301.23924f, 281.31143f);
+    assertGlobalStats(decoded, 244.75249f, 301.25249f, 280.19225f);
   }
 
   // ---- Template 5.3 (complex packing + spatial differencing): GFS ----
@@ -303,16 +305,16 @@ class Grib2RealDataDecodeTest {
 
     float[] sorted = decoded.clone();
     Arrays.sort(sorted);
-    assertEquals(220.79803f, sorted[0], 0.01f);
-    assertEquals(246.32803f, sorted[51912], 0.01f);
-    assertEquals(249.73803f, sorted[103824], 0.01f);
-    assertEquals(264.63803f, sorted[259560], 0.01f);
-    assertEquals(280.34803f, sorted[519120], 0.01f);
-    assertEquals(295.90803f, sorted[778679], 0.01f);
-    assertEquals(300.62803f, sorted[934415], 0.01f);
-    assertEquals(301.68803f, sorted[986327], 0.01f);
-    assertEquals(315.67803f, sorted[1038239], 0.01f);
+    assertEquals(224.72492f, sorted[0], 0.01f);
+    assertEquals(245.45492f, sorted[51912], 0.01f);
+    assertEquals(249.01492f, sorted[103824], 0.01f);
+    assertEquals(262.39492f, sorted[259560], 0.01f);
+    assertEquals(280.44492f, sorted[519120], 0.01f);
+    assertEquals(295.93492f, sorted[778679], 0.01f);
+    assertEquals(300.62492f, sorted[934415], 0.01f);
+    assertEquals(301.63492f, sorted[986327], 0.01f);
+    assertEquals(318.63492f, sorted[1038239], 0.01f);
 
-    assertGlobalStats(decoded, 220.79803f, 315.67803f, 278.56657f);
+    assertGlobalStats(decoded, 224.72492f, 318.63492f, 278.08187f);
   }
 }

@@ -1,9 +1,19 @@
-# Finding 2: failing tests added, fix not yet applied
+# Finding 2: off-by-one divisor bug - found, documented red, now fixed
 
-This delivers a red/failing test suite documenting the Nx/Ny-vs-(Nx-1)/
-(Ny-1) divisor bug (Finding 2) in `Grib2Projection.getLonLat`/`getIxIy`,
-before any fix is made. The bug itself: both the plain lat/lon and
-rotated lat/lon branches compute
+**Status (2026-12-13): fixed.** `Grib2Projection.java`'s `getLonLat`/
+`getIxIy` now divide by `(g.gridNx - 1)`/`(g.gridNy - 1)` in both the
+plain and rotated branches (confirmed by reading the current source), and
+the 7 tests below - originally added in a deliberately red/failing state
+to document the bug before any fix existed - all pass as part of the
+normal suite run now (see "Current suite state" below). This file is kept
+as the historical record of how the bug was found and corroborated; the
+rest of it below describes the pre-fix state and is left unchanged for
+that reason.
+
+This originally delivered a red/failing test suite documenting the
+Nx/Ny-vs-(Nx-1)/(Ny-1) divisor bug (Finding 2) in
+`Grib2Projection.getLonLat`/`getIxIy`, before any fix was made. The bug
+itself: both the plain lat/lon and rotated lat/lon branches computed
 
 ```java
 lon = ix * (lon2 - lon1) / g.gridNx + lon1;
@@ -73,15 +83,25 @@ unsupported entirely, not an off-by-one.
 
 ## Current suite state
 
-Run via `./test/run_pure_tests_offline.sh`, 2026-12-12:
+**Pre-fix, 2026-12-12** (`./test/run_pure_tests_offline.sh`):
 
 ```
 106 tests completed, 98 passed, 7 failed, 1 skipped
 ```
 
-The 7 failures are exactly the 7 tests above - everything else in the
-suite is unaffected. This is the "red" step before the fix; the next
-delivery will change the two divisors from `gridNx`/`gridNy` to
-`(gridNx-1)`/`(gridNy-1)` in both `getLonLat` and `getIxIy` (both the
-plain and rotated branches) and reconfirm all 7 turn green, along with
-every other test in the suite.
+The 7 failures were exactly the 7 tests above - everything else in the
+suite was unaffected. That was the "red" step before the fix.
+
+**Post-fix, 2026-12-13** (same script, against the current source and the
+refreshed 2026-12-13 sample data):
+
+```
+131 tests completed, 131 passed, 0 failed, 0 skipped
+```
+
+All 7 tests above now pass, along with everything else in the suite
+(the higher total reflects other tests - e.g. `Grib2BitmapTest` - added
+to the suite since this file was first written, not anything from this
+fix). The divisor fix (`gridNx`/`gridNy` to `(gridNx-1)`/`(gridNy-1)` in
+both `getLonLat` and `getIxIy`, both the plain and rotated branches) is
+confirmed present in the current `Grib2Projection.java`.
