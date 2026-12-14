@@ -101,3 +101,17 @@ Because of both trims, `App.java`'s own
 `import ucar.jpeg.jj2000.j2k.decoder.Grib2JpegDecoder;` needed no change
 - the fully-qualified class name, and the class itself, are unchanged;
 only which jar supplies it (and how much else rides along) changed.
+
+### License
+
+`jj2000-grib2-decoder.jar`'s contents carry their own license, separate
+from this project's GPL v2 - see `LICENSE-JJ2000.txt` in this directory
+for the full text (the authoritative copy for this project's purposes;
+the original `grib-4.3.jar` didn't ship it as a separate file). In
+short: copyright is held jointly by the "JJ2000 Partners" (EPFL,
+Ericsson Radio Systems AB, and Canon Research Centre France S.A), who
+agree not to assert it against products conforming to the JPEG 2000
+Standard - no license is granted otherwise, and there's no warranty.
+This project's use (decoding standard JPEG 2000 codestreams from GRIB2
+Section 7) reads as conforming use, but that's not a legal opinion -
+check `LICENSE-JJ2000.txt`, or with counsel, for anything definitive.

@@ -84,6 +84,14 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   parsing is this project's code same as every other template, but its
   payload decompression goes through the JDK's own
   `javax.imageio.ImageIO`, not UCAR's code.
+- **The JJ2000 Partners** - École Polytechnique Fédérale de Lausanne
+  (EPFL), Ericsson Radio Systems AB, and Canon Research Centre France
+  S.A - for developing the JJ2000 JPEG 2000 reference codec itself
+  (`app/libs/jj2000-grib2-decoder.jar`'s contents) while implementing
+  the JPEG 2000 standard; UCAR/Unidata only redistributed it inside
+  `grib-4.3.jar`. It carries its own license, separate from this
+  project's GPL v2 - see `app/libs/LICENSE-JJ2000.txt` and the
+  "License" section of `app/libs/README.md`.
 - **[JNA (Java Native Access)](https://github.com/java-native-access/jna)**,
   the community project behind the native-interop library UCAR's own
   `libaec-jna` is itself built on, for the AEC decompression support
