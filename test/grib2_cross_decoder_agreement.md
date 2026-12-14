@@ -62,8 +62,10 @@ first done in (no apt package, no PyPI/conda distribution available
 there), so the numbers below were initially confirmed by eccodes, GDAL
 and grib2class only, with wgrib2 left as an open gap pending a CI run.
 
-`.github/workflows/cross-decoder-agreement.yml`'s
-`independent-tool-cross-check` job installs wgrib2 3.8.0 via conda-forge
+`.github/workflows/cross-decoder-agreement.yml`'s own
+`cross-decoder-agreement` job (its "independent-tool side" steps - see
+that file's own header comment for the 2026-12-14 merge of what used to
+be two separate jobs) installs wgrib2 3.8.0 via conda-forge
 (alongside pinned GDAL and eccodes, and `libgdal-grib`/
 `libgdal-jp2openjpeg` - conda-forge's GDAL splits those drivers into
 separate plugin packages the plain `gdal` metapackage does not pull in,
@@ -369,13 +371,20 @@ which is what makes the merge safe rather than a shortcut.
   Grib2CrossDecoderAgreementTest.java" above). Runs as part of the
   normal Gradle `test` task (so also inside `ci-cd.yml`'s
   `./gradlew build`), and on its own in
-  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job.
+  `cross-decoder-agreement.yml`'s `cross-decoder-agreement` job (its
+  "Java side" steps).
 - `.github/scripts/cross_decoder_agreement.py` +
-  `.github/workflows/cross-decoder-agreement.yml`'s
-  `independent-tool-cross-check` job - re-derives the same corners from
-  the same committed sample files via pinned eccodes/GDAL/wgrib2/
-  grib2class on every push, catching drift from a future sample refresh
-  or a regression in any of the four tools' own output before it reaches
+  `.github/workflows/cross-decoder-agreement.yml`'s own
+  `cross-decoder-agreement` job (its "independent-tool side" steps -
+  this and the Java steps above used to be two separate jobs,
+  `java-cross-decoder-test` and `independent-tool-cross-check`, merged
+  into one 2026-12-14 for the same reason the two Java test classes
+  were: one definition to maintain instead of two, at the cost of
+  running sequentially rather than in parallel) - re-derives the same
+  corners from the same committed sample files via pinned eccodes/GDAL/
+  wgrib2/grib2class on every push, catching drift from a future sample
+  refresh or a regression in any of the four tools' own output before
+  it reaches
   this doc or the Java test's literals.
 
 If any `test/grib2_samples/*.grib2` fixture used above is refreshed

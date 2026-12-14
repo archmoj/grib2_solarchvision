@@ -13,9 +13,9 @@ name: Cross-Decoder Agreement
 # comment for exactly what each one checks). None of these four tools
 # are installable in the dependency-free offline sandbox
 # test/run_pure_tests_offline.sh runs in (see test/README.md and this
-# workflow's own second job), so they only ever run here, where GitHub
-# Actions' runners have ordinary internet access to conda-forge/PyPI/
-# npm.
+# workflow's own "independent-tool side" steps below), so they only
+# ever run here, where GitHub Actions' runners have ordinary internet
+# access to conda-forge/PyPI/npm.
 #
 # Grib2CrossDecoderAgreementTest.java also re-derives the same ring1
 # corners and ring0 bilinear estimate via a fifth, genuinely independent
@@ -42,6 +42,21 @@ name: Cross-Decoder Agreement
 # change is exactly the kind of commit this workflow exists to catch -
 # waiting for a nightly schedule would mean an already-merged regression
 # going unnoticed for up to a day.
+#
+# One job, not two (merged 2026-12-14; see the single `cross-decoder-
+# agreement` job below for what used to be `java-cross-decoder-test` and
+# `independent-tool-cross-check`). One job definition to maintain instead
+# of two near-identical `runs-on`/checkout blocks, and one pass/fail/
+# artifact set per run instead of two to check. The real cost of that:
+# the JDK/Gradle steps and the conda/Node steps now run sequentially in
+# the same container rather than in parallel across two runners, so this
+# workflow's own wall-clock time is the SUM of both halves instead of the
+# MAX - slower, not faster. Every step below after the first `if: always()`
+# keeps running even if an earlier step failed (both halves still report
+# in one run, same as when they were separate jobs), and the two halves
+# are kept visually and structurally distinct (separate step groups,
+# separate "Upload" artifacts) specifically so a failure's cause is still
+# unambiguous from the step name alone, not just from which job it was.
 on:
   push:
     branches: '**'
@@ -53,17 +68,21 @@ permissions:
   contents: read
 
 jobs:
-  # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
-  # `./gradlew build`), so a failure here is unambiguous: a real decode
-  # disagreeing with its own hardcoded literals, not some unrelated test
-  # elsewhere in the suite. ci-cd.yml's own full build still runs it too
-  # (it's a normal part of app/src/test/java), so this job is a faster,
-  # more targeted signal, not a replacement.
-  java-cross-decoder-test:
+  cross-decoder-agreement:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+
+      # ---- Java side: this project's own decode vs. netCDF-Java ----
+      #
+      # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
+      # `./gradlew build`), so a failure here is unambiguous: a real
+      # decode disagreeing with its own hardcoded literals, not some
+      # unrelated test elsewhere in the suite. ci-cd.yml's own full
+      # build still runs it too (it's a normal part of
+      # app/src/test/java), so this is a faster, more targeted signal,
+      # not a replacement.
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -80,7 +99,7 @@ jobs:
       - name: Run Grib2CrossDecoderAgreementTest
         run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
-      - name: Upload test report
+      - name: Upload Java test report
         if: always()
         uses: actions/upload-artifact@v6
         with:
@@ -88,21 +107,22 @@ jobs:
           path: app/build/reports/tests/test
           retention-days: 14
 
-  # Independently re-derives the same ring0/ring1 numbers via eccodes,
-  # GDAL and wgrib2 (none of them this project's own code) plus
-  # grib2class v2.0.1 (this project's own JS sibling, kept only as a
-  # fourth, non-independent check - see
-  # .github/scripts/cross_decoder_agreement.py's own header comment).
-  # All four tool versions are pinned (not "latest") so this job's
-  # result is reproducible and a future tool upgrade doesn't silently
-  # change what "agreement" means here.
-  independent-tool-cross-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
+      # ---- Independent-tool side: eccodes/GDAL/wgrib2/grib2class ----
+      #
+      # Independently re-derives the same ring0/ring1 numbers via
+      # eccodes, GDAL and wgrib2 (none of them this project's own code)
+      # plus grib2class v2.0.1 (this project's own JS sibling, kept only
+      # as a fourth, non-independent check - see
+      # .github/scripts/cross_decoder_agreement.py's own header
+      # comment). All four tool versions are pinned (not "latest") so
+      # this run's result is reproducible and a future tool upgrade
+      # doesn't silently change what "agreement" means here. `if:
+      # always()` on this step and everything after it so a failure in
+      # the Java steps above doesn't skip this half - both still run and
+      # both still report, same as when these were two separate jobs.
 
       - name: Set up Miniforge (conda-forge, for GDAL/eccodes/wgrib2)
+        if: always()
         uses: conda-incubator/setup-miniconda@v3
         with:
           miniforge-version: latest
@@ -111,6 +131,7 @@ jobs:
           activate-environment: cross-decoder
 
       - name: Install pinned GDAL, eccodes and wgrib2 (conda-forge)
+        if: always()
         shell: bash -l {0}
         run: |
           # Versions pinned as of 2026-12-13 - see
@@ -138,7 +159,7 @@ jobs:
           # JPEG 2000 (a monolithic apt/Ubuntu GDAL build reports
           # HAVE_AEC=YES out of the box; conda-forge's wasn't checked for
           # this directly, since conda-forge itself isn't reachable from
-          # the sandbox this was developed in). If this job's IFS check
+          # the sandbox this was developed in). If this run's IFS check
           # fails specifically on "unable to open" or a missing driver
           # rather than a real value disagreement, that's the first thing
           # to check - conda-forge's own package listing for an AEC/libaec
@@ -151,11 +172,13 @@ jobs:
             wgrib2=3.8.0
 
       - name: Set up Node
+        if: always()
         uses: actions/setup-node@v5
         with:
           node-version: '22'
 
       - name: Install pinned grib2class (npm)
+        if: always()
         run: |
           mkdir -p grib2class-check
           cd grib2class-check
@@ -163,6 +186,7 @@ jobs:
           npm install --no-save grib2class@2.0.1
 
       - name: Run independent cross-decoder check
+        if: always()
         shell: bash -l {0}
         run: |
           python3 .github/scripts/cross_decoder_agreement.py \
