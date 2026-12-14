@@ -64,7 +64,11 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   messages, and `edu.ucar:cdm-core`/`edu.ucar:grib` (netCDF-Java),
   used as an independent cross-check decoder in
   `Grib2NetcdfJavaCrossCheckTest.java` - through their own Maven
-  repository (`artifacts.unidata.ucar.edu`), free of charge.
+  repository (`artifacts.unidata.ucar.edu`), free of charge. Of the
+  three GRIB2 Data Representation Templates this project decodes,
+  these cover two - JPEG 2000 (Template 5.40) and CCSDS/AEC
+  (Template 5.42); the third, PNG (Template 5.41), goes through the
+  JDK's own `javax.imageio.ImageIO` and uses none of UCAR's code.
 - **[JNA (Java Native Access)](https://github.com/java-native-access/jna)**,
   the community project behind the native-interop library UCAR's own
   `libaec-jna` is itself built on, for the AEC decompression support
