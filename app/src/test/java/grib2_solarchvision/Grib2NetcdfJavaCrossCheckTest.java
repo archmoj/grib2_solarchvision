@@ -43,8 +43,8 @@ import ucar.unidata.geoloc.LatLonPoint;
 // for, which removed the collision rather than needing a separate,
 // isolated source set to work around it.
 //
-// Same two real fixtures, same Toronto Pearson station, same 4 ring1
-// corners and ring0 bilinear estimate as Grib2CrossDecoderAgreementTest
+// Same real fixtures, same stations, same ring1 corners and (where
+// established) ring0 bilinear estimate as Grib2CrossDecoderAgreementTest
 // - this file independently re-derives the exact same literals that
 // file and test/grib2_cross_decoder_agreement.md hardcode, via
 // netCDF-Java's own decode instead of this project's own
@@ -57,10 +57,33 @@ import ucar.unidata.geoloc.LatLonPoint;
 // independently-decoded corner values, not this project's own decoded
 // values - so a real decode disagreement would still show up as a ring0
 // mismatch even though the interpolation weights are shared.
+//
+// Coverage, by domain (extended 2026-12-14 from HRDPS/HRRR-only to all
+// 7 of Grib2CrossDecoderAgreementTest's own domains):
+//   HRDPS (Template 5.40 JPEG 2000)  - ring1 + ring0
+//   HRRR  (Template 5.3)             - ring1 + ring0
+//   GDPS  (Template 5.40 JPEG 2000)  - ring1 + ring0
+//   GFS   (Template 5.3)             - ring1 + ring0
+//   RAP   (Template 5.40 JPEG 2000)  - ring1 + ring0
+//   IFS   (Template 5.42 CCSDS/AEC)  - ring1 only, same reason as
+//           Grib2CrossDecoderAgreementTest: no other tool in this
+//           project's suite can decode Template 5.42 either, so there's
+//           no independently-established ring0 literal to check
+//           netCDF-Java's own bilinear estimate against (netCDF-Java
+//           decoding Template 5.42 at all relies on the libaec-jna/
+//           libaec-native dependency noted above, not just the base
+//           edu.ucar:cdm-core/grib jar)
+//   RDPA  (Template 5.41 PNG)        - ring1 only, at Vancouver, raw
+//           value (not Celsius) - same reasons as
+//           Grib2CrossDecoderAgreementTest's own rdpa_...() test: no
+//           established ring0 literal, and Toronto Pearson reads 0
+//           precipitation on this fixture
 class Grib2NetcdfJavaCrossCheckTest {
 
   private static final float TORONTO_LAT = 43.676667f;
   private static final float TORONTO_LON = -79.630833f;
+  private static final float VANCOUVER_LAT = 49.1939f;
+  private static final float VANCOUVER_LON = -123.1844f;
 
   private static Path realSamplePath (String domainName) throws IOException {
     String relativeName = "grib2_samples/" + domainName + ".grib2";
@@ -119,6 +142,14 @@ class Grib2NetcdfJavaCrossCheckTest {
   private static float celsiusAt (GridDatatype grid, int x, int y) throws IOException {
     Array data = grid.readDataSlice(0, 0, y, x);
     return (float) (data.getDouble(0) - 273.15);
+  }
+
+  // Same as celsiusAt() but without the Kelvin->Celsius conversion -
+  // RDPA's own field is a precipitation amount, not a temperature (see
+  // Grib2CrossDecoderAgreementTest.rdpa_...()'s own comment).
+  private static float rawValueAt (GridDatatype grid, int x, int y) throws IOException {
+    Array data = grid.readDataSlice(0, 0, y, x);
+    return (float) data.getDouble(0);
   }
 
   // ---- HRDPS (rotated lat/lon, Template 5.40 JPEG 2000) ----
@@ -222,6 +253,231 @@ class Grib2NetcdfJavaCrossCheckTest {
 
       float ring0Celsius = bilinear(decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY);
       assertEquals(2.884f, ring0Celsius, 0.02f, "HRRR ring0 bilinear value (C) (netCDF-Java)");
+    } finally {
+      gds.close();
+    }
+  }
+
+  // ---- GDPS (regular lat/lon, Template 5.40 JPEG 2000) ----
+
+  @Test
+  void gdps_ring1CornersAndRing0_agreeWithNetcdfJava () throws IOException {
+    App.GRIB2CLASS grid = decodeSingleMessage("GDPS");
+    Grib2Projection.GridConfig g = gridConfigOf(grid);
+
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(1869, ix0, "floor(ix)");
+    assertEquals(891, iy0, "floor(iy)");
+
+    float[] expectedLon = { -79.650024f, -79.5f, -79.650024f, -79.5f };
+    float[] expectedLat = { 43.649994f, 43.649994f, 43.800003f, 43.800003f };
+    float[] expectedCelsius = { 3.888f, 4.588f, 3.088f, 2.988f };
+
+    GridDataset gds = GridDataset.open(realSamplePath("GDPS").toString());
+    try {
+      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in GDPS.grib2");
+      GridDatatype gridVar = gds.getGrids().get(0);
+      GridCoordSystem gcs = gridVar.getCoordinateSystem();
+
+      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
+      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+      float[] decodedCelsius = new float[4];
+
+      for (int i = 0; i < 4; i++) {
+        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
+        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
+        assertEquals(expectedLon[i], lon, 1e-3f, "GDPS ring1 corner " + i + " lon (netCDF-Java)");
+        assertEquals(expectedLat[i], (float) ll.getLatitude(), 1e-3f, "GDPS ring1 corner " + i + " lat (netCDF-Java)");
+
+        decodedCelsius[i] = celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
+        assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "GDPS ring1 corner " + i + " value (C) (netCDF-Java)");
+      }
+
+      float ring0Celsius = bilinear(decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY);
+      assertEquals(3.817f, ring0Celsius, 0.01f, "GDPS ring0 bilinear value (C) (netCDF-Java)");
+    } finally {
+      gds.close();
+    }
+  }
+
+  // ---- GFS (regular lat/lon, Template 5.3 complex packing) ----
+
+  @Test
+  void gfs_ring1CornersAndRing0_agreeWithNetcdfJava () throws IOException {
+    App.GRIB2CLASS grid = decodeSingleMessage("GFS");
+    Grib2Projection.GridConfig g = gridConfigOf(grid);
+
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(1121, ix0, "floor(ix)");
+    assertEquals(185, iy0, "floor(iy)");
+
+    float[] expectedLon = { -79.75f, -79.5f, -79.75f, -79.5f };
+    float[] expectedLat = { 43.75f, 43.75f, 43.5f, 43.5f };
+    float[] expectedCelsius = { 4.755f, 5.635f, 6.905f, 7.415f };
+
+    GridDataset gds = GridDataset.open(realSamplePath("GFS").toString());
+    try {
+      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in GFS.grib2");
+      GridDatatype gridVar = gds.getGrids().get(0);
+      GridCoordSystem gcs = gridVar.getCoordinateSystem();
+
+      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
+      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+      float[] decodedCelsius = new float[4];
+
+      for (int i = 0; i < 4; i++) {
+        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
+        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
+        assertEquals(expectedLon[i], lon, 1e-3f, "GFS ring1 corner " + i + " lon (netCDF-Java)");
+        assertEquals(expectedLat[i], (float) ll.getLatitude(), 1e-3f, "GFS ring1 corner " + i + " lat (netCDF-Java)");
+
+        decodedCelsius[i] = celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
+        assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "GFS ring1 corner " + i + " value (C) (netCDF-Java)");
+      }
+
+      float ring0Celsius = bilinear(decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY);
+      assertEquals(5.753f, ring0Celsius, 0.01f, "GFS ring0 bilinear value (C) (netCDF-Java)");
+    } finally {
+      gds.close();
+    }
+  }
+
+  // ---- RAP (Lambert conformal, Template 5.40 JPEG 2000) ----
+
+  @Test
+  void rap_ring1CornersAndRing0_agreeWithNetcdfJava () throws IOException {
+    App.GRIB2CLASS grid = decodeSingleMessage("RAP");
+    Grib2Projection.GridConfig g = gridConfigOf(grid);
+
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    float fracX = ixIy[0] - ix0;
+    float fracY = ixIy[1] - iy0;
+    assertEquals(342, ix0, "floor(ix)");
+    assertEquals(205, iy0, "floor(iy)");
+
+    float[] expectedLon = { -79.703800f, -79.545840f, -79.685910f, -79.527710f };
+    float[] expectedLat = { 43.660750f, 43.647720f, 43.774994f, 43.761980f };
+    float[] expectedCelsius = { 2.024f, 3.024f, 1.649f, 2.024f };
+
+    GridDataset gds = GridDataset.open(realSamplePath("RAP").toString());
+    try {
+      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in RAP.grib2");
+      GridDatatype gridVar = gds.getGrids().get(0);
+      GridCoordSystem gcs = gridVar.getCoordinateSystem();
+
+      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
+      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+      float[] decodedCelsius = new float[4];
+
+      for (int i = 0; i < 4; i++) {
+        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
+        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
+        assertEquals(expectedLon[i], lon, 2e-3f, "RAP ring1 corner " + i + " lon (netCDF-Java)");
+        assertEquals(expectedLat[i], (float) ll.getLatitude(), 2e-3f, "RAP ring1 corner " + i + " lat (netCDF-Java)");
+
+        decodedCelsius[i] = celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
+        assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "RAP ring1 corner " + i + " value (C) (netCDF-Java)");
+      }
+
+      float ring0Celsius = bilinear(decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY);
+      assertEquals(2.341f, ring0Celsius, 0.01f, "RAP ring0 bilinear value (C) (netCDF-Java)");
+    } finally {
+      gds.close();
+    }
+  }
+
+  // ---- IFS (regular lat/lon, Template 5.42 CCSDS/AEC) ----
+  //
+  // Ring1 only - see this class's own doc comment for why.
+
+  @Test
+  void ifs_ring1Corners_agreeWithNetcdfJava () throws IOException {
+    App.GRIB2CLASS grid = decodeSingleMessage("IFS");
+    Grib2Projection.GridConfig g = gridConfigOf(grid);
+
+    // Same Lo1==180->-180 quirk noted in Grib2CrossDecoderAgreementTest:
+    // TORONTO_LON directly, not +360.
+    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON, TORONTO_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    assertEquals(401, ix0, "floor(ix)");
+    assertEquals(185, iy0, "floor(iy)");
+
+    float[] expectedLon = { -79.75f, -79.5f, -79.75f, -79.5f };
+    float[] expectedLat = { 43.75f, 43.75f, 43.5f, 43.5f };
+    float[] expectedCelsius = { 5.065f, 5.565f, 7.065f, 8.315f };
+
+    GridDataset gds = GridDataset.open(realSamplePath("IFS").toString());
+    try {
+      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in IFS.grib2");
+      GridDatatype gridVar = gds.getGrids().get(0);
+      GridCoordSystem gcs = gridVar.getCoordinateSystem();
+
+      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
+      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+
+      for (int i = 0; i < 4; i++) {
+        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
+        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
+        assertEquals(expectedLon[i], lon, 1e-3f, "IFS ring1 corner " + i + " lon (netCDF-Java)");
+        assertEquals(expectedLat[i], (float) ll.getLatitude(), 1e-3f, "IFS ring1 corner " + i + " lat (netCDF-Java)");
+
+        float decodedCelsius = celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
+        assertEquals(expectedCelsius[i], decodedCelsius, 0.01f, "IFS ring1 corner " + i + " value (C) (netCDF-Java)");
+      }
+    } finally {
+      gds.close();
+    }
+  }
+
+  // ---- RDPA (rotated lat/lon, Template 5.41 PNG) ----
+  //
+  // Ring1 only, at Vancouver, raw (not Celsius) value - see this class's
+  // own doc comment for why.
+
+  @Test
+  void rdpa_ring1Corners_agreeWithNetcdfJava () throws IOException {
+    App.GRIB2CLASS grid = decodeSingleMessage("RDPA");
+    Grib2Projection.GridConfig g = gridConfigOf(grid);
+
+    float[] ixIy = Grib2Projection.getIxIy(VANCOUVER_LON + 360, VANCOUVER_LAT, g);
+    int ix0 = (int) Math.floor(ixIy[0]);
+    int iy0 = (int) Math.floor(ixIy[1]);
+    assertEquals(379, ix0, "floor(ix)");
+    assertEquals(490, iy0, "floor(iy)");
+
+    float[] expectedLon = { -123.210340f, -123.086440f, -123.270750f, -123.146670f };
+    float[] expectedLat = { 49.152250f, 49.191498f, 49.233460f, 49.272780f };
+    float[] expectedValue = { 0.0006f, 0.0003f, 0.0078f, 0.0061f };
+
+    GridDataset gds = GridDataset.open(realSamplePath("RDPA").toString());
+    try {
+      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in RDPA.grib2");
+      GridDatatype gridVar = gds.getGrids().get(0);
+      GridCoordSystem gcs = gridVar.getCoordinateSystem();
+
+      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
+      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+
+      for (int i = 0; i < 4; i++) {
+        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
+        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
+        assertEquals(expectedLon[i], lon, 2e-3f, "RDPA ring1 corner " + i + " lon (netCDF-Java)");
+        assertEquals(expectedLat[i], (float) ll.getLatitude(), 2e-3f, "RDPA ring1 corner " + i + " lat (netCDF-Java)");
+
+        float decodedValue = rawValueAt(gridVar, cornerIx[i], cornerIy[i]);
+        assertEquals(expectedValue[i], decodedValue, 2e-4f, "RDPA ring1 corner " + i + " value (netCDF-Java)");
+      }
     } finally {
       gds.close();
     }
