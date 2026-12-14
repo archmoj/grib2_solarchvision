@@ -1,14 +1,16 @@
-# Cross-decoder agreement: Toronto Pearson, 5 decoders, 2026-12-13 data
+# Cross-decoder agreement: 5 decoders, 7 domains, 2026-12-13/14 data
 
 Answers, with a permanent test and CI job rather than only a chat
 transcript, the question: *"does grib2_solarchvision agree with other
 GRIB2 decoders, not just grib2class, for a real station?"*
 
-This continues (and supersedes, for the two domains below) the ad hoc
+This continues (and supersedes, for the domains below) the ad hoc
 investigation in `test/grib2_projection_toronto_crosscheck.md`, which
 pre-dates the 2026-12-13 sample refresh and the Finding 2 / Earth-radius
-fixes. The numbers here were regenerated after both fixes, against the
-current `test/grib2_samples/HRDPS.grib2` and `HRRR.grib2`.
+fixes. The numbers for HRDPS and HRRR were regenerated after both
+fixes; GDPS, GFS, RAP, IFS and RDPA were added afterward, to cover every
+GRIB2 Data Representation Template and map projection this project
+decodes, not just the two domains that happened to be checked first.
 
 ## What is compared, and why in two separate pieces
 
@@ -76,18 +78,33 @@ disagrees, that job fails with the tool's own stdout/stderr in the log
 
 ## Position: floor(ix, iy) corner
 
-`Grib2Projection.getIxIy(lon, lat, grid)` resolves Toronto Pearson to:
+`Grib2Projection.getIxIy(lon, lat, grid)` resolves each domain's own
+station to:
 
-| Domain | floor(ix) | floor(iy) |
-| --- | --- | --- |
-| HRDPS | 1752 | 364 |
-| HRRR | 1377 | 767 |
+| Domain | Station | floor(ix) | floor(iy) |
+| --- | --- | --- | --- |
+| HRDPS | Toronto Pearson | 1752 | 364 |
+| HRRR | Toronto Pearson | 1377 | 767 |
+| GDPS | Toronto Pearson | 1869 | 891 |
+| GFS | Toronto Pearson | 1121 | 185 |
+| RAP | Toronto Pearson | 342 | 205 |
+| IFS | Toronto Pearson | 401 | 185 |
+| RDPA | Vancouver | 379 | 490 |
 
 (eccodes' and GDAL's own *nearest grid point* search independently land
-one cell further at (1753, 364) for HRDPS - expected and not a
-discrepancy: `floor()` here picks the corner ring0/ring1 interpolate
-*from*, which is a different, equally valid question from "which single
-vertex is closest".)
+one cell further for several of these - expected and not a discrepancy:
+`floor()` here picks the corner ring0/ring1 interpolate *from*, which is
+a different, equally valid question from "which single vertex is
+closest". RDPA uses Vancouver, not Toronto Pearson, because Toronto
+Pearson's own 4 nearest grid points all read exactly 0 precipitation for
+this file's valid time - a real reading, not a bug (the grid overall
+ranges 0-82mm, 75% of points nonzero) - but a less diagnostic value for
+confirming the decode path actually ran. IFS's own Lo1 is exactly 180,
+which `App.java`'s own parse flips to -180
+(`if (this.Lo1 == 180) this.Lo1 = -180;`), so unlike every other domain
+here, the station longitude passed to `getIxIy()` is native
+(-79.630833), not +360 - IFS's own Lo1/Lo2 span -180..179.75, not
+0..359.x.)
 
 ## HRDPS (rotated lat/lon, Template 5.40 JPEG 2000)
 
@@ -129,6 +146,131 @@ Ring0:
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
 | grib2class v2.0.0 `ringSamples()` | 2.884 |
+
+## GDPS, GFS, RAP, IFS, RDPA (added 2026-12-14)
+
+Verified directly against eccodes, GDAL and grib2class (where used) in
+the sandbox that wrote this section - the same tools, same versions
+listed above, run by hand rather than through
+`cross_decoder_agreement.py`'s own subprocess calls (wgrib2 wasn't
+installable there either, same gap HRDPS/HRRR had before their own
+first CI run - see "CI confirmation" above). **Not yet confirmed by an
+actual run of `cross-decoder-agreement.yml`** - that happens the same
+way it did for HRDPS/HRRR's own wgrib2 gap and for netCDF-Java below,
+the next time this branch runs in CI.
+
+### GDPS (regular lat/lon, Template 5.40 JPEG 2000)
+
+Ring1 corners (Toronto Pearson):
+
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.0 (C) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | -79.650024 | 43.649994 | 3.888 | 3.888 | 3.888 |
+| 1 | -79.5 | 43.649994 | 4.588 | 4.588 | 4.588 |
+| 2 | -79.650024 | 43.800003 | 3.088 | 3.088 | 3.088 |
+| 3 | -79.5 | 43.800003 | 2.988 | 2.988 | 2.988 |
+
+Ring0:
+
+| Source | Value (C) |
+| --- | --- |
+| This project's own Java bilinear (`Grib2Projection.getIxIy()`, run standalone - see below) | 3.817 |
+| grib2class v2.0.0 `ringSamples()` | 3.817 |
+
+### GFS (regular lat/lon, Template 5.3 complex packing + spatial differencing)
+
+Ring1 corners (Toronto Pearson):
+
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.0 (C) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | -79.75 | 43.75 | 4.755 | 4.755 | 4.755 |
+| 1 | -79.5 | 43.75 | 5.635 | 5.635 | 5.635 |
+| 2 | -79.75 | 43.5 | 6.905 | 6.905 | 6.905 |
+| 3 | -79.5 | 43.5 | 7.415 | 7.415 | 7.415 |
+
+Ring0:
+
+| Source | Value (C) |
+| --- | --- |
+| This project's own Java bilinear | 5.753 |
+| grib2class v2.0.0 `ringSamples()` | 5.753 |
+
+### RAP (Lambert conformal, Template 5.40 JPEG 2000)
+
+Ring1 corners (Toronto Pearson):
+
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.0 (C) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | -79.703809 | 43.660739 | 2.024 | 2.024 | 2.024 |
+| 1 | -79.545833 | 43.647721 | 3.024 | 3.024 | 3.024 |
+| 2 | -79.685886 | 43.774997 | 1.649 | 1.649 | 1.649 |
+| 3 | -79.527728 | 43.761973 | 2.024 | 2.024 | 2.024 |
+
+Ring0:
+
+| Source | Value (C) |
+| --- | --- |
+| This project's own Java bilinear | 2.341 |
+| grib2class v2.0.0 `ringSamples()` | 2.341 |
+
+Getting RAP's own ring0 literal right required running
+`Grib2Projection.getIxIy()`/`getLonLat()` standalone (`javac`/`java`,
+no Gradle - `Grib2Projection.java`/`Grib2Geodesy.java` are dependency-
+free, see `app/libs/README.md`'s own description of that same technique
+used for the JJ2000 jar trims) against RAP's real Lambert conformal
+parameters, rather than approximating the bilinear fraction from
+lon/lat proportions - that approximation is exact for a regular lat/lon
+grid (GDPS, GFS, IFS) but not for Lambert conformal. Doing this
+correctly needed one more of `App.java`'s own quirks: its Lambert
+branch scales `Dx`/`Dy` by `0.000001`, the same factor used for every
+*angular* field elsewhere in the same parse - since GRIB2's own Lambert
+template encodes `Dx`/`Dy` in units of 10⁻³ m, that factor works out to
+`Dx`/`Dy` in **kilometres**, not the raw metres eccodes' own
+`DxInMetres`/`DyInMetres` report (RAP's real 13545 m becomes `13.545`).
+
+### IFS (regular lat/lon, Template 5.42 CCSDS/AEC) - ring1 only
+
+Ring1 corners (Toronto Pearson):
+
+| Corner | lon | lat | eccodes (C) | GDAL (C) |
+| --- | --- | --- | --- | --- |
+| 0 | -79.75 | 43.75 | 5.065 | 5.065 |
+| 1 | -79.5 | 43.75 | 5.565 | 5.565 |
+| 2 | -79.75 | 43.5 | 7.065 | 7.065 |
+| 3 | -79.5 | 43.5 | 8.315 | 8.315 |
+
+No grib2class column - grib2class v2.0.0 doesn't implement Template
+5.42 (CCSDS/AEC) at all, so there's no independent bilinear
+implementation to check a ring0 literal against here. No ring0 row,
+for the same reason.
+
+### RDPA (rotated lat/lon, Template 5.41 PNG) - ring1 only, Vancouver
+
+Ring1 corners (Vancouver, 49.1939N -123.1844W - see "Position" above
+for why not Toronto Pearson):
+
+| Corner | lon | lat | eccodes | GDAL |
+| --- | --- | --- | --- | --- |
+| 0 | -123.210464 | 49.152324 | 0.0006 | 0.0006 |
+| 1 | -123.086568 | 49.191572 | 0.0003 | 0.0003 |
+| 2 | -123.270872 | 49.233532 | 0.0078 | 0.0078 |
+| 3 | -123.146808 | 49.272852 | 0.0061 | 0.0061 |
+
+Not Celsius - RDPA's own field (`parameterCategory`=1 Moisture,
+`parameterNumber`=8; eccodes' default tables report its name as
+"unknown" for this originating centre's own local table) is a
+precipitation amount, read here exactly as decoded.
+
+No grib2class column, no ring0 row: grib2class's own PNG decode path
+(needed for Template 5.41) returned wildly wrong values when checked
+directly against this fixture - hundreds (e.g. 511.18, 399.77), where
+eccodes/GDAL agree on hundredths (0.0003-0.0078). Position (lon/lat) came
+back correct, so this isn't a projection-math issue; it looks like a
+real bug in grib2class's own `pngdecoder`-handling or Section 7 payload
+assembly for PNG packing, specific to this fixture or to PNG decoding
+in general. Worth investigating separately, in the grib2class repo
+itself - not blocking here, since RDPA's own ring1-only coverage doesn't
+depend on it.
 
 ## netCDF-Java (CI-confirmed 2026-12-14)
 
@@ -174,16 +316,28 @@ independently re-derived and agreeing across eccodes, GDAL, wgrib2 and
 netCDF-Java - four unrelated codebases, not just this project's own JS
 sibling.
 
+**Still HRDPS/HRRR-only** - `Grib2NetcdfJavaCrossCheckTest.java` was not
+extended alongside GDPS/GFS/RAP/IFS/RDPA above. netCDF-Java likely
+supports every one of those domains' own Templates (it's a mature,
+general-purpose GRIB2 reader, unlike grib2class's own narrower
+coverage), but extending it needs Gradle to actually resolve
+`edu.ucar:cdm-core`/`edu.ucar:grib` and run against each domain's real
+decoded grid - which needs network access to Maven Central/Unidata's
+repository, unavailable in the sandbox that added the 5 new domains
+above (same gap this section itself describes hitting, before its own
+first CI run). A natural next step, not done here.
+
 ## Where this is enforced going forward
 
 - `app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java` -
-  decodes the real committed `HRDPS.grib2`/`HRRR.grib2` end-to-end
-  (`GribTestSupport.newApp()`, same pattern as
+  decodes the real committed sample file for each of the 7 domains above
+  end-to-end (`GribTestSupport.newApp()`, same pattern as
   `Grib2RealDataDecodeTest.java`) and asserts the ring1 corner
-  geography/values and the ring0 bilinear result against the literals
-  above. Runs as part of the normal Gradle `test` task (so also inside
-  `ci-cd.yml`'s `./gradlew build`), and on its own in
-  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job.
+  geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP, the ring0 bilinear
+  result) against the literals above. Runs as part of the normal Gradle
+  `test` task (so also inside `ci-cd.yml`'s `./gradlew build`), and on
+  its own in `cross-decoder-agreement.yml`'s `java-cross-decoder-test`
+  job.
 - `.github/scripts/cross_decoder_agreement.py` +
   `.github/workflows/cross-decoder-agreement.yml`'s
   `independent-tool-cross-check` job - re-derives the same corners from
@@ -193,14 +347,15 @@ sibling.
   this doc or the Java test's literals.
 - `app/src/test/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
   re-derives the same ring1 corners and ring0 estimate via Unidata's
-  netCDF-Java. A normal part of the Gradle `test` task (so also inside
+  netCDF-Java, for HRDPS and HRRR only (see "Still HRDPS/HRRR-only"
+  above). A normal part of the Gradle `test` task (so also inside
   `ci-cd.yml`'s `./gradlew build`), and alongside
   `Grib2CrossDecoderAgreementTest` in
   `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job. See
   "netCDF-Java (CI-confirmed 2026-12-14)" above.
 
-If `test/grib2_samples/HRDPS.grib2` or `HRRR.grib2` are refreshed again,
-both the Java test's literals and this script's `DOMAINS` floor-index
-expectations need regenerating together, the same way
+If any `test/grib2_samples/*.grib2` fixture used above is refreshed
+again, both the Java test's literals and this script's `DOMAINS`
+floor-index expectations need regenerating together, the same way
 `test/grib2_samples_ground_truth.md` already documents for the other
 real-data tests in this suite.

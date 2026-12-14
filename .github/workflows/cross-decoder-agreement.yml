@@ -2,14 +2,20 @@ name: Cross-Decoder Agreement
 
 # Runs Grib2CrossDecoderAgreementTest.java (part of the normal Gradle
 # `test` task, so it also runs in ci-cd.yml's own `./gradlew build`) AND,
-# separately, re-derives the same Toronto Pearson ring0/ring1 numbers
-# from scratch using wgrib2, GDAL and eccodes - three codebases unrelated
-# to this project - plus grib2class v2.0.0 (this project's own JS
-# sibling, a non-independent fourth check). None of these four tools are
-# installable in the dependency-free offline sandbox test/run_pure_tests_
-# offline.sh runs in (see test/README.md and this workflow's own second
-# job), so they only ever run here, where GitHub Actions' runners have
-# ordinary internet access to conda-forge/PyPI/npm.
+# separately, re-derives the same ring0/ring1 numbers from scratch using
+# wgrib2, GDAL and eccodes - three codebases unrelated to this project -
+# plus grib2class v2.0.0 (this project's own JS sibling, a non-
+# independent fourth check, skipped for domains it doesn't support or
+# that it looks buggy on - see that Java test's own doc comment) for 7
+# domains spanning every GRIB2 Data Representation Template and map
+# projection this project decodes (HRDPS, HRRR, GDPS, GFS, RAP, IFS,
+# RDPA - see that Java test's own "Coverage, by domain and template"
+# comment for exactly what each one checks). None of these four tools
+# are installable in the dependency-free offline sandbox
+# test/run_pure_tests_offline.sh runs in (see test/README.md and this
+# workflow's own second job), so they only ever run here, where GitHub
+# Actions' runners have ordinary internet access to conda-forge/PyPI/
+# npm.
 #
 # Also runs Grib2NetcdfJavaCrossCheckTest.java - a fifth, genuinely
 # independent source (Unidata's own netCDF-Java), re-deriving the same
@@ -119,6 +125,18 @@ jobs:
           # Template 5.40 (JPEG 2000 packing) - without it the GRIB
           # driver loads but fails specifically on HRDPS's own JPEG
           # 2000-packed data section.
+          #
+          # IFS (Template 5.42, CCSDS/AEC) is new as of this comment -
+          # conda-forge's split-plugin GDAL may need its own explicit AEC
+          # support the same way libgdal-jp2openjpeg was needed above for
+          # JPEG 2000 (a monolithic apt/Ubuntu GDAL build reports
+          # HAVE_AEC=YES out of the box; conda-forge's wasn't checked for
+          # this directly, since conda-forge itself isn't reachable from
+          # the sandbox this was developed in). If this job's IFS check
+          # fails specifically on "unable to open" or a missing driver
+          # rather than a real value disagreement, that's the first thing
+          # to check - conda-forge's own package listing for an AEC/libaec
+          # GDAL plugin.
           conda install -y \
             gdal=3.13.1 \
             libgdal-grib \
