@@ -1,0 +1,120 @@
+name: Cross-Decoder Agreement
+
+# Runs Grib2CrossDecoderAgreementTest.java (part of the normal Gradle
+# `test` task, so it also runs in ci-cd.yml's own `./gradlew build`) AND,
+# separately, re-derives the same Toronto Pearson ring0/ring1 numbers
+# from scratch using wgrib2, GDAL and eccodes - three codebases unrelated
+# to this project - plus grib2class v1.2.0 (this project's own JS
+# sibling, a non-independent fourth check). None of these four tools are
+# installable in the dependency-free offline sandbox test/run_pure_tests_
+# offline.sh runs in (see test/README.md and this workflow's own second
+# job), so they only ever run here, where GitHub Actions' runners have
+# ordinary internet access to conda-forge/PyPI/npm.
+#
+# Kept as its own workflow, separate from ci-cd.yml, because installing a
+# pinned conda/micromamba environment plus Node plus npm packages adds
+# several minutes ci-cd.yml's own fast push/PR feedback loop shouldn't
+# have to pay on every commit. It still runs on every push/PR (not just
+# on a schedule) because a sample-file refresh or a Grib2Projection.java
+# change is exactly the kind of commit this workflow exists to catch -
+# waiting for a nightly schedule would mean an already-merged regression
+# going unnoticed for up to a day.
+on:
+  push:
+    branches: '**'
+  pull_request:
+    branches: '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
+  # `./gradlew build`), so a failure here is unambiguous: a real decode
+  # disagreeing with its own hardcoded literals, not some unrelated test
+  # elsewhere in the suite. ci-cd.yml's own full build still runs this
+  # same test too (it's a normal part of app/src/test/java), so this job
+  # is a faster, more targeted signal, not a replacement.
+  java-cross-decoder-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Run Grib2CrossDecoderAgreementTest
+        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cross-decoder-java-test-report
+          path: app/build/reports/tests/test
+          retention-days: 14
+
+  # Independently re-derives the same ring0/ring1 numbers via eccodes,
+  # GDAL and wgrib2 (none of them this project's own code) plus
+  # grib2class v1.2.0 (this project's own JS sibling, kept only as a
+  # fourth, non-independent check - see
+  # .github/scripts/cross_decoder_agreement.py's own header comment).
+  # All four tool versions are pinned (not "latest") so this job's
+  # result is reproducible and a future tool upgrade doesn't silently
+  # change what "agreement" means here.
+  independent-tool-cross-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Set up Miniforge (conda-forge, for GDAL/eccodes/wgrib2)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+          activate-environment: cross-decoder
+
+      - name: Install pinned GDAL, eccodes and wgrib2 (conda-forge)
+        shell: bash -l {0}
+        run: |
+          # Versions pinned as of 2026-12-13 - see
+          # test/grib2_cross_decoder_agreement.md for where each was
+          # looked up and why. Bump deliberately, not automatically:
+          # a newer wgrib2/GDAL/eccodes disagreeing with the pinned
+          # ones' output here is itself useful information, not noise
+          # to float past.
+          conda install -y \
+            gdal=3.13.1 \
+            python-eccodes=2.46.0 \
+            wgrib2=3.8.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install pinned grib2class (npm)
+        run: |
+          mkdir -p grib2class-check
+          cd grib2class-check
+          npm init -y > /dev/null
+          npm install --no-save grib2class@1.2.0
+
+      - name: Run independent cross-decoder check
+        shell: bash -l {0}
+        run: |
+          python3 .github/scripts/cross_decoder_agreement.py \
+            "$(pwd)/grib2class-check/node_modules/grib2class"
