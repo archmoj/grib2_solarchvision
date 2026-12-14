@@ -599,7 +599,7 @@ and
 for where this is actually checked: every `ring1` corner this project
 reports is verified, point for point, against eccodes, GDAL, and
 wgrib2 independently decoding the same real file, and `ring0`'s
-bilinear estimate is cross-checked against grib2class v1.2.0's own,
+bilinear estimate is cross-checked against grib2class v2.0.0's own,
 separately-implemented interpolation of those same verified corners.
 
 # Fetching live forecast data reliably

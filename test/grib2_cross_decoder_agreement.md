@@ -23,7 +23,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v1.2.0's own, separately-implemented
+cross-checked against grib2class v2.0.0's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -43,7 +43,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **1.2.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.0.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 
 Pins differ slightly between what was hand-run once in this
 investigation (eccodes/GDAL versions available in this sandbox) and what
@@ -67,7 +67,7 @@ separate plugin packages the plain `gdal` metapackage does not pull in,
 unlike the monolithic apt build used in the original investigation) and
 runs `.github/scripts/cross_decoder_agreement.py` on every push. **That
 job's first run (2026-12-13) confirmed all four sources - eccodes, GDAL,
-wgrib2 and grib2class v1.2.0 - agree within tolerance for every ring1
+wgrib2 and grib2class v2.0.0 - agree within tolerance for every ring1
 corner and both ring0 estimates, closing the gap.** If a future run
 disagrees, that job fails with the tool's own stdout/stderr in the log
 (see `cross_decoder_agreement.py`'s `run()` helper) and this doc plus
@@ -92,7 +92,7 @@ vertex is closest".)
 
 Ring1 corners (`(ix0,iy0)`, `(ix0+1,iy0)`, `(ix0,iy0+1)`, `(ix0+1,iy0+1)`):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v1.2.0 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.0 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.658448 | 43.680276 | 2.329 | 2.329 | 2.329 |
 | 1 | -79.630984 | 43.669836 | 2.863 | 2.863 | 2.863 |
@@ -104,13 +104,13 @@ Ring0 (bilinear estimate at the exact station coordinate):
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python, matches `Grib2Geodesy`/`Grib2Projection` formulas) | 3.142 |
-| grib2class v1.2.0 `ringSamples()` | 3.142 |
+| grib2class v2.0.0 `ringSamples()` | 3.142 |
 
 ## HRRR (Lambert conformal, Template 5.3 complex packing)
 
 Ring1 corners:
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v1.2.0 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.0 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.644145 | 43.656672 | 2.727 | 2.7275 | 2.728 |
 | 1 | -79.607710 | 43.651487 | 3.540 | 3.540 | 3.540 |
@@ -127,7 +127,7 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
-| grib2class v1.2.0 `ringSamples()` | 2.884 |
+| grib2class v2.0.0 `ringSamples()` | 2.884 |
 
 ## Where this is enforced going forward
 

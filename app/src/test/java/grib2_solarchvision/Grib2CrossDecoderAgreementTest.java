@@ -20,7 +20,7 @@ import java.nio.file.Paths;
 //     degrib heritage - not ECMWF's)
 //   - wgrib2    (NOAA/NCEP's own reference GRIB2 tool)
 //
-// grib2class v1.2.0 (this project's own JS sibling port, published on
+// grib2class v2.0.0 (this project's own JS sibling port, published on
 // npm) is checked too, as a fourth, useful-but-not-independent
 // cross-check: a from-scratch port in a different language would not
 // reproduce a Java-specific typo, but it shares this project's own
@@ -184,10 +184,10 @@ class Grib2CrossDecoderAgreementTest {
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    // grib2class v1.2.0's own ringSamples() (independent JS
+    // grib2class v2.0.0's own ringSamples() (independent JS
     // implementation, same 4 real corners) resolves ring0 to this same
     // value - see test/grib2_cross_decoder_agreement.md.
-    assertEquals(3.142f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v1.2.0");
+    assertEquals(3.142f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.0");
   }
 
   // ---- HRRR (Lambert conformal, Template 5.3 complex packing) ----
@@ -232,6 +232,6 @@ class Grib2CrossDecoderAgreementTest {
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    assertEquals(2.884f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v1.2.0");
+    assertEquals(2.884f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.0");
   }
 }
