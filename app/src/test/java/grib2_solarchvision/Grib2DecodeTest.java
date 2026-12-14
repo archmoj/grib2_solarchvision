@@ -175,22 +175,29 @@ class Grib2DecodeTest {
           grid.FirstLatIn, grid.SecondLatIn
         );
 
-        // getLonLat's own native convention is 0-360 (same convention
-        // Lo1/Lo2 are asserted in above, and the same one Grib2Projection
-        // uses throughout - see Grib2ProjectionTest.java's own
-        // "lambert_roundTrip_requiresGrib2NativeZeroTo360Convention").
-        // This grid's own footprint (Lo1/Lo2 both ~198.5) never crosses
-        // the antimeridian, so there is nothing here to fold into
-        // -180..180 the way Toronto's -79.63 longitude needs folding
-        // into native 0-360 before being passed to getIxIy elsewhere in
-        // this suite - comparing directly against the native-convention
-        // Lo1/Lo2 values above is the correct, and simpler, check.
+        // Correction (this was wrong in an earlier revision of this test,
+        // which compared getLonLat's output directly against the native
+        // 0-360 Lo1/Lo2 values asserted above): unlike Lo1/Lo2 themselves
+        // (raw Section 3 fields, kept in whatever convention the message
+        // was written in), Grib2Projection's MERCATOR branch of
+        // getLonLat() always ends with "lon = (lon + 360) % 360; if (lon
+        // > 180) lon -= 360;" - it unconditionally folds its output into
+        // -180..180, the same convention every other getLonLat check in
+        // Grib2ProjectionTest.java compares against (see e.g.
+        // mercator_getLonLat_matchesEccodesDecodedGeography_gridA's own
+        // comment: "renormalized to this file's own -180..180
+        // convention... that renormalization is exactly the '(lon + 360)
+        // % 360; if (lon > 180) lon -= 360;' the MERCATOR branch itself
+        // ends with"). This grid's Lo1/Lo2 (198.474999/198.690325) are
+        // both > 180, so the folded, -180..180-convention expected
+        // values below are 360 less than the native Lo1/Lo2 asserted
+        // above, not equal to them.
         float[] tl = Grib2Projection.getLonLat(0, 0, config);
-        assertEquals(198.474999f, tl[0], 1e-4f, "TL(0,0) lon");
+        assertEquals(198.474999f - 360, tl[0], 1e-4f, "TL(0,0) lon");
         assertEquals(18.072699f, tl[1], 1e-4f, "TL(0,0) lat");
 
         float[] br = Grib2Projection.getLonLat(grid.Nx - 1, grid.Ny - 1, config);
-        assertEquals(198.690325f, br[0], 1e-4f, "BR(Nx-1,Ny-1) lon");
+        assertEquals(198.690325f - 360, br[0], 1e-4f, "BR(Nx-1,Ny-1) lon");
         assertEquals(18.23184f, br[1], 1e-4f, "BR(Nx-1,Ny-1) lat");
 
         float[] back = Grib2Projection.getIxIy(br[0], br[1], config);
