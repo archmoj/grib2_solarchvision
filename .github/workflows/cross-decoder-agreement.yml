@@ -12,12 +12,14 @@ name: Cross-Decoder Agreement
 # ordinary internet access to conda-forge/PyPI/npm.
 #
 # Also runs Grib2NetcdfJavaCrossCheckTest.java - a fifth, genuinely
-# independent source (Unidata's own netCDF-Java), re-deriving just the
-# ring1 corners via its own "grib" I/O module rather than a CLI
-# subprocess. It lives in its own "netcdfTest" Gradle source set, not
-# the default "test" one (see app/build.gradle for why), so it needs
-# its own explicit `./gradlew netcdfTest` step below rather than riding
-# along with the `./gradlew test --tests ...` line above.
+# independent source (Unidata's own netCDF-Java), re-deriving the same
+# ring1 corners and ring0 bilinear estimate via its own "grib" I/O
+# module rather than a CLI subprocess. It's a normal part of the default
+# `test` source set (see app/libs/README.md for why that's safe - the
+# JPEG 2000 codec jar App.java needs was trimmed down to just the
+# classes it actually uses, so it no longer collides with Unidata's
+# netCDF-Java modules on the same classpath), so it rides along with the
+# same `--tests` line below rather than needing a step of its own.
 #
 # Kept as its own workflow, separate from ci-cd.yml, because installing a
 # pinned conda/micromamba environment plus Node plus npm packages adds
@@ -38,11 +40,12 @@ permissions:
   contents: read
 
 jobs:
-  # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
+  # Runs Grib2CrossDecoderAgreementTest.java and
+  # Grib2NetcdfJavaCrossCheckTest.java by themselves (not the full
   # `./gradlew build`), so a failure here is unambiguous: a real decode
   # disagreeing with its own hardcoded literals, not some unrelated test
-  # elsewhere in the suite. ci-cd.yml's own full build still runs this
-  # same test too (it's a normal part of app/src/test/java), so this job
+  # elsewhere in the suite. ci-cd.yml's own full build still runs both
+  # tests too (they're a normal part of app/src/test/java), so this job
   # is a faster, more targeted signal, not a replacement.
   java-cross-decoder-test:
     runs-on: ubuntu-latest
@@ -62,11 +65,8 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
-      - name: Run Grib2CrossDecoderAgreementTest
-        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
-
-      - name: Run Grib2NetcdfJavaCrossCheckTest
-        run: ./gradlew netcdfTest
+      - name: Run Grib2CrossDecoderAgreementTest and Grib2NetcdfJavaCrossCheckTest
+        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest" --tests "grib2_solarchvision.Grib2NetcdfJavaCrossCheckTest"
 
       - name: Upload test report
         if: always()
@@ -74,14 +74,6 @@ jobs:
         with:
           name: cross-decoder-java-test-report
           path: app/build/reports/tests/test
-          retention-days: 14
-
-      - name: Upload netCDF-Java cross-check report
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: cross-decoder-netcdf-java-test-report
-          path: app/build/reports/tests/netcdfTest
           retention-days: 14
 
   # Independently re-derives the same ring0/ring1 numbers via eccodes,

@@ -56,10 +56,15 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
 - **UCAR (University Corporation for Atmospheric Research)** and its
   **[Unidata](https://www.unidata.ucar.edu/)** program, for
   publishing the GRIB2 decoding dependencies this project builds
-  on - `grib-4.3.jar`, and the `libaec-jna`/`libaec-native` and
-  JPEG2000 (`ucar.jpeg.jj2000`) libraries used to decode
-  AEC- and JPEG2000-compressed GRIB2 messages - through their own
-  Maven repository (`artifacts.unidata.ucar.edu`), free of charge.
+  on - `app/libs/jj2000-grib2-decoder.jar` (the JPEG2000,
+  `ucar.jpeg.jj2000`, codec this project vendors locally, trimmed from
+  their original `grib-4.3.jar` down to just the classes `App.java`
+  actually uses - see `app/libs/README.md`), the `libaec-jna`/
+  `libaec-native` libraries used to decode AEC-compressed GRIB2
+  messages, and `edu.ucar:cdm-core`/`edu.ucar:grib` (netCDF-Java),
+  used as an independent cross-check decoder in
+  `Grib2NetcdfJavaCrossCheckTest.java` - through their own Maven
+  repository (`artifacts.unidata.ucar.edu`), free of charge.
 - **[JNA (Java Native Access)](https://github.com/java-native-access/jna)**,
   the community project behind the native-interop library UCAR's own
   `libaec-jna` is itself built on, for the AEC decompression support

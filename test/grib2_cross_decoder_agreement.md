@@ -1,4 +1,4 @@
-# Cross-decoder agreement: Toronto Pearson, 4 decoders, 2026-12-13 data
+# Cross-decoder agreement: Toronto Pearson, 5 decoders, 2026-12-13 data
 
 Answers, with a permanent test and CI job rather than only a chat
 transcript, the question: *"does grib2_solarchvision agree with other
@@ -44,7 +44,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
 | grib2class | **2.0.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
-| netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners only, pending first CI run (see "netCDF-Java (pending first CI confirmation)" below) |
+| netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and ring0, CI-confirmed 2026-12-14 (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
 investigation (eccodes/GDAL versions available in this sandbox) and what
@@ -130,41 +130,49 @@ Ring0:
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
 | grib2class v2.0.0 `ringSamples()` | 2.884 |
 
-## netCDF-Java (pending first CI confirmation)
+## netCDF-Java (CI-confirmed 2026-12-14)
 
 A fifth source, added after the table and ring1/ring0 sections above
 were already confirmed in CI: Unidata's own netCDF-Java, re-deriving
-just the 4 ring1 corners (not ring0) via its "Grid Feature Type" API
-(`ucar.nc2.dt.grid.GridDataset`) rather than as a CLI subprocess the way
-wgrib2/GDAL are invoked from `cross_decoder_agreement.py`. It uses the
-same corner values and expected literals already in the HRDPS/HRRR
-tables above - it does not introduce new expected numbers, only a new
-way of re-deriving the existing ones.
+both the 4 ring1 corners and the ring0 bilinear estimate via its "Grid
+Feature Type" API (`ucar.nc2.dt.grid.GridDataset`) rather than as a CLI
+subprocess the way wgrib2/GDAL are invoked from
+`cross_decoder_agreement.py`. Like `Grib2CrossDecoderAgreementTest.java`,
+it locates the ring1 corners via `Grib2Projection.getIxIy()` (pure
+geometry, already independently cross-checked) and reuses the exact
+same `fracX`/`fracY` for its own ring0 bilinear blend - but every
+decoded lon/lat/value going into that blend comes from netCDF-Java's own
+decode, not this project's. It uses the same corner values and expected
+literals already in the HRDPS/HRRR tables above - it does not introduce
+new expected numbers, only a new way of re-deriving the existing ones.
 
-It runs in its own Gradle source set
-(`app/src/netcdfTest/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java`,
-task `./gradlew netcdfTest`), separate from the default `test` task:
-Unidata's `edu.ucar:grib` module and this project's own
-`libs/grib-4.3.jar` (needed for `App`'s JPEG 2000 decode path) both
-define classes in the same `ucar.nc2.grib.grib2` package, and the two
-versions aren't link-compatible on one classpath - see the comment on
-`sourceSets.netcdfTest` in `app/build.gradle` for the exact
-`NoSuchMethodError` a shared classpath produced the first time this was
-tried. Being on its own classpath is also why this test can't reuse
-`Grib2Projection.getIxIy()` to locate the ring1 corners the way
-`Grib2CrossDecoderAgreementTest.java` does - that would pull in `App`,
-and transitively `libs/grib-4.3.jar`, right back onto the same
-classpath. It uses the already-known `ix0`/`iy0` literals from the
-"Position: floor(ix, iy) corner" section above instead.
+It is a normal part of `app/src/test/java/` and the default `test`
+Gradle task (no separate source set): an earlier draft put it in its own
+isolated `netcdfTest` source set/task, because Unidata's `edu.ucar:grib`
+module and this project's own `grib-4.3.jar` (then the jar supplying
+`App`'s JPEG 2000 decode path) both defined classes in the same
+`ucar.nc2.grib.grib2` package, producing a real
+`NoSuchMethodError: Grib2RecordScanner.isValidFile` the first time both
+shared a classpath. That was fixed at the root instead: `grib-4.3.jar`
+was trimmed down to just the JJ2000 codec classes `App.java` actually
+uses (`app/libs/jj2000-grib2-decoder.jar` - see `app/libs/README.md`),
+which removed the colliding classes entirely rather than isolating
+around them, so this test could move back onto the normal `test`
+classpath and recover its `Grib2Projection.getIxIy()` reuse along with
+the ring0 check.
 
 Could not be resolved or compiled in the sandbox that wrote it - both
 Maven Central and the Unidata repository were unreachable there, the
 same class of network restriction `wgrib2` hit in this same
 investigation before its own first CI run (see "CI confirmation"
-above). Treat it exactly the same way until `cross-decoder-agreement.yml`
-confirms or refutes it on a real run: an open gap, not a fourth
-confirmed agreement, however plausible the API usage looks against
-Unidata's own documentation.
+above). **`cross-decoder-agreement.yml`'s `java-cross-decoder-test` job
+confirmed it on its first real run (2026-12-14): both
+`hrdps_ring1CornersAndRing0_agreeWithNetcdfJava()` and
+`hrrr_ring1CornersAndRing0_agreeWithNetcdfJava()` passed**, so all 4
+ring1 corners and both ring0 estimates, for both HRDPS and HRRR, are now
+independently re-derived and agreeing across eccodes, GDAL, wgrib2 and
+netCDF-Java - four unrelated codebases, not just this project's own JS
+sibling.
 
 ## Where this is enforced going forward
 
@@ -183,13 +191,13 @@ Unidata's own documentation.
   grib2class on every push, catching drift from a future sample refresh
   or a regression in any of the four tools' own output before it reaches
   this doc or the Java test's literals.
-- `app/src/netcdfTest/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
-  re-derives the same ring1 corners via Unidata's netCDF-Java, in its
-  own `netcdfTest` Gradle source set/task. Runs in
-  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job via
-  `./gradlew netcdfTest`, right after `Grib2CrossDecoderAgreementTest`.
-  See "netCDF-Java (pending first CI confirmation)" above - unverified
-  until that job's first real run.
+- `app/src/test/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
+  re-derives the same ring1 corners and ring0 estimate via Unidata's
+  netCDF-Java. A normal part of the Gradle `test` task (so also inside
+  `ci-cd.yml`'s `./gradlew build`), and alongside
+  `Grib2CrossDecoderAgreementTest` in
+  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job. See
+  "netCDF-Java (CI-confirmed 2026-12-14)" above.
 
 If `test/grib2_samples/HRDPS.grib2` or `HRRR.grib2` are refreshed again,
 both the Java test's literals and this script's `DOMAINS` floor-index
