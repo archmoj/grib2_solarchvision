@@ -51,12 +51,23 @@ name: Cross-Decoder Agreement
 # the JDK/Gradle steps and the conda/Node steps now run sequentially in
 # the same container rather than in parallel across two runners, so this
 # workflow's own wall-clock time is the SUM of both halves instead of the
-# MAX - slower, not faster. Every step below after the first `if: always()`
-# keeps running even if an earlier step failed (both halves still report
-# in one run, same as when they were separate jobs), and the two halves
-# are kept visually and structurally distinct (separate step groups,
-# separate "Upload" artifacts) specifically so a failure's cause is still
-# unambiguous from the step name alone, not just from which job it was.
+# MAX - slower, not faster.
+#
+# Steps are grouped in three phases, in this order, rather than
+# interleaved by which half of the check they belong to (regrouped
+# 2026-12-14, same day as the job merge above): every install/setup step
+# first (JDK, Gradle, conda/GDAL/eccodes/wgrib2, Node/grib2class), then
+# both "run" steps back to back (the Java test, then the Python script),
+# then the upload step last. Purely a step reordering - neither the Java
+# test nor the Python script themselves changed; each still decodes AND
+# asserts agreement in the same step it always did (splitting that
+# further - decode-to-a-file here, compare-everything-at-once there -
+# was considered and deliberately not done: it would mean reimplementing
+# JUnit's own per-assertion failure reporting, with its exact corner/
+# value and stack trace, in a custom comparison step). Every step below
+# after the first keeps `if: always()` so one install or one run failing
+# doesn't skip the rest - all installs still get attempted, both runs
+# still happen and both still report, same as before this regrouping.
 on:
   push:
     branches: '**'
@@ -74,52 +85,22 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v6
 
-      # ---- Java side: this project's own decode vs. netCDF-Java ----
-      #
-      # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
-      # `./gradlew build`), so a failure here is unambiguous: a real
-      # decode disagreeing with its own hardcoded literals, not some
-      # unrelated test elsewhere in the suite. ci-cd.yml's own full
-      # build still runs it too (it's a normal part of
-      # app/src/test/java), so this is a faster, more targeted signal,
-      # not a replacement.
+      # ---- Phase 1: installs/setup for both halves ----
 
       - name: Set up JDK
+        if: always()
         uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
+        if: always()
         uses: gradle/actions/setup-gradle@v6
 
       - name: Make Gradle Wrapper Executable
-        run: chmod +x gradlew
-
-      - name: Run Grib2CrossDecoderAgreementTest
-        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
-
-      - name: Upload Java test report
         if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: cross-decoder-java-test-report
-          path: app/build/reports/tests/test
-          retention-days: 14
-
-      # ---- Independent-tool side: eccodes/GDAL/wgrib2/grib2class ----
-      #
-      # Independently re-derives the same ring0/ring1 numbers via
-      # eccodes, GDAL and wgrib2 (none of them this project's own code)
-      # plus grib2class v2.0.1 (this project's own JS sibling, kept only
-      # as a fourth, non-independent check - see
-      # .github/scripts/cross_decoder_agreement.py's own header
-      # comment). All four tool versions are pinned (not "latest") so
-      # this run's result is reproducible and a future tool upgrade
-      # doesn't silently change what "agreement" means here. `if:
-      # always()` on this step and everything after it so a failure in
-      # the Java steps above doesn't skip this half - both still run and
-      # both still report, same as when these were two separate jobs.
+        run: chmod +x gradlew
 
       - name: Set up Miniforge (conda-forge, for GDAL/eccodes/wgrib2)
         if: always()
@@ -185,9 +166,45 @@ jobs:
           npm init -y > /dev/null
           npm install --no-save grib2class@2.0.1
 
+      # ---- Phase 2: both "run" steps, back to back ----
+      #
+      # Each one still decodes AND asserts agreement in a single step,
+      # exactly as before this reordering - only their order relative to
+      # the installs above changed, not what they do.
+
+      # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
+      # `./gradlew build`), so a failure here is unambiguous: a real
+      # decode disagreeing with its own hardcoded literals, not some
+      # unrelated test elsewhere in the suite. ci-cd.yml's own full
+      # build still runs it too (it's a normal part of
+      # app/src/test/java), so this is a faster, more targeted signal,
+      # not a replacement. Also covers this project's own decode vs.
+      # netCDF-Java (see this file's own header comment).
+      - name: Run Grib2CrossDecoderAgreementTest
+        if: always()
+        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
+
+      # Independently re-derives the same ring0/ring1 numbers via
+      # eccodes, GDAL and wgrib2 (none of them this project's own code)
+      # plus grib2class v2.0.1 (this project's own JS sibling, kept only
+      # as a fourth, non-independent check - see
+      # .github/scripts/cross_decoder_agreement.py's own header
+      # comment). All four tool versions are pinned (not "latest") so
+      # this run's result is reproducible and a future tool upgrade
+      # doesn't silently change what "agreement" means here.
       - name: Run independent cross-decoder check
         if: always()
         shell: bash -l {0}
         run: |
           python3 .github/scripts/cross_decoder_agreement.py \
             "$(pwd)/grib2class-check/node_modules/grib2class"
+
+      # ---- Phase 3: upload ----
+
+      - name: Upload Java test report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cross-decoder-java-test-report
+          path: app/build/reports/tests/test
+          retention-days: 14
