@@ -359,36 +359,77 @@ netCDF-Java still decodes through its own, separate
 already cross-decoder-verified `ix0`/`iy0` integer indices are shared,
 which is what makes the merge safe rather than a shortcut.
 
+## Split into extraction + one shared comparison (2026-12-14)
+
+Until this point, the numbers above were checked in two separate
+places that never checked each other: `Grib2CrossDecoderAgreementTest
+.java` asserted this project's own decode AND netCDF-Java against its
+own hardcoded literals; `cross_decoder_agreement.py` asserted eccodes,
+GDAL, wgrib2 and grib2class against *each other* (pivoted on eccodes),
+never against the Java side's literals at all. Both could pass while
+quietly disagreeing with one another - nothing checked that, say,
+eccodes' own corner value actually matched the literal
+`Grib2CrossDecoderAgreementTest.java` asserted this project's own
+decode against.
+
+Both files now do extraction only - each decodes its own sources
+(unchanged: same ix0/iy0, same tools, same real sample files) and
+writes what it found to a CSV instead of asserting anything:
+`test/cross_decoder_extractions/java_extraction.csv` and
+`.../python_extraction.csv`. A new script,
+`.github/scripts/compare_cross_decoder_extractions.py`, reads both CSVs
+plus a new single source of truth,
+`test/grib2_cross_decoder_expected.json` (the ring1/ring0 literals and
+tolerances this doc's tables above record, now machine-readable and
+shared rather than duplicated across the two languages), and checks
+every one of the 6 sources - this project's own decode, netCDF-Java,
+eccodes, GDAL, wgrib2, grib2class - against it directly. A real decode
+disagreement in any source still fails the run exactly as before; the
+difference is that every source is now checked against the same
+numbers, not just the ones that happened to share a process.
+`Grib2CrossDecoderAgreementTest.java` keeps a few cheap, in-process
+sanity assertions that need no cross-tool data at all (grid dimensions,
+floor(ix)/floor(iy)), so a gross regression there still fails
+`ci-cd.yml`'s own `./gradlew build` on every commit, not only
+`cross-decoder-agreement.yml`'s own conda/npm run.
+
 ## Where this is enforced going forward
 
 - `app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java` -
   decodes the real committed sample file for each of the 7 domains above
   end-to-end (`GribTestSupport.newApp()`, same pattern as
-  `Grib2RealDataDecodeTest.java`) and asserts the ring1 corner
-  geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP, the ring0 bilinear
-  result) against the literals above, through BOTH this project's own
+  `Grib2RealDataDecodeTest.java`), through BOTH this project's own
   decode and Unidata's netCDF-Java (see "Merged into
-  Grib2CrossDecoderAgreementTest.java" above). Runs as part of the
-  normal Gradle `test` task (so also inside `ci-cd.yml`'s
-  `./gradlew build`), and on its own in
+  Grib2CrossDecoderAgreementTest.java" above), and writes the ring1
+  corner geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP, the ring0
+  bilinear result) to `test/cross_decoder_extractions/
+  java_extraction.csv` - see "Split into extraction + one shared
+  comparison" above. Runs as part of the normal Gradle `test` task (so
+  also inside `ci-cd.yml`'s `./gradlew build`), and on its own in
   `cross-decoder-agreement.yml`'s `cross-decoder-agreement` job (its
   "Java side" steps).
-- `.github/scripts/cross_decoder_agreement.py` +
+- `.github/scripts/cross_decoder_agreement.py` - re-derives the same
+  corners from the same committed sample files via pinned eccodes/GDAL/
+  wgrib2/grib2class, writing them to
+  `test/cross_decoder_extractions/python_extraction.csv`. Run from
   `.github/workflows/cross-decoder-agreement.yml`'s own
   `cross-decoder-agreement` job (its "independent-tool side" steps -
   this and the Java steps above used to be two separate jobs,
   `java-cross-decoder-test` and `independent-tool-cross-check`, merged
   into one 2026-12-14 for the same reason the two Java test classes
   were: one definition to maintain instead of two, at the cost of
-  running sequentially rather than in parallel) - re-derives the same
-  corners from the same committed sample files via pinned eccodes/GDAL/
-  wgrib2/grib2class on every push, catching drift from a future sample
-  refresh or a regression in any of the four tools' own output before
-  it reaches
-  this doc or the Java test's literals.
+  running sequentially rather than in parallel).
+- `.github/scripts/compare_cross_decoder_extractions.py` +
+  `test/grib2_cross_decoder_expected.json` - the one place both CSVs
+  above get checked, against the one shared literal/tolerance table.
+  Run from the same `cross-decoder-agreement.yml` job, after both
+  extraction steps, catching drift from a future sample refresh or a
+  regression in any of the six sources' own output before it reaches
+  this doc or `test/grib2_cross_decoder_expected.json`'s own literals.
 
 If any `test/grib2_samples/*.grib2` fixture used above is refreshed
-again, both the Java test's literals and this script's `DOMAINS`
-floor-index expectations need regenerating together, the same way
+again, `test/grib2_cross_decoder_expected.json`'s literals, both
+extractors' `ix0`/`iy0` floor-index expectations, and this doc's own
+tables need regenerating together, the same way
 `test/grib2_samples_ground_truth.md` already documents for the other
 real-data tests in this suite.

@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
-"""Cross-decoder agreement check for Grib2CrossDecoderAgreementTest.
+"""Cross-decoder extraction for the independent-tool side of
+cross-decoder-agreement.yml.
 
 Used by cross-decoder-agreement.yml to independently re-derive, on every
-run, the same ring0/ring1 literals
-app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java
-hardcodes - using eccodes, GDAL and wgrib2 (three separate codebases,
-none of them this project's own) plus grib2class v2.0.1 (this project's
-own JS sibling port, kept as a fourth, non-independent cross-check only
-- see that Java test's own doc comment for why it's never treated as
-sole ground truth for anything, and for which domains it's skipped on).
+run, the same ring0/ring1 points Grib2CrossDecoderAgreementTest.java
+checks - using eccodes, GDAL and wgrib2 (three separate codebases, none
+of them this project's own) plus grib2class v2.0.1 (this project's own
+JS sibling port, kept as a fourth, non-independent cross-check only - see
+test/grib2_cross_decoder_expected.json's own doc comment for why it's
+never treated as sole ground truth for anything, and for which domains
+it's skipped on).
+
+As of 2026-12-14, this script does EXTRACTION ONLY: it decodes every
+domain through each of the four tools and writes what it found to a CSV
+file (domain,source,point,metric,value) - it no longer asserts anything
+itself, not even against the other three tools here. All the actual
+comparing - against test/grib2_cross_decoder_expected.json's shared
+literals, and against Grib2CrossDecoderAgreementTest.java's own
+extraction of this project's own decode and netCDF-Java - happens in one
+place: .github/scripts/compare_cross_decoder_extractions.py. See that
+script's own doc comment for why: before this split, this script checked
+these four tools against EACH OTHER (pivoted on eccodes) and never
+against the Java side's literals at all, so the two halves could each
+pass while quietly disagreeing with one another.
 
 This script does NOT feed values into the Java test at build time - the
-Java test stays dependency-free and runs its own hardcoded literals,
+Java test stays dependency-free and runs its own hardcoded ix0/iy0,
 exactly like every other real-domain test in this suite (see
 test/grib2_samples_ground_truth.md's own "why hardcode" reasoning). This
 script's job is narrower and different: catch *drift* - a future refresh
@@ -20,11 +34,7 @@ these four tools' own output - that would otherwise go unnoticed until
 someone manually re-ran this whole investigation by hand again (as this
 project's own test/grib2_projection_toronto_crosscheck.md and
 test/grib2_cross_decoder_agreement.md document happening more than once
-already). It exits non-zero (failing the CI job) if any source disagrees
-beyond the tolerances below, OR if the current real sample files no
-longer resolve the station to the same grid corners the Java test's own
-literals assume - the clearest sign that the Java test's hardcoded
-expected values themselves need regenerating.
+already).
 
 Requires (installed by cross-decoder-agreement.yml, not by this script):
   - eccodes          (Python bindings; pip)
@@ -36,6 +46,7 @@ Requires (installed by cross-decoder-agreement.yml, not by this script):
     "png")
 """
 
+import csv
 import json
 import math
 import subprocess
@@ -54,13 +65,16 @@ VANCOUVER_LON = -123.1844
 # Grib2CrossDecoderAgreementTest.java's own asserted ix0/iy0 exactly.
 # If a future sample refresh moves these, both this script AND that
 # Java test need updating together - this script fails loudly instead
-# of silently comparing the wrong 4 points.
+# of silently comparing the wrong 4 points. This is a genuine extraction
+# INPUT (which grid cell to query), not a cross-tool expectation, so it
+# stays here rather than moving to test/grib2_cross_decoder_expected.json
+# alongside the other literals - see that file's own doc comment.
 #
 #   station       - (lon, lat) in native -180..180 degrees.
 #   is_temp       - eccodes/grib2class return Kelvin raw for a
 #                   temperature field; this script subtracts 273.15
-#                   before comparing. False for a non-temperature field
-#                   (RDPA's own precipitation amount), compared as-is.
+#                   before writing it out. False for a non-temperature
+#                   field (RDPA's own precipitation amount), written as-is.
 #   decoder       - "jpeg2000", "png", or None (simple/complex packing
 #                   needs no special decoder at all) - which grib2class
 #                   decoder option this domain's own Template needs.
@@ -73,10 +87,6 @@ VANCOUVER_LON = -123.1844
 #                   .java's own doc comment). ring0 is skipped too
 #                   whenever this is False, since grib2class is this
 #                   suite's only independent bilinear cross-check.
-#   value_tolerance - overrides VALUE_TOLERANCE_C below, for a domain
-#                   whose own values aren't degrees Celsius (RDPA's
-#                   precipitation amounts are two to three orders of
-#                   magnitude smaller).
 DOMAINS = {
     "HRDPS": {"ix0": 1752, "iy0": 364, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": "jpeg2000", "use_grib2class": True},
     "HRRR":  {"ix0": 1377, "iy0": 767, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": None,       "use_grib2class": True},
@@ -84,17 +94,10 @@ DOMAINS = {
     "GFS":   {"ix0": 1121, "iy0": 185, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": None,       "use_grib2class": True},
     "RAP":   {"ix0": 342,  "iy0": 205, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": "jpeg2000", "use_grib2class": True},
     "IFS":   {"ix0": 401,  "iy0": 185, "station": (TORONTO_LON, TORONTO_LAT),   "is_temp": True,  "decoder": None,  "use_grib2class": False},
-    "RDPA":  {"ix0": 379,  "iy0": 490, "station": (VANCOUVER_LON, VANCOUVER_LAT), "is_temp": False, "decoder": "png", "use_grib2class": False, "value_tolerance": 0.0005},
+    "RDPA":  {"ix0": 379,  "iy0": 490, "station": (VANCOUVER_LON, VANCOUVER_LAT), "is_temp": False, "decoder": "png", "use_grib2class": False},
 }
 
-# Value tolerance: 0.05 C is tight enough to catch a real decode/position
-# bug, loose enough to absorb ordinary float32 vs. float64 rounding noise
-# between a Java float pipeline and Python/C float64 ones (see
-# Grib2CrossDecoderAgreementTest.java's own 0.01 C literal-comparison
-# tolerance, which compares Java-float-to-Java-float, a narrower
-# question than this script's four-completely-different-toolchains one).
-VALUE_TOLERANCE_C = 0.05
-POSITION_TOLERANCE_DEG = 0.001
+POSITION_MATCH_TOLERANCE_DEG = 0.001  # for matching a grib2class sample to the eccodes corner it corresponds to
 
 
 def run(cmd):
@@ -138,8 +141,8 @@ def gdal_value(domain, lon, lat):
     # explicit band selection is a no-op for the rest and keeps RDPA
     # from silently reading whichever band gdallocationinfo defaults to.
     # GDAL's own GRIB driver already presents temperature fields in
-    # Celsius (not Kelvin) by default - same as this script's "Celsius"-
-    # named values below, no further conversion needed on this side.
+    # Celsius (not Kelvin) by default - same convention this script
+    # writes everything else out in, no further conversion needed here.
     out = run(["gdallocationinfo", "-valonly", "-b", "1", "-wgs84", str(SAMPLES_DIR / f"{domain}.grib2"), str(lon), str(lat)])
     return float(out.strip().splitlines()[0])
 
@@ -207,31 +210,31 @@ def grib2class_ring0_and_corners(domain, station, decoder, grib2class_dir):
     return json.loads(out.strip())
 
 
-def check_domain(domain, cfg, grib2class_dir):
+def extract_domain(domain, cfg, grib2class_dir, writer):
     ix0 = cfg["ix0"]
     iy0 = cfg["iy0"]
     is_temp = cfg["is_temp"]
     use_grib2class = cfg["use_grib2class"]
-    value_tolerance = cfg.get("value_tolerance", VALUE_TOLERANCE_C)
     corners_ixiy = [(ix0, iy0), (ix0 + 1, iy0), (ix0, iy0 + 1), (ix0 + 1, iy0 + 1)]
+    point_names = ["corner0", "corner1", "corner2", "corner3"]
 
-    failures = []
     eccodes_corners = []
-    for (ix, iy) in corners_ixiy:
+    for point, (ix, iy) in zip(point_names, corners_ixiy):
         c = eccodes_corner(domain, ix, iy, is_temp)
         eccodes_corners.append(c)
+        writer.writerow([domain, "eccodes", point, "lon", c["lon"]])
+        writer.writerow([domain, "eccodes", point, "lat", c["lat"]])
+        writer.writerow([domain, "eccodes", point, "value", c["value"]])
 
-        # GDAL's own GRIB driver already returns native units directly
-        # comparable to eccodes' own (Celsius for a temperature field,
-        # as-is otherwise) - see gdal_value()'s own comment.
+        # GDAL and wgrib2 are both queried AT eccodes' own corner
+        # coordinate (not by grid index), so they have no independently
+        # derived lon/lat to write here - value only.
         gdal_v = gdal_value(domain, c["lon"], c["lat"])
-        if abs(gdal_v - c["value"]) > value_tolerance:
-            failures.append(f"{domain} ({ix},{iy}): eccodes={c['value']:.5f} GDAL={gdal_v:.5f}")
+        writer.writerow([domain, "gdal", point, "value", gdal_v])
 
         wgrib2_raw = wgrib2_value(domain, c["lon"], c["lat"])
         wgrib2_v = (wgrib2_raw - 273.15) if is_temp else wgrib2_raw
-        if abs(wgrib2_v - c["value"]) > value_tolerance:
-            failures.append(f"{domain} ({ix},{iy}): eccodes={c['value']:.5f} wgrib2={wgrib2_v:.5f}")
+        writer.writerow([domain, "wgrib2", point, "value", wgrib2_v])
 
     if use_grib2class:
         g2c_samples = grib2class_ring0_and_corners(domain, cfg["station"], cfg["decoder"], grib2class_dir)
@@ -246,58 +249,57 @@ def check_domain(domain, cfg, grib2class_dir):
             if is_temp:
                 s["value"] -= 273.15
         g2c_ring1 = [s for s in g2c_samples if s["ring"] == 1]
-        g2c_ring0 = [s for s in g2c_samples if s["ring"] == 0][0]
+        g2c_ring0_list = [s for s in g2c_samples if s["ring"] == 0]
 
-        if len(g2c_ring1) != 4:
-            failures.append(f"{domain}: grib2class returned {len(g2c_ring1)} ring1 points, expected 4")
-        else:
-            # Match each grib2class ring1 point to the nearest eccodes
-            # corner by position, rather than assuming array order -
-            # ringSamples()'s own corner ordering isn't part of its
-            # documented contract.
-            for ec in eccodes_corners:
+        # Match each grib2class ring1 point to the eccodes corner it
+        # corresponds to, by nearest position, rather than assuming
+        # array order - ringSamples()'s own corner ordering isn't part
+        # of its documented contract. This is extraction-time labeling
+        # (which named corner is this?), not a pass/fail judgment - the
+        # actual position-correctness check happens in
+        # compare_cross_decoder_extractions.py, against the same shared
+        # literal every other source is checked against.
+        if len(g2c_ring1) == 4:
+            for point, ec in zip(point_names, eccodes_corners):
                 best = min(g2c_ring1, key=lambda s: (s["lon"] - ec["lon"]) ** 2 + (s["lat"] - ec["lat"]) ** 2)
                 dist = math.hypot(best["lon"] - ec["lon"], best["lat"] - ec["lat"])
-                if dist > POSITION_TOLERANCE_DEG:
-                    failures.append(f"{domain}: no grib2class ring1 point within {POSITION_TOLERANCE_DEG} deg of eccodes corner {ec}")
-                elif abs(best["value"] - ec["value"]) > value_tolerance:
-                    failures.append(f"{domain}: grib2class ring1 {best['value']:.5f} vs. eccodes {ec['value']:.5f} at matched corner")
+                if dist > POSITION_MATCH_TOLERANCE_DEG:
+                    # Can't confidently label this sample as "the corner
+                    # nearest eccodes' own ec" - leave it unwritten
+                    # rather than mislabeling it; the comparison script's
+                    # missing-corner check will flag this domain.
+                    continue
+                writer.writerow([domain, "grib2class", point, "lon", best["lon"]])
+                writer.writerow([domain, "grib2class", point, "lat", best["lat"]])
+                writer.writerow([domain, "grib2class", point, "value", best["value"]])
+        else:
+            print(f"{domain}: grib2class returned {len(g2c_ring1)} ring1 points, expected 4 - leaving ring1 unwritten", file=sys.stderr)
 
-        print(f"{domain}: ring0 (bilinear) grib2class={g2c_ring0['value']:.5f}")
+        if g2c_ring0_list:
+            writer.writerow([domain, "grib2class", "ring0", "value", g2c_ring0_list[0]["value"]])
+        print(f"{domain}: grib2class ring0 (bilinear) = {g2c_ring0_list[0]['value']:.5f}" if g2c_ring0_list else f"{domain}: grib2class returned no ring0 sample")
     else:
         print(f"{domain}: grib2class skipped for this domain (see DOMAINS' own comment) - ring1 only")
 
-    for ec in eccodes_corners:
-        print(f"{domain}: ring1 corner lon={ec['lon']:.6f} lat={ec['lat']:.6f} eccodes={ec['value']:.5f}")
-
-    return failures
+    for point, ec in zip(point_names, eccodes_corners):
+        print(f"{domain}: {point} lon={ec['lon']:.6f} lat={ec['lat']:.6f} eccodes={ec['value']:.5f}")
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: cross_decoder_agreement.py <path-to-grib2class-checkout-or-node_modules-entry>", file=sys.stderr)
+    if len(sys.argv) != 3:
+        print("Usage: cross_decoder_agreement.py <path-to-grib2class-checkout-or-node_modules-entry> <output-csv-path>", file=sys.stderr)
         return 2
     grib2class_dir = sys.argv[1]
+    output_csv = Path(sys.argv[2])
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
 
-    all_failures = []
-    for domain, cfg in DOMAINS.items():
-        all_failures.extend(check_domain(domain, cfg, grib2class_dir))
+    with open(output_csv, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["domain", "source", "point", "metric", "value"])
+        for domain, cfg in DOMAINS.items():
+            extract_domain(domain, cfg, grib2class_dir, writer)
 
-    if all_failures:
-        print("\nCROSS-DECODER DISAGREEMENT:", file=sys.stderr)
-        for f in all_failures:
-            print(f"  - {f}", file=sys.stderr)
-        print(
-            "\nIf a test/grib2_samples/*.grib2 fixture was recently "
-            "refreshed, this may just mean Grib2CrossDecoderAgreementTest.java's "
-            "own hardcoded literals (and this script's DOMAINS ix0/iy0) need "
-            "regenerating the same way test/grib2_samples_ground_truth.md "
-            "documents for the other real-data tests in this suite.",
-            file=sys.stderr,
-        )
-        return 1
-
-    print("\nAll sources agree within tolerance for every domain (grib2class included, where used).")
+    print(f"\nWrote extracted values for {len(DOMAINS)} domains to {output_csv}")
     return 0
 
 

@@ -1,13 +1,19 @@
 package grib2_solarchvision;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import ucar.ma2.Array;
 import ucar.nc2.dt.GridCoordSystem;
@@ -15,11 +21,12 @@ import ucar.nc2.dt.GridDatatype;
 import ucar.nc2.dt.grid.GridDataset;
 import ucar.unidata.geoloc.LatLonPoint;
 
-// Cross-decoder agreement: confirms this project's own end-to-end decode
-// (real GRIB2CLASS byte parsing, not a hand-picked fixture) and
-// projection math for a real station produce values that agree with
-// FOUR independently-maintained decoders reading the exact same
-// committed test/grib2_samples/ files - not just this project's own
+// Cross-decoder EXTRACTION (not assertion - see 2026-12-14 note below) for
+// this project's own end-to-end decode (real GRIB2CLASS byte parsing, not
+// a hand-picked fixture) and its projection math for a real station,
+// decoded here alongside a fourth independent codebase and compared
+// against FOUR MORE independently-maintained decoders reading the exact
+// same committed test/grib2_samples/ files - not just this project's own
 // code checked against itself:
 //
 //   - eccodes     (ECMWF's official C library, via its Python bindings)
@@ -45,38 +52,67 @@ import ucar.unidata.geoloc.LatLonPoint;
 // (Ny-1) divisor bug and the Mercator-unsupported gap were things this
 // project and grib2class got equally wrong, until checked against
 // eccodes/GDAL). grib2class is therefore never the sole reference for
-// anything asserted here.
+// anything checked here.
+//
+// 2026-12-14: this class no longer asserts cross-tool agreement itself.
+// It decodes this project's own GRIB2CLASS/Grib2Projection AND
+// netCDF-Java's own GridCoordSystem/GridDatatype for each domain below,
+// writes what each one found to test/cross_decoder_extractions/
+// java_extraction.csv, and stops - it does not compare either source's
+// result to a literal, and it does not look at what eccodes/GDAL/
+// wgrib2/grib2class found. That comparison now happens in exactly one
+// place for ALL SIX sources - this project's own decode, netCDF-Java,
+// eccodes, GDAL, wgrib2 and grib2class - against one shared table of
+// expected values: .github/scripts/compare_cross_decoder_extractions.py,
+// reading test/grib2_cross_decoder_expected.json. Before this split,
+// this file and cross_decoder_agreement.py were two separate silos of
+// agreement (this file checked its own two in-process sources against
+// its own hardcoded literals; that script checked its four tools against
+// EACH OTHER, pivoted on eccodes, never against this file's literals at
+// all) that could each pass while quietly disagreeing with one another.
+// See compare_cross_decoder_extractions.py's own doc comment for the
+// full rationale.
+//
+// What stays here, deliberately NOT moved to the shared comparison
+// script, is a small set of cheap, in-process sanity assertions that
+// need no cross-tool data at all - grid dimensions (Nx/Ny) and the
+// floor(ix)/floor(iy) corner Grib2Projection.getIxIy() resolves the
+// station to. A regression in either of those means this project's own
+// decode or projection math broke outright, which ci-cd.yml's normal
+// `./gradlew build` should still catch on every commit, not just when
+// cross-decoder-agreement.yml's own conda/npm environment happens to be
+// available.
 //
 // netCDF-Java was originally its own separate test class
 // (Grib2NetcdfJavaCrossCheckTest.java), merged into this one 2026-12-14
-// to stop the same ix0/iy0/expectedLon/expectedLat/expectedCelsius
-// literals from having to be kept in sync by hand across two files on
-// every fixture refresh. The genuine independence that mattered - each
-// tool decoding the actual bytes through its own, separate code path -
-// is unaffected by sharing a literal array: netCDF-Java's own corner
-// lon/lat still comes from its own GridCoordSystem.getLatLon(), and its
-// own corner value from its own GridDatatype.readDataSlice(), never
-// from this project's Grib2Projection/GRIB2CLASS output - only the
-// *known-right-answer* each is checked against, and the integer ix0/iy0
-// used to pick which corner to ask each decoder about, are shared. A
-// real decode disagreement in either tool would still show up as its
-// own assertion failure. What IS intentionally shared, because it is
-// pure, already independently-tested geometry rather than anything
-// being cross-checked here: Grib2Projection.getIxIy()'s own fracX/fracY
-// (see Grib2ProjectionTest) and the bilinear() blend itself.
+// (the same day as the extraction/comparison split above) to stop the
+// same ix0/iy0 literals from having to be kept in sync by hand across
+// two files on every fixture refresh. The genuine independence that
+// matters - each tool decoding the actual bytes through its own,
+// separate code path - is unaffected by sharing ix0/iy0 or by writing to
+// a shared extraction file: netCDF-Java's own corner lon/lat still comes
+// from its own GridCoordSystem.getLatLon(), and its own corner value
+// from its own GridDatatype.readDataSlice(), never from this project's
+// Grib2Projection/GRIB2CLASS output. A real decode disagreement in
+// either tool still shows up, just as a mismatch in the shared
+// comparison script rather than as an assertion failure inline here.
+// What IS intentionally shared, because it is pure, already
+// independently-tested geometry rather than anything being
+// cross-checked here: Grib2Projection.getIxIy()'s own fracX/fracY (see
+// Grib2ProjectionTest) and the bilinear() blend itself.
 //
 // Coverage, by domain and template (see test/grib2_cross_decoder_agreement.md
 // for the full methodology, numbers and known gaps):
 //
-//   HRDPS (rotated lat/lon, Template 5.40 JPEG 2000)    - ring1 + ring0, all 5 sources, Toronto Pearson
-//   HRRR  (Lambert conformal, Template 5.3)             - ring1 + ring0, all 5 sources, Toronto Pearson
-//   GDPS  (regular lat/lon, Template 5.40 JPEG 2000)    - ring1 + ring0, all 5 sources, Toronto Pearson
-//   GFS   (regular lat/lon, Template 5.3)               - ring1 + ring0, all 5 sources, Toronto Pearson
-//   RAP   (Lambert conformal, Template 5.40 JPEG 2000)  - ring1 + ring0, all 5 sources, Toronto Pearson
-//   IFS   (regular lat/lon, Template 5.42 CCSDS/AEC)    - ring1 only, eccodes+GDAL+wgrib2+netCDF-Java
+//   HRDPS (rotated lat/lon, Template 5.40 JPEG 2000)    - ring1 + ring0, all 6 sources, Toronto Pearson
+//   HRRR  (Lambert conformal, Template 5.3)             - ring1 + ring0, all 6 sources, Toronto Pearson
+//   GDPS  (regular lat/lon, Template 5.40 JPEG 2000)    - ring1 + ring0, all 6 sources, Toronto Pearson
+//   GFS   (regular lat/lon, Template 5.3)               - ring1 + ring0, all 6 sources, Toronto Pearson
+//   RAP   (Lambert conformal, Template 5.40 JPEG 2000)  - ring1 + ring0, all 6 sources, Toronto Pearson
+//   IFS   (regular lat/lon, Template 5.42 CCSDS/AEC)    - ring1 only, project+eccodes+GDAL+wgrib2+netCDF-Java
 //                                                          (grib2class doesn't implement Template 5.42 at
 //                                                          all), Toronto Pearson
-//   RDPA  (rotated lat/lon, Template 5.41 PNG)          - ring1 only, eccodes+GDAL+wgrib2+netCDF-Java,
+//   RDPA  (rotated lat/lon, Template 5.41 PNG)          - ring1 only, project+eccodes+GDAL+wgrib2+netCDF-Java,
 //                                                          Vancouver (Toronto Pearson's own 4 nearest points
 //                                                          all read exactly 0 precipitation for this file's
 //                                                          valid time - a real reading, not a bug, per
@@ -97,12 +133,12 @@ import ucar.unidata.geoloc.LatLonPoint;
 //     where eccodes/GDAL/wgrib2 all agree on hundredths - a real bug in
 //     grib2class's own code (since fixed upstream as of v2.0.1, but
 //     this suite still has no independent ring0 literal for RDPA to
-//     check against, so it stays ring1-only). RDPA's ring1 assertions
-//     below rely on eccodes/GDAL/wgrib2/netCDF-Java only, not
-//     grib2class.
+//     check against, so it stays ring1-only). RDPA's ring1 extraction
+//     below is cross-checked against eccodes/GDAL/wgrib2/netCDF-Java
+//     only, not grib2class.
 //
-// Getting RAP's and GDPS/GFS's own ring0 literals right (Lambert
-// conformal and regular lat/lon respectively) required actually running
+// Getting RAP's and GDPS/GFS's own ring0 right (Lambert conformal and
+// regular lat/lon respectively) required actually running
 // Grib2Projection.getIxIy()/getLonLat() against each domain's real
 // decoded grid parameters - not approximating the bilinear fraction
 // from lon/lat proportions, which only happens to be exact for a
@@ -113,7 +149,8 @@ import ucar.unidata.geoloc.LatLonPoint;
 // RDPA's Lo2 (48.99) being numerically less than its Lo1 (306.14) gets
 // +360'd (`if (this.Lo2 < this.Lo1) this.Lo2 += 360;`) so the grid's
 // own longitude span is interpreted correctly across the antimeridian.
-// Both are exercised correctly by the literals below.
+// Both are exercised correctly by the literals in the shared comparison
+// JSON.
 //
 // Two different kinds of question are checked, deliberately kept
 // separate:
@@ -138,13 +175,14 @@ import ucar.unidata.geoloc.LatLonPoint;
 //   same independently-known inputs the same documented way.
 //
 // See test/grib2_cross_decoder_agreement.md for the exact commands,
-// pinned tool versions, and raw output every number below was read
-// from. The .github/workflows/cross-decoder-agreement.yml CI workflow
-// re-derives these same numbers on its own (pinning wgrib2, GDAL and
-// eccodes via conda-forge, grib2class via npm, and netCDF-Java via
-// Maven), so a future change to a test/grib2_samples/*.grib2 fixture -
-// or a regression in any of these five tools' own output - gets caught
-// there, rather than silently going stale in this file's own constants
+// pinned tool versions, and raw output every number in the shared
+// comparison JSON was read from. The .github/workflows/cross-decoder-
+// agreement.yml CI workflow re-derives these same numbers on its own
+// (pinning wgrib2, GDAL and eccodes via conda-forge, grib2class via npm,
+// and netCDF-Java via Maven), so a future change to a
+// test/grib2_samples/*.grib2 fixture - or a regression in any of these
+// six sources' own output - gets caught there, rather than silently
+// going stale in test/grib2_cross_decoder_expected.json's own literals
 // forever (the same risk test/grib2_samples_ground_truth.md's own
 // "regenerate after refreshing samples" note already flags for the
 // hand-maintained literals elsewhere in this test suite).
@@ -158,6 +196,18 @@ class Grib2CrossDecoderAgreementTest {
   // time - a real but less diagnostic value).
   private static final float VANCOUVER_LAT = 49.1939f;
   private static final float VANCOUVER_LON = -123.1844f;
+
+  private static final String[] RING1_POINTS = { "corner0", "corner1", "corner2", "corner3" };
+
+  // Collected by every @Test method below, written out once by
+  // writeExtractionCsv() after all of them have run - a single clean
+  // write instead of N methods (whose execution order JUnit does not
+  // guarantee) all appending to the same open file handle.
+  private static final List<String[]> EXTRACTED_ROWS = Collections.synchronizedList(new ArrayList<>());
+
+  private static void recordRow (String domain, String source, String point, String metric, float value) {
+    EXTRACTED_ROWS.add(new String[] { domain, source, point, metric, Float.toString(value) });
+  }
 
   private static Path realSamplePath (String domainName) throws IOException {
     String relativeName = "grib2_samples/" + domainName + ".grib2";
@@ -179,6 +229,39 @@ class Grib2CrossDecoderAgreementTest {
     );
   }
 
+  // Same candidate-prefix search as realSamplePath(), applied to find
+  // where "test/" itself resolves from the current working directory
+  // (repo root when run via `./gradlew test` from the module dir, or
+  // repo root directly if run from there), so the extraction CSV lands
+  // next to test/grib2_samples/ regardless of which directory Gradle
+  // happens to run this from.
+  private static Path extractionOutputDir () throws IOException {
+    String[] candidates = { "test", "../test", "../../test" };
+    for (String candidate : candidates) {
+      if (Files.isDirectory(Paths.get(candidate, "grib2_samples"))) {
+        return Paths.get(candidate, "cross_decoder_extractions");
+      }
+    }
+    throw new IOException(
+      "Could not locate test/grib2_samples/ from cwd=" + Paths.get("").toAbsolutePath() +
+      " to place the extraction CSV next to it."
+    );
+  }
+
+  @AfterAll
+  static void writeExtractionCsv () throws IOException {
+    Path dir = extractionOutputDir();
+    Files.createDirectories(dir);
+    Path outFile = dir.resolve("java_extraction.csv");
+    try (PrintWriter pw = new PrintWriter(new FileWriter(outFile.toFile()))) {
+      pw.println("domain,source,point,metric,value");
+      for (String[] row : EXTRACTED_ROWS) {
+        pw.println(String.join(",", row));
+      }
+    }
+    System.out.println("Wrote " + EXTRACTED_ROWS.size() + " extracted rows to " + outFile);
+  }
+
   private static App.GRIB2CLASS decodeSingleMessage (String domainName) throws IOException {
     App app = GribTestSupport.newApp();
     App.GRIB2CLASS grid = app.new GRIB2CLASS();
@@ -192,10 +275,10 @@ class Grib2CrossDecoderAgreementTest {
   // field names, deliberately identical to GridConfig's own, same as
   // App's currentGridConfig()), rather than a hand-typed literal
   // GridConfig the way Grib2ProjectionTest's real-domain tests do. That
-  // matters here specifically: this test's whole point is cross-
-  // checking this project's own real end-to-end parse (bytes in,
-  // Section 3 fields out) against independent decoders, not just its
-  // projection math in isolation against parameters a human already
+  // matters here specifically: this test's whole point is extracting
+  // this project's own real end-to-end parse (bytes in, Section 3
+  // fields out) for comparison against independent decoders, not just
+  // its projection math in isolation against parameters a human already
   // copied out of eccodes by hand.
   private static Grib2Projection.GridConfig gridConfigOf (App.GRIB2CLASS grid) {
     return new Grib2Projection.GridConfig(
@@ -234,7 +317,7 @@ class Grib2CrossDecoderAgreementTest {
   // ---- HRDPS (rotated lat/lon, Template 5.40 JPEG 2000) ----
 
   @Test
-  void hrdps_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava () throws IOException {
+  void hrdps_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("HRDPS");
     assertEquals(2540, grid.Nx);
     assertEquals(1290, grid.Ny);
@@ -245,12 +328,14 @@ class Grib2CrossDecoderAgreementTest {
     int iy0 = (int) Math.floor(ixIy[1]);
     float fracX = ixIy[0] - ix0;
     float fracY = ixIy[1] - iy0;
-    // Every independent decoder below resolves Toronto Pearson to this
-    // exact same floor()'d corner (eccodes' and GDAL's own "nearest
-    // grid point" search both land one cell further, at (1753,364) -
-    // see test/grib2_cross_decoder_agreement.md for why that's expected
-    // and not a discrepancy: floor() here picks the corner ring1/ring0
-    // interpolate FROM, not the single nearest vertex).
+    // Every independent decoder resolves Toronto Pearson to this exact
+    // same floor()'d corner (eccodes' and GDAL's own "nearest grid
+    // point" search both land one cell further, at (1753,364) - see
+    // test/grib2_cross_decoder_agreement.md for why that's expected and
+    // not a discrepancy: floor() here picks the corner ring1/ring0
+    // interpolate FROM, not the single nearest vertex). Kept as a hard
+    // assertion - it needs no cross-tool data, just this project's own
+    // Grib2Projection math staying consistent with itself.
     assertEquals(1752, ix0, "floor(ix)");
     assertEquals(364, iy0, "floor(iy)");
 
@@ -260,47 +345,29 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    // Real geographic coordinate of each ring1 corner, read directly
-    // from test/grib2_samples/HRDPS.grib2 via eccodes
-    // (codes_get_array("latitudes"/"longitudes")) and independently
-    // confirmed bit-for-bit against GDAL (gdallocationinfo, direct
-    // pixel/line indexing - no "nearest" search involved on either
-    // side), wgrib2 (-lon run at each corner's own coordinate) and
-    // netCDF-Java (GridCoordSystem.getLatLon()).
-    float[] expectedLon = { -79.658448f, -79.630984f, -79.643976f, -79.616504f };
-    float[] expectedLat = { 43.680276f, 43.669836f, 43.700192f, 43.689748f };
-    // Real decoded 2t (Celsius), same 4 corners, same independent
-    // sources (all five of eccodes/GDAL/wgrib2/grib2class/netCDF-Java
-    // agree to the precision shown).
-    float[] expectedCelsius = { 2.329f, 2.863f, 3.507f, 4.182f };
-
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 1e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 1e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("HRDPS", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("HRDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("HRDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    // grib2class v2.0.1's own ringSamples() (independent JS
-    // implementation, same 4 real corners) resolves ring0 to this same
-    // value - see test/grib2_cross_decoder_agreement.md.
-    assertEquals(3.142f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.1");
+    recordRow("HRDPS", "project", "ring0", "value", ring0Celsius);
 
-    netcdfJavaRing1AndRing0("HRDPS", ix0, iy0, fracX, fracY, expectedLon, expectedLat, expectedCelsius, 3.142f, 0.01f, false);
+    netcdfJavaExtract("HRDPS", ix0, iy0, fracX, fracY, false);
   }
 
   // ---- HRRR (Lambert conformal, Template 5.3 complex packing) ----
 
   @Test
-  void hrrr_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava () throws IOException {
+  void hrrr_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("HRRR");
     assertEquals(1799, grid.Nx);
     assertEquals(1059, grid.Ny);
@@ -320,41 +387,37 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -79.644145f, -79.607710f, -79.636983f, -79.600534f };
-    float[] expectedLat = { 43.656672f, 43.651487f, 43.683034f, 43.677848f };
-    float[] expectedCelsius = { 2.727f, 3.540f, 2.790f, 3.227f };
-
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 1e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 1e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("HRRR", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("HRRR", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("HRRR", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    assertEquals(2.884f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.1");
+    recordRow("HRRR", "project", "ring0", "value", ring0Celsius);
 
-    // 0.02 C tolerance on the netCDF-Java side, not the 0.01 C used
-    // everywhere else: cross_decoder_agreement.py's own HRRR table
-    // already documents corner 0/3 showing a 0.001-0.0005 C spread
-    // between eccodes, GDAL and grib2class on this exact domain
-    // (ordinary float32 vs. float64 rounding noise between toolchains),
-    // so a fifth independent toolchain is given the same breathing room
-    // rather than a tolerance tuned to only the four already measured.
-    netcdfJavaRing1AndRing0("HRRR", ix0, iy0, fracX, fracY, expectedLon, expectedLat, expectedCelsius, 2.884f, 0.02f, false);
+    // test/grib2_cross_decoder_expected.json widens HRRR's own
+    // "netcdf_value_tolerance" to 0.02 C (vs. the usual 0.01): this
+    // domain's own cross_decoder_agreement.py table already documents
+    // corner 0/3 showing a 0.001-0.0005 C spread between eccodes, GDAL
+    // and grib2class (ordinary float32 vs. float64 rounding noise
+    // between toolchains), so netCDF-Java is given the same breathing
+    // room there rather than a tolerance tuned to only the tools already
+    // measured.
+    netcdfJavaExtract("HRRR", ix0, iy0, fracX, fracY, false);
   }
 
   // ---- GDPS (regular lat/lon, Template 5.40 JPEG 2000) ----
 
   @Test
-  void gdps_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava () throws IOException {
+  void gdps_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("GDPS");
     assertEquals(2400, grid.Nx);
     assertEquals(1201, grid.Ny);
@@ -374,34 +437,29 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -79.650024f, -79.5f, -79.650024f, -79.5f };
-    float[] expectedLat = { 43.649994f, 43.649994f, 43.800003f, 43.800003f };
-    float[] expectedCelsius = { 3.888f, 4.588f, 3.088f, 2.988f };
-
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 1e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 1e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("GDPS", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("GDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("GDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    assertEquals(3.817f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.1");
+    recordRow("GDPS", "project", "ring0", "value", ring0Celsius);
 
-    netcdfJavaRing1AndRing0("GDPS", ix0, iy0, fracX, fracY, expectedLon, expectedLat, expectedCelsius, 3.817f, 0.01f, false);
+    netcdfJavaExtract("GDPS", ix0, iy0, fracX, fracY, false);
   }
 
   // ---- GFS (regular lat/lon, Template 5.3 complex packing + spatial differencing) ----
 
   @Test
-  void gfs_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava () throws IOException {
+  void gfs_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("GFS");
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
@@ -421,34 +479,29 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -79.75f, -79.5f, -79.75f, -79.5f };
-    float[] expectedLat = { 43.75f, 43.75f, 43.5f, 43.5f };
-    float[] expectedCelsius = { 4.755f, 5.635f, 6.905f, 7.415f };
-
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 1e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 1e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("GFS", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("GFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("GFS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    assertEquals(5.753f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.1");
+    recordRow("GFS", "project", "ring0", "value", ring0Celsius);
 
-    netcdfJavaRing1AndRing0("GFS", ix0, iy0, fracX, fracY, expectedLon, expectedLat, expectedCelsius, 5.753f, 0.01f, false);
+    netcdfJavaExtract("GFS", ix0, iy0, fracX, fracY, false);
   }
 
   // ---- RAP (Lambert conformal, Template 5.40 JPEG 2000) ----
 
   @Test
-  void rap_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava () throws IOException {
+  void rap_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("RAP");
     assertEquals(451, grid.Nx);
     assertEquals(337, grid.Ny);
@@ -468,28 +521,23 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -79.703800f, -79.545840f, -79.685910f, -79.527710f };
-    float[] expectedLat = { 43.660750f, 43.647720f, 43.774994f, 43.761980f };
-    float[] expectedCelsius = { 2.024f, 3.024f, 1.649f, 2.024f };
-
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 2e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 2e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius[i], 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("RAP", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("RAP", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("RAP", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
     float ring0Celsius = bilinear(
       decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY
     );
-    assertEquals(2.341f, ring0Celsius, 0.01f, "ring0 bilinear value (C) vs. grib2class v2.0.1");
+    recordRow("RAP", "project", "ring0", "value", ring0Celsius);
 
-    netcdfJavaRing1AndRing0("RAP", ix0, iy0, fracX, fracY, expectedLon, expectedLat, expectedCelsius, 2.341f, 0.01f, true);
+    netcdfJavaExtract("RAP", ix0, iy0, fracX, fracY, false);
   }
 
   // ---- IFS (regular lat/lon, Template 5.42 CCSDS/AEC) ----
@@ -501,7 +549,7 @@ class Grib2CrossDecoderAgreementTest {
   // ring0, so it stays ring1-only here too).
 
   @Test
-  void ifs_ring1Corners_agreeWithEccodesGdalWgrib2AndNetcdfJava () throws IOException {
+  void ifs_extractsRing1CornersForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("IFS");
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
@@ -524,22 +572,17 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -79.75f, -79.5f, -79.75f, -79.5f };
-    float[] expectedLat = { 43.75f, 43.75f, 43.5f, 43.5f };
-    float[] expectedCelsius = { 5.065f, 5.565f, 7.065f, 8.315f };
-
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 1e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 1e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       float decodedCelsius = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
-      assertEquals(expectedCelsius[i], decodedCelsius, 0.01f, "ring1 corner " + i + " value (C)");
+      recordRow("IFS", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("IFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("IFS", "project", RING1_POINTS[i], "value", decodedCelsius);
     }
 
-    netcdfJavaRing1Only("IFS", ix0, iy0, expectedLon, expectedLat, expectedCelsius, false, 1e-3f);
+    netcdfJavaExtract("IFS", ix0, iy0, null, null, false);
   }
 
   // ---- RDPA (rotated lat/lon, Template 5.41 PNG) ----
@@ -551,7 +594,7 @@ class Grib2CrossDecoderAgreementTest {
   // check netCDF-Java's own bilinear estimate against either.
 
   @Test
-  void rdpa_ring1Corners_agreeWithEccodesGdalWgrib2AndNetcdfJava () throws IOException {
+  void rdpa_extractsRing1CornersForProjectAndNetcdfJava () throws IOException {
     App.GRIB2CLASS grid = decodeSingleMessage("RDPA");
     assertEquals(1140, grid.Nx);
     assertEquals(1045, grid.Ny);
@@ -569,44 +612,40 @@ class Grib2CrossDecoderAgreementTest {
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
-    float[] expectedLon = { -123.210340f, -123.086440f, -123.270750f, -123.146670f };
-    float[] expectedLat = { 49.152250f, 49.191498f, 49.233460f, 49.272780f };
-    // Not Celsius - RDPA's own field (parameterCategory=1 Moisture,
-    // parameterNumber=8; eccodes' default tables report its name as
-    // "unknown" for this originating centre's own local table) is a
-    // precipitation amount, read here exactly as decoded, same units
-    // eccodes/GDAL/wgrib2/netCDF-Java agree on.
-    float[] expectedValue = { 0.0006f, 0.0003f, 0.0078f, 0.0061f };
-
     for (int i = 0; i < 4; i++) {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
-      assertEquals(expectedLon[i], lon, 2e-3f, "ring1 corner " + i + " lon");
-      assertEquals(expectedLat[i], lonLat[i][1], 2e-3f, "ring1 corner " + i + " lat");
-
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
+      // Not Celsius - RDPA's own field (parameterCategory=1 Moisture,
+      // parameterNumber=8; eccodes' default tables report its name as
+      // "unknown" for this originating centre's own local table) is a
+      // precipitation amount, read here exactly as decoded, same units
+      // eccodes/GDAL/wgrib2/netCDF-Java agree on.
       float decodedValue = grid.DataValues[0][iy * grid.Nx + ix];
-      assertEquals(expectedValue[i], decodedValue, 2e-4f, "ring1 corner " + i + " value");
+      recordRow("RDPA", "project", RING1_POINTS[i], "lon", lon);
+      recordRow("RDPA", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("RDPA", "project", RING1_POINTS[i], "value", decodedValue);
     }
 
-    netcdfJavaRing1Only("RDPA", ix0, iy0, expectedLon, expectedLat, expectedValue, true, 2e-3f);
+    netcdfJavaExtract("RDPA", ix0, iy0, null, null, true);
   }
 
   // ---- shared netCDF-Java plumbing, used by every domain above ----
   //
-  // Factored out once (rather than inlined per domain, the way the two
-  // halves of this file were before 2026-12-14's merge) specifically
-  // because it is NOT the thing being cross-checked: both call sites
-  // below hand it ix0/iy0 (already independently verified via
-  // Grib2Projection/eccodes above) and the expected literals, and it
-  // does nothing but ask netCDF-Java's own, separate API
-  // (GridCoordSystem.getLatLon() / GridDatatype.readDataSlice()) for
-  // the same 4 corners and assert agreement - a real decode disagreement
-  // in netCDF-Java would still fail here exactly as it would inlined.
+  // Factored out once (rather than inlined per domain) specifically
+  // because it is NOT the thing being cross-checked: every call site
+  // above hands it ix0/iy0 (already independently resolved via
+  // Grib2Projection/this project's own decode above) and asks netCDF-
+  // Java's own, separate API (GridCoordSystem.getLatLon() /
+  // GridDatatype.readDataSlice()) for the same 4 corners, recording
+  // whatever it finds - a real decode disagreement in netCDF-Java still
+  // shows up, as a mismatch in the shared comparison script rather than
+  // an assertion failure here. fracX/fracY null means this domain has no
+  // independent ring0 cross-check available (IFS, RDPA - see this
+  // class's own doc comment), so ring0 is skipped for netCDF-Java too.
 
-  private static void netcdfJavaRing1Only (
-      String domain, int ix0, int iy0, float[] expectedLon, float[] expectedLat, float[] expectedValue,
-      boolean rawNotCelsius, float positionTolerance
+  private static void netcdfJavaExtract (
+      String domain, int ix0, int iy0, Float fracX, Float fracY, boolean rawNotCelsius
   ) throws IOException {
     GridDataset gds = GridDataset.open(realSamplePath(domain).toString());
     try {
@@ -616,50 +655,22 @@ class Grib2CrossDecoderAgreementTest {
 
       int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
       int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
+      float[] decodedValues = new float[4];
 
       for (int i = 0; i < 4; i++) {
         LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
         float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
-        assertEquals(expectedLon[i], lon, positionTolerance, domain + " ring1 corner " + i + " lon (netCDF-Java)");
-        assertEquals(expectedLat[i], (float) ll.getLatitude(), positionTolerance, domain + " ring1 corner " + i + " lat (netCDF-Java)");
-
         float decodedValue = rawNotCelsius ? rawValueAt(gridVar, cornerIx[i], cornerIy[i]) : celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
-        float valueTolerance = rawNotCelsius ? 2e-4f : 0.01f;
-        assertEquals(expectedValue[i], decodedValue, valueTolerance, domain + " ring1 corner " + i + " value (netCDF-Java)");
-      }
-    } finally {
-      gds.close();
-    }
-  }
-
-  private static void netcdfJavaRing1AndRing0 (
-      String domain, int ix0, int iy0, float fracX, float fracY,
-      float[] expectedLon, float[] expectedLat, float[] expectedCelsius,
-      float expectedRing0Celsius, float tolerance, boolean widePositionTolerance
-  ) throws IOException {
-    GridDataset gds = GridDataset.open(realSamplePath(domain).toString());
-    try {
-      assertFalse(gds.getGrids().isEmpty(), "netCDF-Java found no grids in " + domain + ".grib2");
-      GridDatatype gridVar = gds.getGrids().get(0);
-      GridCoordSystem gcs = gridVar.getCoordinateSystem();
-
-      int[] cornerIx = { ix0, ix0 + 1, ix0, ix0 + 1 };
-      int[] cornerIy = { iy0, iy0, iy0 + 1, iy0 + 1 };
-      float[] decodedCelsius = new float[4];
-      float positionTolerance = widePositionTolerance ? 2e-3f : 1e-3f;
-
-      for (int i = 0; i < 4; i++) {
-        LatLonPoint ll = gcs.getLatLon(cornerIx[i], cornerIy[i]);
-        float lon = (float) (ll.getLongitude() > 180 ? ll.getLongitude() - 360 : ll.getLongitude());
-        assertEquals(expectedLon[i], lon, positionTolerance, domain + " ring1 corner " + i + " lon (netCDF-Java)");
-        assertEquals(expectedLat[i], (float) ll.getLatitude(), positionTolerance, domain + " ring1 corner " + i + " lat (netCDF-Java)");
-
-        decodedCelsius[i] = celsiusAt(gridVar, cornerIx[i], cornerIy[i]);
-        assertEquals(expectedCelsius[i], decodedCelsius[i], tolerance, domain + " ring1 corner " + i + " value (C) (netCDF-Java)");
+        decodedValues[i] = decodedValue;
+        recordRow(domain, "netcdfjava", RING1_POINTS[i], "lon", lon);
+        recordRow(domain, "netcdfjava", RING1_POINTS[i], "lat", (float) ll.getLatitude());
+        recordRow(domain, "netcdfjava", RING1_POINTS[i], "value", decodedValue);
       }
 
-      float ring0Celsius = bilinear(decodedCelsius[0], decodedCelsius[1], decodedCelsius[2], decodedCelsius[3], fracX, fracY);
-      assertEquals(expectedRing0Celsius, ring0Celsius, tolerance, domain + " ring0 bilinear value (C) (netCDF-Java)");
+      if (fracX != null && fracY != null) {
+        float ring0 = bilinear(decodedValues[0], decodedValues[1], decodedValues[2], decodedValues[3], fracX, fracY);
+        recordRow(domain, "netcdfjava", "ring0", "value", ring0);
+      }
     } finally {
       gds.close();
     }

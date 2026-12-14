@@ -53,21 +53,33 @@ name: Cross-Decoder Agreement
 # workflow's own wall-clock time is the SUM of both halves instead of the
 # MAX - slower, not faster.
 #
-# Steps are grouped in three phases, in this order, rather than
+# Steps are grouped in four phases, in this order, rather than
 # interleaved by which half of the check they belong to (regrouped
 # 2026-12-14, same day as the job merge above): every install/setup step
 # first (JDK, Gradle, conda/GDAL/eccodes/wgrib2, Node/grib2class), then
-# both "run" steps back to back (the Java test, then the Python script),
-# then the upload step last. Purely a step reordering - neither the Java
-# test nor the Python script themselves changed; each still decodes AND
-# asserts agreement in the same step it always did (splitting that
-# further - decode-to-a-file here, compare-everything-at-once there -
-# was considered and deliberately not done: it would mean reimplementing
-# JUnit's own per-assertion failure reporting, with its exact corner/
-# value and stack trace, in a custom comparison step). Every step below
-# after the first keeps `if: always()` so one install or one run failing
-# doesn't skip the rest - all installs still get attempted, both runs
-# still happen and both still report, same as before this regrouping.
+# both "run" steps back to back, then the one comparison step, then
+# uploads last.
+#
+# The two "run" steps (Grib2CrossDecoderAgreementTest, then
+# cross_decoder_agreement.py) do EXTRACTION ONLY as of 2026-12-14 - each
+# decodes its own sources and writes what it found to a CSV under
+# test/cross_decoder_extractions/, asserting nothing itself anymore. The
+# new "Compare all cross-decoder extractions" step is the only place any
+# of the six sources (this project's own decode, netCDF-Java, eccodes,
+# GDAL, wgrib2, grib2class) get checked against anything - all of them
+# against one shared literal/tolerance table
+# (test/grib2_cross_decoder_expected.json), rather than the two run
+# steps each checking only their own sources against their own separate
+# literals the way they used to. See
+# .github/scripts/compare_cross_decoder_extractions.py's own doc comment
+# for the full rationale: before this split, the Java side and the
+# Python side were two silos of agreement that never checked each other.
+#
+# Every step below after the first keeps `if: always()` so one install,
+# one run, or the comparison step failing doesn't skip the rest - all
+# installs still get attempted, both extractions still happen, the
+# comparison still runs against whatever extraction files exist, and
+# everything still gets uploaded for inspection.
 on:
   push:
     branches: '**'
@@ -180,26 +192,54 @@ jobs:
       # app/src/test/java), so this is a faster, more targeted signal,
       # not a replacement. Also covers this project's own decode vs.
       # netCDF-Java (see this file's own header comment).
+      # Extraction only, as of 2026-12-14 (see
+      # Grib2CrossDecoderAgreementTest.java's own doc comment): decodes
+      # this project's own GRIB2CLASS/Grib2Projection AND netCDF-Java,
+      # writes both to test/cross_decoder_extractions/java_extraction.csv,
+      # asserts nothing except a few cheap in-process sanity checks (grid
+      # dimensions, floor(ix)/floor(iy)) that need no cross-tool data.
       - name: Run Grib2CrossDecoderAgreementTest
         if: always()
         run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
-      # Independently re-derives the same ring0/ring1 numbers via
-      # eccodes, GDAL and wgrib2 (none of them this project's own code)
-      # plus grib2class v2.0.1 (this project's own JS sibling, kept only
-      # as a fourth, non-independent check - see
-      # .github/scripts/cross_decoder_agreement.py's own header
-      # comment). All four tool versions are pinned (not "latest") so
-      # this run's result is reproducible and a future tool upgrade
-      # doesn't silently change what "agreement" means here.
-      - name: Run independent cross-decoder check
+      # Extraction only, as of 2026-12-14 (see
+      # cross_decoder_agreement.py's own header comment): independently
+      # re-derives the same ring0/ring1 points via eccodes, GDAL and
+      # wgrib2 (none of them this project's own code) plus grib2class
+      # v2.0.1 (this project's own JS sibling, kept only as a fourth,
+      # non-independent check), writing all of it to
+      # test/cross_decoder_extractions/python_extraction.csv. All four
+      # tool versions are pinned (not "latest") so this run's result is
+      # reproducible and a future tool upgrade doesn't silently change
+      # what "agreement" means here. Asserts nothing itself.
+      - name: Run independent cross-decoder extraction
         if: always()
         shell: bash -l {0}
         run: |
           python3 .github/scripts/cross_decoder_agreement.py \
-            "$(pwd)/grib2class-check/node_modules/grib2class"
+            "$(pwd)/grib2class-check/node_modules/grib2class" \
+            test/cross_decoder_extractions/python_extraction.csv
 
-      # ---- Phase 3: upload ----
+      # ---- Phase 3: the one place everything gets compared ----
+      #
+      # Reads both CSVs written above plus
+      # test/grib2_cross_decoder_expected.json (the shared ground truth
+      # and tolerance table) and checks every source - this project's
+      # own decode, netCDF-Java, eccodes, GDAL, wgrib2 and grib2class -
+      # against the same literals. See
+      # compare_cross_decoder_extractions.py's own doc comment for why
+      # this single step replaced two separate, never-cross-checked
+      # silos of agreement.
+
+      - name: Compare all cross-decoder extractions
+        if: always()
+        run: |
+          python3 .github/scripts/compare_cross_decoder_extractions.py \
+            test/cross_decoder_extractions/java_extraction.csv \
+            test/cross_decoder_extractions/python_extraction.csv \
+            test/grib2_cross_decoder_expected.json
+
+      # ---- Phase 4: upload ----
 
       - name: Upload Java test report
         if: always()
@@ -207,4 +247,12 @@ jobs:
         with:
           name: cross-decoder-java-test-report
           path: app/build/reports/tests/test
+          retention-days: 14
+
+      - name: Upload cross-decoder extraction CSVs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cross-decoder-extractions
+          path: test/cross_decoder_extractions
           retention-days: 14

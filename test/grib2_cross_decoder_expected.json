@@ -1,0 +1,139 @@
+{
+  "_comment": [
+    "Single source of truth for cross-decoder-agreement.yml, read ONLY by",
+    ".github/scripts/compare_cross_decoder_extractions.py (2026-12-14 split).",
+    "",
+    "Nothing else reads this file: Grib2CrossDecoderAgreementTest.java and",
+    "cross_decoder_agreement.py each still keep their OWN ix0/iy0 (and, for",
+    "the Python side, station/decoder/use_grib2class config) inline, because",
+    "that's an EXTRACTION-time input - which grid cell to query - not a",
+    "cross-tool expectation. ix0/iy0 staying duplicated across the two",
+    "extractors, kept in sync by comment convention, is the same tradeoff",
+    "that existed before this split; this file only centralizes the part",
+    "that moved: the ring1/ring0 ground-truth values and the tolerances",
+    "every source's extracted value gets checked against.",
+    "",
+    "Per domain:",
+    "  corners        - the 4 ring1 grid vertices (ix0,iy0), (ix0+1,iy0),",
+    "                   (ix0,iy0+1), (ix0+1,iy0+1), in that order. lon is",
+    "                   -180..180. value is Celsius unless raw_not_celsius.",
+    "  ring0_value    - bilinear estimate at the station's exact lon/lat,",
+    "                   null where no independent bilinear implementation",
+    "                   exists to check it against (IFS: grib2class has no",
+    "                   Template 5.42 decoder at all; RDPA: grib2class's",
+    "                   PNG path has no established ring0 literal - see",
+    "                   Grib2CrossDecoderAgreementTest.java's own doc",
+    "                   comment).",
+    "  raw_not_celsius - true for RDPA's precipitation field.",
+    "  position_tolerance / value_tolerance - applied to this project's",
+    "                   own decode AND netCDF-Java, both in-process,",
+    "                   float32 pipelines - tight by default (1e-3 deg,",
+    "                   0.01 C), widened per-domain below where float32",
+    "                   vs. float64 rounding noise between toolchains was",
+    "                   actually measured (see grib2_cross_decoder_agreement.md).",
+    "  netcdf_value_tolerance / netcdf_position_tolerance - override, for",
+    "                   netCDF-Java only, when it needs more room than the",
+    "                   project's own decode does.",
+    "",
+    "cross_tool_value_tolerance / cross_tool_position_tolerance apply to",
+    "eccodes, GDAL, wgrib2 and grib2class: four separate toolchains (not",
+    "just float32-vs-float64 within one process), so looser by default",
+    "(0.05 C, 0.001 deg) - see cross_decoder_agreement.py's own historical",
+    "comment for why. cross_tool_value_tolerance_overrides widens or",
+    "narrows that per domain whose own field isn't in degrees Celsius."
+  ],
+  "domains": {
+    "HRDPS": {
+      "corners": [
+        {"lon": -79.658448, "lat": 43.680276, "value": 2.329},
+        {"lon": -79.630984, "lat": 43.669836, "value": 2.863},
+        {"lon": -79.643976, "lat": 43.700192, "value": 3.507},
+        {"lon": -79.616504, "lat": 43.689748, "value": 4.182}
+      ],
+      "ring0_value": 3.142,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.001,
+      "value_tolerance": 0.01
+    },
+    "HRRR": {
+      "corners": [
+        {"lon": -79.644145, "lat": 43.656672, "value": 2.727},
+        {"lon": -79.607710, "lat": 43.651487, "value": 3.540},
+        {"lon": -79.636983, "lat": 43.683034, "value": 2.790},
+        {"lon": -79.600534, "lat": 43.677848, "value": 3.227}
+      ],
+      "ring0_value": 2.884,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.001,
+      "value_tolerance": 0.01,
+      "netcdf_value_tolerance": 0.02
+    },
+    "GDPS": {
+      "corners": [
+        {"lon": -79.650024, "lat": 43.649994, "value": 3.888},
+        {"lon": -79.5, "lat": 43.649994, "value": 4.588},
+        {"lon": -79.650024, "lat": 43.800003, "value": 3.088},
+        {"lon": -79.5, "lat": 43.800003, "value": 2.988}
+      ],
+      "ring0_value": 3.817,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.001,
+      "value_tolerance": 0.01
+    },
+    "GFS": {
+      "corners": [
+        {"lon": -79.75, "lat": 43.75, "value": 4.755},
+        {"lon": -79.5, "lat": 43.75, "value": 5.635},
+        {"lon": -79.75, "lat": 43.5, "value": 6.905},
+        {"lon": -79.5, "lat": 43.5, "value": 7.415}
+      ],
+      "ring0_value": 5.753,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.001,
+      "value_tolerance": 0.01
+    },
+    "RAP": {
+      "corners": [
+        {"lon": -79.703800, "lat": 43.660750, "value": 2.024},
+        {"lon": -79.545840, "lat": 43.647720, "value": 3.024},
+        {"lon": -79.685910, "lat": 43.774994, "value": 1.649},
+        {"lon": -79.527710, "lat": 43.761980, "value": 2.024}
+      ],
+      "ring0_value": 2.341,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.002,
+      "value_tolerance": 0.01,
+      "netcdf_position_tolerance": 0.002
+    },
+    "IFS": {
+      "corners": [
+        {"lon": -79.75, "lat": 43.75, "value": 5.065},
+        {"lon": -79.5, "lat": 43.75, "value": 5.565},
+        {"lon": -79.75, "lat": 43.5, "value": 7.065},
+        {"lon": -79.5, "lat": 43.5, "value": 8.315}
+      ],
+      "ring0_value": null,
+      "raw_not_celsius": false,
+      "position_tolerance": 0.001,
+      "value_tolerance": 0.01
+    },
+    "RDPA": {
+      "corners": [
+        {"lon": -123.210340, "lat": 49.152250, "value": 0.0006},
+        {"lon": -123.086440, "lat": 49.191498, "value": 0.0003},
+        {"lon": -123.270750, "lat": 49.233460, "value": 0.0078},
+        {"lon": -123.146670, "lat": 49.272780, "value": 0.0061}
+      ],
+      "ring0_value": null,
+      "raw_not_celsius": true,
+      "position_tolerance": 0.002,
+      "value_tolerance": 0.0002
+    }
+  },
+  "cross_tool_value_tolerance": 0.05,
+  "cross_tool_position_tolerance": 0.001,
+  "cross_tool_value_tolerance_overrides": {
+    "RDPA": 0.0005
+  },
+  "cross_tool_skip_grib2class": ["IFS", "RDPA"]
+}
