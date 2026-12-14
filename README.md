@@ -20,6 +20,7 @@ developed by [Mojtaba Samimi
 -   [Other domains already wired in](#other-domains-already-wired-in)
 -   [Post-processing](#post-processing)
 -   [Output format](#output-format)
+    -   [Why `dist_ring=0`/`1`/`2` instead of a plain nearest point](#why-dist_ring012-instead-of-a-plain-nearest-point)
 -   [Fetching live forecast data reliably](#fetching-live-forecast-data-reliably)
 -   [Automated export pipeline](#automated-export-pipeline)
     -   [Detecting and repairing gaps](#detecting-and-repairing-gaps)
@@ -538,6 +539,68 @@ without first holding the whole file's structure in mind. That is
 exactly how `solarchvision_bim`'s own `Use Collection of Forecasts
 <filename>` importer reads it back in (see that project's own
 [README](../../README.md#related-projects)).
+
+## Why `dist_ring=0`/`1`/`2` instead of a plain nearest point
+
+General-purpose GRIB2 tools - eccodes, GDAL, wgrib2 - all default a
+point query to a single nearest-grid-point lookup, not an interpolated
+estimate: `codes_grib_find_nearest`, `gdallocationinfo`, and `wgrib2
+-lon` each hand back whatever value is actually stored at the closest
+grid index. That default is the right one *for them*: a format-
+agnostic tool has to stay correct for grids this project never has to
+worry about (reduced Gaussian grids, unstructured meshes, dozens of
+projections), where "the 4 corners surrounding this point" isn't
+always even well-defined, and it has to stay correct for fields where
+interpolation is actively wrong - a precipitation-type code, a
+land/sea mask, anything with a bitmap marking real gaps in coverage,
+where blending a real value into a masked or categorical neighbor
+produces a number that was never meaningful. Interpolation is still
+available from all three (eccodes' `npoints=4`, GDAL's `gdalwarp`
+resampling, wgrib2's regridding modes) - it's just an opt-in, not the
+default, because none of them can assume it is correct for whatever
+grid or field happens to be at hand.
+
+`stationAndNearbyPoints+=<km>,...` takes the opposite, narrower-is-safer
+bet, and can: because `Grib2Projection.java` only ever has to be
+correct for the specific small set of projections this project's own
+supported domains actually use (plain lat/lon, rotated lat/lon, Lambert
+conformal, polar stereographic, Mercator - see
+[`Grib2Projection.java`](app/src/main/java/grib2_solarchvision/Grib2Projection.java)),
+bilinear-in-index-space interpolation at an arbitrary station
+coordinate is always well-defined, and `ring0` can report it directly
+rather than leaving every caller to re-derive it from raw points
+themselves. The design still keeps the "honest nearest value" the
+generic tools default to - it just doesn't force a choice between the
+two:
+
+-   **`ring0`** is the derived estimate at the requested coordinate
+    itself: the real snapped vertex when the station sits within
+    `GRID_SNAP_EPSILON_KM` (1 m) of one (the same answer a plain
+    nearest-point query would give), or a bilinear blend of the 4
+    surrounding real grid points otherwise - never a blind average
+    across a masked/missing neighbor, since the 4 points it blends are
+    the same real, in-bounds corners `ring1` reports.
+-   **`ring1`** is those same 4 real, un-interpolated corner values
+    (`km=-1` stops here) - the provenance for `ring0`'s own estimate,
+    and, independently, an unambiguous value every other GRIB2 decoder
+    can be checked against, since nothing about reading a single real
+    grid point is open to interpretation.
+-   **`ring2`** (deterministic domains only, `km>0`) extends the same
+    idea outward to the full requested-radius circle, for callers that
+    want the local spread around a point rather than just its center.
+
+One format, one call, therefore carries both the number most callers
+actually want and the raw data it was built from - rather than making
+the caller choose between a single real value with no interpolation,
+or an interpolated estimate with no record of what fed it. See
+[`test/grib2_cross_decoder_agreement.md`](test/grib2_cross_decoder_agreement.md)
+and
+[`Grib2CrossDecoderAgreementTest.java`](app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java)
+for where this is actually checked: every `ring1` corner this project
+reports is verified, point for point, against eccodes, GDAL, and
+wgrib2 independently decoding the same real file, and `ring0`'s
+bilinear estimate is cross-checked against grib2class v1.2.0's own,
+separately-implemented interpolation of those same verified corners.
 
 # Fetching live forecast data reliably
 
