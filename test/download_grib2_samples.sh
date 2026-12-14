@@ -6,9 +6,9 @@
 # getGrib2Link()/getGrib2Filename() logic (see
 # app/src/main/java/grib2_solarchvision/App.java), for:
 #
-#   run   = 00Z, 2026-12-11
+#   run   = 00Z, 2026-12-13
 #   hour  = forecast hour 6 (drybulb @ surface, combined wave height @ surface)
-#   past precipitation = valid 6 hours before the run (00Z - 6h = 18Z, 2026-12-10)
+#   past precipitation = valid 6 hours before the run (00Z - 6h = 18Z, 2026-12-12)
 #
 # NOTE: RDWPS was moved from the "drybulb" group into the wave-height group -
 # test/grid/RDWPS.txt shows it has no drybulb layer at all (wave-only domain),
@@ -29,6 +29,21 @@
 # this test script, is affected and would currently 404. Flagged here
 # rather than silently worked around with no record of it; not fixed in
 # this script's own scope.
+#
+# NOTE (2026-12-13): every dated entry below (all of dd.weather.gc.ca's
+# GDPS/RDPS/HRDPS/REPS/GEPS/GDWPS/RDWPS, GEFS, GFS, ECMWF IFS, HRRR, RAP,
+# RRFS, GLWU, and the REFS-* group above) was bumped to the same 00Z,
+# 2026-12-13 run (past precipitation to 18Z, 2026-12-12), replacing an
+# earlier partial pass that only moved the handful of NOMADS products
+# whose ~2-day retention window had already dropped 2026-12-11 (HRRR,
+# RAP, RRFS, GLWU) and left everything else on 2026-12-11/2026-12-10.
+# Every single URL below (not just those four) was individually checked
+# live against its real directory listing at the new 2026-12-13 date
+# before being changed - including every one of GDPS/RDPS/HRDPS/REPS/
+# GEPS/GDWPS/all five RDWPS lake+national entries/GEFS/GFS/ECMWF IFS/
+# RDPA/HRDPA, which the earlier pass had confirmed were still fine at
+# 2026-12-11 and so left alone; this pass does not rely on that earlier
+# finding still holding, each was re-confirmed fresh at 2026-12-13.
 #
 # NOTE: IFS, RRFS and REFS-* don't get a plain whole-file download like
 # every other domain here - each one bundles every parameter and level
@@ -241,40 +256,40 @@ for i, (offset, var, level) in enumerate(offsets):
 ############################################
 
 fetch "GDPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_gdps/15km/00/006/20261211T00Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_gdps/15km/00/006/20261213T00Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT006H.grib2" \
   GDPS.grib2
 
 fetch "GEFS" \
-  "https://nomads.ncep.noaa.gov/cgi-bin/filter_gefs_atmos_0p25s.pl?file=gep01.t00z.pgrb2s.0p25.f006&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fgefs.20261211%2F00%2Fatmos%2Fpgrb2sp25" \
+  "https://nomads.ncep.noaa.gov/cgi-bin/filter_gefs_atmos_0p25s.pl?file=gep01.t00z.pgrb2s.0p25.f006&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fgefs.20261213%2F00%2Fatmos%2Fpgrb2sp25" \
   GEFS.grib2
 
 fetch "GEPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/ensemble/geps/grib2/raw/00/006/CMC_geps-raw_TMP_TGL_2m_latlon0p5x0p5_2026121100_P006_allmbrs.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/ensemble/geps/grib2/raw/00/006/CMC_geps-raw_TMP_TGL_2m_latlon0p5x0p5_2026121300_P006_allmbrs.grib2" \
   GEPS.grib2
 
 fetch "GFS" \
-  "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t00z.pgrb2.0p25.f006&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fgfs.20261211%2F00%2Fatmos" \
+  "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=gfs.t00z.pgrb2.0p25.f006&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fgfs.20261213%2F00%2Fatmos" \
   GFS.grib2
 
 fetch "HRDPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_hrdps/continental/2.5km/00/006/20261211T00Z_MSC_HRDPS_TMP_AGL-2m_RLatLon0.0225_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_hrdps/continental/2.5km/00/006/20261213T00Z_MSC_HRDPS_TMP_AGL-2m_RLatLon0.0225_PT006H.grib2" \
   HRDPS.grib2
 
 fetch "HRRR" \
-  "https://nomads.ncep.noaa.gov/cgi-bin/filter_hrrr_2d.pl?file=hrrr.t00z.wrfsfcf06.grib2&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fhrrr.20261211%2Fconus" \
+  "https://nomads.ncep.noaa.gov/cgi-bin/filter_hrrr_2d.pl?file=hrrr.t00z.wrfsfcf06.grib2&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Fhrrr.20261213%2Fconus" \
   HRRR.grib2
 
 fetch_ifs "IFS" \
-  "https://data.ecmwf.int/forecasts/20261211/00z/ifs/0p25/oper/20261211000000-6h-oper-fc.grib2" \
+  "https://data.ecmwf.int/forecasts/20261213/00z/ifs/0p25/oper/20261213000000-6h-oper-fc.grib2" \
   "2t" "sfc" \
   IFS.grib2
 
 fetch "RAP" \
-  "https://nomads.ncep.noaa.gov/cgi-bin/filter_rap.pl?file=rap.t00z.awp130pgrbf06.grib2&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Frap.20261211" \
+  "https://nomads.ncep.noaa.gov/cgi-bin/filter_rap.pl?file=rap.t00z.awp130pgrbf06.grib2&var_TMP=on&lev_2_m_above_ground=on&leftlon=0&rightlon=360&toplat=90&bottomlat=-90&dir=%2Frap.20261213" \
   RAP.grib2
 
 fetch "RDPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdps/10km/00/006/20261211T00Z_MSC_RDPS_AirTemp_AGL-2m_RLatLon0.09_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdps/10km/00/006/20261213T00Z_MSC_RDPS_AirTemp_AGL-2m_RLatLon0.09_PT006H.grib2" \
   RDPS.grib2
 
 fetch_ncep_idx "REFS-AK" \
@@ -298,11 +313,11 @@ fetch_ncep_idx "REFS-PR" \
   REFS-PR.grib2
 
 fetch "REPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/ensemble/reps/10km/grib2/00/006/20261211T00Z_MSC_REPS_TMP_AGL-2m_RLatLon0.09x0.09_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/ensemble/reps/10km/grib2/00/006/20261213T00Z_MSC_REPS_TMP_AGL-2m_RLatLon0.09x0.09_PT006H.grib2" \
   REPS.grib2
 
 fetch_ncep_idx "RRFS" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.20261211/00/rrfs.t00z.2dfld.3km.f006.conus.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.20261213/00/rrfs.t00z.2dfld.3km.f006.conus.grib2" \
   "TMP" "2 m above ground" \
   RRFS.grib2
 
@@ -311,45 +326,45 @@ fetch_ncep_idx "RRFS" \
 ############################################
 
 fetch "GDWPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_gdwps/25km/00/20261211T00Z_MSC_GDWPS_HTSGW_Sfc_LatLon0.25_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_gdwps/25km/00/20261213T00Z_MSC_GDWPS_HTSGW_Sfc_LatLon0.25_PT006H.grib2" \
   GDWPS.grib2
 
 fetch_ncep_idx "GLWU" \
-  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/glwu/prod/glwu.20261211/glwu.grlr_500m.t00z.grib2" \
+  "https://nomads.ncep.noaa.gov/pub/data/nccf/com/glwu/prod/glwu.20261213/glwu.grlr_500m.t00z.grib2" \
   "HTSGW" "surface" \
   GLWU.grib2
 
 fetch "Lake-Erie" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdwps/erie/1km/00/20261211T00Z_MSC_RDWPS-Lake-Erie_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdwps/erie/1km/00/20261213T00Z_MSC_RDWPS-Lake-Erie_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
   Lake-Erie.grib2
 
 fetch "Lake-Huron-Michigan" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdwps/huron-michigan/1km/00/20261211T00Z_MSC_RDWPS-Lake-Huron-Michigan_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdwps/huron-michigan/1km/00/20261213T00Z_MSC_RDWPS-Lake-Huron-Michigan_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
   Lake-Huron-Michigan.grib2
 
 fetch "Lake-Ontario" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdwps/ontario/1km/00/20261211T00Z_MSC_RDWPS-Lake-Ontario_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdwps/ontario/1km/00/20261213T00Z_MSC_RDWPS-Lake-Ontario_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
   Lake-Ontario.grib2
 
 fetch "Lake-Superior" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdwps/superior/1km/00/20261211T00Z_MSC_RDWPS-Lake-Superior_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdwps/superior/1km/00/20261213T00Z_MSC_RDWPS-Lake-Superior_HTSGW_Sfc_LatLon0.009x0.012_PT006H.grib2" \
   Lake-Superior.grib2
 
 fetch "RDWPS" \
-  "https://dd.weather.gc.ca/20261211/WXO-DD/model_rdwps/national/2.5km/00/20261211T00Z_MSC_RDWPS_HTSGW_Sfc_RLatLon0.0225_PT006H.grib2" \
+  "https://dd.weather.gc.ca/20261213/WXO-DD/model_rdwps/national/2.5km/00/20261213T00Z_MSC_RDWPS_HTSGW_Sfc_RLatLon0.0225_PT006H.grib2" \
   RDWPS.grib2
 
 ############################################
-# past precipitation, 6-hour accumulation valid 2026-12-10 18Z
-# (= 2026-12-11 00Z run minus 6 hours)
+# past precipitation, 6-hour accumulation valid 2026-12-12 18Z
+# (= 2026-12-13 00Z run minus 6 hours)
 ############################################
 
 fetch "RDPA" \
-  "https://dd.weather.gc.ca/20261210/WXO-DD/model_rdpa/10km/18/20261210T18Z_MSC_RDPA-Prelim_APCP-Accum6h_Sfc_RLatLon0.09_PT0H.grib2" \
+  "https://dd.weather.gc.ca/20261212/WXO-DD/model_rdpa/10km/18/20261212T18Z_MSC_RDPA-Prelim_APCP-Accum6h_Sfc_RLatLon0.09_PT0H.grib2" \
   RDPA.grib2
 
 fetch "HRDPA" \
-  "https://dd.weather.gc.ca/20261210/WXO-DD/model_hrdpa/2.5km/18/20261210T18Z_MSC_HRDPA-Prelim_APCP-Accum6h_Sfc_RLatLon0.0225_PT0H.grib2" \
+  "https://dd.weather.gc.ca/20261212/WXO-DD/model_hrdpa/2.5km/18/20261212T18Z_MSC_HRDPA-Prelim_APCP-Accum6h_Sfc_RLatLon0.0225_PT0H.grib2" \
   HRDPA.grib2
 
 echo "Done. Files saved under: $(pwd)"
