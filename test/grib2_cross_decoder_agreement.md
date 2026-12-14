@@ -42,7 +42,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | --- | --- | --- | --- |
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
-| wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder (not yet run against these exact numbers - see "Known gap" below) |
+| wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
 | grib2class | **1.2.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 
 Pins differ slightly between what was hand-run once in this
@@ -52,19 +52,26 @@ conda-forge and PyPI track separate release cadences for the same
 project. The CI job's pins are the ones that matter going forward, since
 that job re-runs this check on every push.
 
-## Known gap: wgrib2 not yet run against these exact numbers
+## CI confirmation (2026-12-13)
 
-`wgrib2` could not be installed in the sandbox this investigation ran in
-(no apt package, no PyPI/conda distribution available there). The
-numbers below were independently confirmed by eccodes, GDAL and
-grib2class only. `.github/workflows/cross-decoder-agreement.yml`
-installs wgrib2 3.8.0 via conda-forge and runs
-`.github/scripts/cross_decoder_agreement.py` against it on every push -
-the first run of that workflow is the first time wgrib2's own output
-gets checked against these numbers. If it disagrees, that CI job fails
-and this doc (plus `Grib2CrossDecoderAgreementTest.java`'s literals)
-need revisiting - see that script's own header comment for its failure
-behavior.
+`wgrib2` could not be installed in the sandbox this investigation was
+first done in (no apt package, no PyPI/conda distribution available
+there), so the numbers below were initially confirmed by eccodes, GDAL
+and grib2class only, with wgrib2 left as an open gap pending a CI run.
+
+`.github/workflows/cross-decoder-agreement.yml`'s
+`independent-tool-cross-check` job installs wgrib2 3.8.0 via conda-forge
+(alongside pinned GDAL and eccodes, and `libgdal-grib`/
+`libgdal-jp2openjpeg` - conda-forge's GDAL splits those drivers into
+separate plugin packages the plain `gdal` metapackage does not pull in,
+unlike the monolithic apt build used in the original investigation) and
+runs `.github/scripts/cross_decoder_agreement.py` on every push. **That
+job's first run (2026-12-13) confirmed all four sources - eccodes, GDAL,
+wgrib2 and grib2class v1.2.0 - agree within tolerance for every ring1
+corner and both ring0 estimates, closing the gap.** If a future run
+disagrees, that job fails with the tool's own stdout/stderr in the log
+(see `cross_decoder_agreement.py`'s `run()` helper) and this doc plus
+`Grib2CrossDecoderAgreementTest.java`'s literals need revisiting.
 
 ## Position: floor(ix, iy) corner
 
