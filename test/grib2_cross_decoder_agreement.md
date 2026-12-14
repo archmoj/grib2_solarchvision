@@ -46,7 +46,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
 | grib2class | **2.0.1**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
-| netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and ring0; CI-confirmed 2026-12-14 for HRDPS/HRRR, extended to all 7 domains 2026-12-14 but pending CI confirmation for the other 5 (see "netCDF-Java" below) |
+| netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
 investigation (eccodes/GDAL versions available in this sandbox) and what
@@ -316,22 +316,24 @@ independently re-derived and agreeing across eccodes, GDAL, wgrib2 and
 netCDF-Java - four unrelated codebases, not just this project's own JS
 sibling.
 
-**Extended to all 7 domains (2026-12-14), not yet CI-confirmed for the
-5 new ones** - `Grib2NetcdfJavaCrossCheckTest.java` now has
-`gdps_...()`, `gfs_...()`, `rap_...()` (ring1 + ring0, same pattern as
-`hrdps_...()`/`hrrr_...()`), and `ifs_...()`/`rdpa_...()` (ring1 only,
-same reasoning as `Grib2CrossDecoderAgreementTest`'s own `ifs_...()`/
-`rdpa_...()`: no independently-established ring0 literal to check
-netCDF-Java's own bilinear estimate against). All 7 reuse the exact
-corner/value literals already in this doc - no new expected numbers.
-IFS's own Template 5.42 (CCSDS/AEC) support in netCDF-Java depends on
-the `libaec-jna`/`libaec-native` dependency noted above, not just the
-base `edu.ucar:cdm-core`/`grib` jars; whether netCDF-Java can actually
-decode IFS and RDPA (Template 5.41 PNG) at all was not run here - same
-network gap as before (no access to Maven Central/Unidata's
-repository), so only syntax/type-checked against stub classes matching
-the real API shapes, not against the real `edu.ucar:grib` jar. Pending
-a real CI run, the same way the HRDPS/HRRR extension above was.
+**Extended to all 7 domains (2026-12-14), CI-confirmed** -
+`Grib2NetcdfJavaCrossCheckTest.java` now has `gdps_...()`, `gfs_...()`,
+`rap_...()` (ring1 + ring0, same pattern as `hrdps_...()`/`hrrr_...()`),
+and `ifs_...()`/`rdpa_...()` (ring1 only, same reasoning as
+`Grib2CrossDecoderAgreementTest`'s own `ifs_...()`/`rdpa_...()`: no
+independently-established ring0 literal to check netCDF-Java's own
+bilinear estimate against). All 7 reuse the exact corner/value literals
+already in this doc - no new expected numbers. Written and only
+syntax/type-checked against stub classes in the sandbox that added it
+(same network gap as before - no access to Maven Central/Unidata's
+repository there), including the open question of whether netCDF-Java's
+Template 5.42 (CCSDS/AEC, IFS) support - which depends on the
+`libaec-jna`/`libaec-native` dependency noted above, not just the base
+`edu.ucar:cdm-core`/`grib` jars - and Template 5.41 (PNG, RDPA) support
+actually work. **`cross-decoder-agreement.yml`'s
+`java-cross-decoder-test` job confirmed all 5 new methods pass on its
+first real run**, same day: netCDF-Java decodes GDPS/GFS/RAP/IFS/RDPA
+correctly too, not just HRDPS/HRRR.
 
 ## Where this is enforced going forward
 
@@ -353,11 +355,10 @@ a real CI run, the same way the HRDPS/HRRR extension above was.
   this doc or the Java test's literals.
 - `app/src/test/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
   re-derives the same ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP)
-  ring0 estimate via Unidata's netCDF-Java, across all 7 domains (see
-  "Extended to all 7 domains" above - the 5 beyond HRDPS/HRRR are
-  pending their first real CI run). A normal part of the Gradle `test`
-  task (so also inside `ci-cd.yml`'s `./gradlew build`), and alongside
-  `Grib2CrossDecoderAgreementTest` in
+  ring0 estimate via Unidata's netCDF-Java, across all 7 domains,
+  CI-confirmed (see "Extended to all 7 domains" above). A normal part
+  of the Gradle `test` task (so also inside `ci-cd.yml`'s
+  `./gradlew build`), and alongside `Grib2CrossDecoderAgreementTest` in
   `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job. See
   "netCDF-Java (CI-confirmed 2026-12-14)" above.
 
