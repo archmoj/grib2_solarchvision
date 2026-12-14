@@ -30,6 +30,26 @@
 # rather than silently worked around with no record of it; not fixed in
 # this script's own scope.
 #
+# NOTE (2026-12-13): the rename above is not the only REFS change -
+# confirmed by pasting a real refs.t00z.avrg.f06.hi.grib2.idx: the
+# "avrg" product at f06 carries only two messages, both APCP/surface
+# (precipitation accumulation; the "5-6 hour"/"3-6 hour acc fcst" text
+# that follows VAR/LEVEL in the .idx is not part of what
+# rrfsMatchLayerInIndex()/fetch_ncep_idx() match on, so the first one
+# wins) - no TMP/"2 m above ground" message exists in it at all, unlike
+# the old "mean" product. So all four REFS-* entries below are matched
+# on "APCP"/"surface" instead of "TMP"/"2 m above ground". This doesn't
+# weaken what this script needs the file for - Section 3 (the grid
+# definition this project actually parses/tests) is identical across
+# every message in a GRIB2 file regardless of which field is picked, so
+# an APCP message decodes to the exact same Mercator grid a TMP message
+# would have. It DOES mean App.java's own rrfsMatchLayerInIndex(), which
+# this script's fetch_ncep_idx() deliberately mirrors, would currently
+# fail to find temperature at all for REFS once/if DOMAIN_PROPERTY04 is
+# fixed to "avrg" - a second, compounding App.java bug on top of the
+# rename above, confirmed the same way (a real downloaded .idx), not
+# guessed.
+#
 # NOTE (2026-12-13): every dated entry below (all of dd.weather.gc.ca's
 # GDPS/RDPS/HRDPS/REPS/GEPS/GDWPS/RDWPS, GEFS, GFS, ECMWF IFS, HRRR, RAP,
 # RRFS, GLWU, and the REFS-* group above) was bumped to the same 00Z,
@@ -294,22 +314,22 @@ fetch "RDPS" \
 
 fetch_ncep_idx "REFS-AK" \
   "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.ak.grib2" \
-  "TMP" "2 m above ground" \
+  "APCP" "surface" \
   REFS-AK.grib2
 
 fetch_ncep_idx "REFS-CONUS" \
   "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.conus.grib2" \
-  "TMP" "2 m above ground" \
+  "APCP" "surface" \
   REFS-CONUS.grib2
 
 fetch_ncep_idx "REFS-HI" \
   "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.hi.grib2" \
-  "TMP" "2 m above ground" \
+  "APCP" "surface" \
   REFS-HI.grib2
 
 fetch_ncep_idx "REFS-PR" \
   "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.20261213/00/ensprod/refs.t00z.avrg.f06.pr.grib2" \
-  "TMP" "2 m above ground" \
+  "APCP" "surface" \
   REFS-PR.grib2
 
 fetch "REPS" \
