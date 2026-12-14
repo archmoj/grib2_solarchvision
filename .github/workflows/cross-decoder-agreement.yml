@@ -96,8 +96,22 @@ jobs:
           # a newer wgrib2/GDAL/eccodes disagreeing with the pinned
           # ones' output here is itself useful information, not noise
           # to float past.
+          #
+          # conda-forge's GDAL >= ~3.9 splits optional format drivers
+          # into separate plugin packages that the plain `gdal`
+          # metapackage does NOT pull in by default - unlike the
+          # single monolithic libgdal apt builds (e.g. Ubuntu's own
+          # GDAL 3.8.4, used ad hoc in the investigation this workflow
+          # formalizes). Both plugins below are required here:
+          # libgdal-grib for gdallocationinfo to open a .grib2 file at
+          # all, and libgdal-jp2openjpeg because HRDPS uses GRIB2
+          # Template 5.40 (JPEG 2000 packing) - without it the GRIB
+          # driver loads but fails specifically on HRDPS's own JPEG
+          # 2000-packed data section.
           conda install -y \
             gdal=3.13.1 \
+            libgdal-grib \
+            libgdal-jp2openjpeg \
             python-eccodes=2.46.0 \
             wgrib2=3.8.0
 

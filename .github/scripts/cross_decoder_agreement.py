@@ -67,7 +67,20 @@ POSITION_TOLERANCE_DEG = 0.001
 
 
 def run(cmd):
-    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        # Surface the tool's own stderr/stdout directly in the CI log -
+        # a bare CalledProcessError hides exactly the detail (e.g. GDAL's
+        # own "ERROR 4: ... no driver" or "Unable to open ... (GDAL
+        # error)") needed to tell "wrong pin/missing plugin" apart from
+        # "real disagreement", which is the whole reason to run this
+        # script in CI instead of trusting the hand-run investigation.
+        print(f"command failed ({result.returncode}): {' '.join(cmd)}", file=sys.stderr)
+        if result.stdout.strip():
+            print(f"stdout:\n{result.stdout}", file=sys.stderr)
+        if result.stderr.strip():
+            print(f"stderr:\n{result.stderr}", file=sys.stderr)
+        raise subprocess.CalledProcessError(result.returncode, cmd, result.stdout, result.stderr)
     return result.stdout
 
 
