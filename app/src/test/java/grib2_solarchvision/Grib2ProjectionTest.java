@@ -163,10 +163,16 @@ class Grib2ProjectionTest {
   // mercator_getLonLat_realRefsHiGridParameters below for the real bug
   // that caught - this project's own eccodes grids all use
   // gridScanY=1/unflipped, so they never exercised that bug themselves).
-  // No real Mercator sample file ships with this repo either (only
-  // REFS-HI/REFS-PR would need one, and neither has a fixture here), so
-  // eccodes synthesis plus REFS-HI's own real parameters together are the
-  // only ground truth available for this projection.
+  // Real REFS-HI and REFS-PR sample files now ship with this repo too
+  // (test/grib2_samples/, added 2026-12-13) - see
+  // mercator_getLonLat_realRefsHiGridParameters and
+  // mercator_getLonLat_realRefsPrGridParameters below, which check both
+  // against real, eccodes-decoded geography rather than hand-picked or
+  // synthesized grids. The eccodes-synthesized grids directly below
+  // remain useful in their own right (arbitrary interior points with a
+  // tight, formula-derived tolerance, rather than the ~1e-4-degree real-
+  // world reference precision the two real-domain tests below settle
+  // for), so they're kept rather than replaced.
   @Test
   void mercator_getLonLat_matchesEccodesDecodedGeography_gridA () {
     Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
@@ -294,6 +300,44 @@ class Grib2ProjectionTest {
     float[] back = Grib2Projection.getIxIy(lon, ll[1], g);
     assertEquals(160.0f, back[0], 1e-3f);
     assertEquals(112.0f, back[1], 1e-3f);
+  }
+
+  @Test
+  // REFS-PR's own real, decoded Section 3 Mercator grid parameters - the
+  // second (and only other) real domain this project downloads that uses
+  // Mercator, alongside REFS-HI above. Confirms the gridLa2/gridLo2-
+  // derived step formula generalizes beyond the one domain that
+  // originally caught and fixed the ScanX/ScanY sign-flip bug (see
+  // mercator_getLonLat_realRefsHiGridParameters's own comment for that
+  // history) - this domain was not involved in finding or fixing that
+  // bug, so it's an independent confirmation, not a re-check of the same
+  // data. REFS-PR's own La2/Lo2 are published to only 3 decimal places
+  // (22.005/297.491, vs REFS-HI's 6), a coarser stored precision than
+  // REFS-HI's - but a Python replica of this exact formula puts the
+  // resulting error at this interior point under 2e-4 degrees in both
+  // lon and lat, comfortably inside the same 0.001-degree tolerance used
+  // below (and the same tolerance REFS-HI needed for its own, finer
+  // precision).
+  void mercator_getLonLat_realRefsPrGridParameters () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.MERCATOR,
+      15.0f, 284.5f, 22.005f, 297.491f, 544, 310,
+      0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
+    );
+
+    float[] ll = Grib2Projection.getLonLat(272, 155, g);
+    float lon = ll[0];
+    if (lon > 180) lon -= 360;
+    // Real-world reference point read directly from REFS-PR's own real
+    // sample file via eccodes (codes_get_array("latitudes"/"longitudes"),
+    // reshaped to (Ny,Nx) and indexed at (iy=155,ix=272)) - not re-derived
+    // from this formula.
+    assertEquals(-68.992375f, lon, 0.001f);
+    assertEquals(18.549910f, ll[1], 0.001f);
+
+    float[] back = Grib2Projection.getIxIy(lon, ll[1], g);
+    assertEquals(272.0f, back[0], 1e-3f);
+    assertEquals(155.0f, back[1], 1e-3f);
   }
 
   @Test
@@ -562,12 +606,13 @@ class Grib2ProjectionTest {
   // - would not have been caught.
   //
   // gridTypeOfProjection == 10 (Mercator) is now implemented too - see
-  // the MERCATOR tests near the top of this file, including
-  // mercator_getLonLat_realRefsHiGridParameters, which checks this exact
-  // REFS-HI domain (the 2 real domains this project downloads that use
-  // Mercator are REFS-HI and REFS-PR, GRIB2 Grid Definition Template
-  // 3.10, surveyed via eccodes) against real, independently-known
-  // geography rather than hand-picked "plausible" parameters.
+  // the MERCATOR tests near the top of this file: both of the 2 real
+  // domains this project downloads that use Mercator (GRIB2 Grid
+  // Definition Template 3.10, surveyed via eccodes) are now covered
+  // against their own real, independently-known geography rather than
+  // hand-picked "plausible" parameters -
+  // mercator_getLonLat_realRefsHiGridParameters for REFS-HI and
+  // mercator_getLonLat_realRefsPrGridParameters for REFS-PR.
   //
   // Scan-direction note: GRIB2CLASS inverts the raw GRIB2 scanning-mode
   // bits into gridScanX/gridScanY (see lambert_roundTrip_
@@ -818,8 +863,15 @@ class Grib2ProjectionTest {
   // each). Polar stereographic (REFS-AK) and Lambert conformal
   // (HRRR/RAP/REFS-CONUS/RRFS) use a metric dx/dy formula with no
   // Nx/Ny-point-count divisor step, so they're not included here.
-  // Mercator (REFS-HI/REFS-PR) is a separate, already-documented gap
-  // (see the @Disabled test above) - also not included.
+  // Mercator (REFS-HI/REFS-PR) is excluded for a different reason: its
+  // own getLonLat step is derived directly from gridLa2/gridLo2 (see
+  // Grib2Projection.MERCATOR's own comment), so all four corners would
+  // just trivially reproduce the La1/Lo1/La2/Lo2 inputs - not an
+  // independent check the way it is for plain and rotated lat/lon above.
+  // mercator_getLonLat_realRefsHiGridParameters and
+  // mercator_getLonLat_realRefsPrGridParameters above instead check a
+  // real, non-corner interior point against independently-decoded
+  // geography, which is a meaningful check for Mercator.
   //
   // One single parameterized test for every type-0 domain, since the
   // assertion is the same identity in every case and needs no decoder at
@@ -1331,12 +1383,15 @@ class Grib2ProjectionTest {
   // projection-0 formula already proven correct there.
   //
   // WHY NOT REFS-HI/REFS-PR: both are Mercator (GRIB2 code 10), already
-  // covered above by mercator_getLonLat_realRefsHiGridParameters against
-  // REFS-HI's own real grid parameters and a real-world point near
-  // Hawaii - and neither domain has a real .grib2 sample file in this
-  // repo to read an actual value from in the first place (same gap
-  // grib2class.js's own README notes), so a Toronto-location version of
-  // this test isn't possible here regardless.
+  // covered above by mercator_getLonLat_realRefsHiGridParameters and
+  // mercator_getLonLat_realRefsPrGridParameters against each domain's own
+  // real grid parameters and a real-world reference point. Real .grib2
+  // sample files for both now do ship with this repo (added 2026-12-13),
+  // but a Toronto-location version of this test still isn't meaningful
+  // for them regardless: REFS-HI covers Hawaii and REFS-PR covers Puerto
+  // Rico, so Toronto's coordinates simply fall outside both grids
+  // entirely - there's no ring0/bilinear value to compare in the first
+  // place, independent of what sample data is or isn't available.
   //
   // Wave/precip domains needed a real point with actual, unmasked data -
   // Toronto Pearson itself is dry land, so every Great Lakes/ocean wave

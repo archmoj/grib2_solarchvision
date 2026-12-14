@@ -3,6 +3,19 @@
 Added in response to: "test the program handles all these domains grib2
 tables including projections and i,j directions correctly."
 
+**Status (2026-12-13): both findings below are fixed.** Finding 1
+(Mercator entirely unsupported) and Finding 2 (the Nx/Ny-vs-(Nx-1)/(Ny-1)
+divisor bug, covered in its own `test/finding2_failing_tests.md`) have
+both been fixed in `Grib2Projection.java` and `App.java`'s Section 3
+parser (confirmed by reading the current source: `App.java` now has a
+`TypeOfProjection == 10` branch, and `Grib2Projection.java`'s plain/
+rotated lat/lon branches divide by `(gridNx - 1)`/`(gridNy - 1)`). Mercator
+now has real-domain test coverage for both REFS-HI and REFS-PR (see
+`mercator_getLonLat_realRefsHiGridParameters` and
+`mercator_getLonLat_realRefsPrGridParameters` in `Grib2ProjectionTest`).
+The rest of this document describes the pre-fix investigation and is left
+unchanged as the historical record of how each bug was found.
+
 ## Survey: which projections and scan directions the 24 real domains use
 
 Checked via `eccodes` against the files in `test/grib2_samples/`:
