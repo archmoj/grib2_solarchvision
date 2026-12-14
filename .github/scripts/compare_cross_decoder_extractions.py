@@ -28,6 +28,12 @@ still fails here exactly as it would have failed inline before; the
 difference is that EVERY source, not just the ones that happened to share
 a process, gets checked against the same numbers.
 
+Prints a human-readable table (build_table()) alongside the pass/fail
+result - one row per domain/point/source with lon/lat/value side by
+side and an ok/FAIL mark against the shared literal, so a disagreement
+is visible in context (what every other source found for that exact
+corner) rather than only as an isolated "got X, expected Y" line.
+
 Usage:
   compare_cross_decoder_extractions.py <java_csv> <python_csv> <expected_json>
 """
@@ -55,6 +61,12 @@ CROSS_TOOL_SOURCES = {"eccodes", "gdal", "wgrib2", "grib2class"}
 RING0_SOURCES = {"project", "netcdfjava", "grib2class"}
 
 CORNER_POINTS = ["corner0", "corner1", "corner2", "corner3"]
+ALL_POINTS = CORNER_POINTS + ["ring0"]
+
+# Display order only - matches the order each source was introduced in
+# this suite's own history (see Grib2CrossDecoderAgreementTest.java's
+# and cross_decoder_agreement.py's own doc comments).
+SOURCE_ORDER = ["project", "netcdfjava", "eccodes", "gdal", "wgrib2", "grib2class"]
 
 
 def load_extraction_csv(path):
@@ -155,6 +167,63 @@ def compare(extraction, expected):
     return failures
 
 
+def fmt_cell(value, ok):
+    if value is None:
+        return "-".rjust(12)
+    mark = "" if ok is None else (" ok" if ok else " FAIL")
+    return f"{value:>11.6f}{mark}"
+
+
+def build_table(extraction, expected):
+    """One row per (domain, point, source) that reported anything, lon/lat/
+    value side by side with an ok/FAIL mark against the shared literal -
+    the human-readable form of exactly what compare() just asserted.
+    """
+    domains = expected["domains"]
+    cross_tool_value_tol = expected["cross_tool_value_tolerance"]
+    cross_tool_pos_tol = expected["cross_tool_position_tolerance"]
+    cross_tool_value_overrides = expected.get("cross_tool_value_tolerance_overrides", {})
+
+    header = f"{'domain':<8} {'point':<8} {'source':<12} {'lon':>14} {'lat':>14} {'value':>14}"
+    lines = [header, "-" * len(header)]
+
+    for domain, cfg in domains.items():
+        corners = cfg["corners"]
+        ring0_expected = cfg.get("ring0_value")
+        exp_by_point = {p: corners[i] for i, p in enumerate(CORNER_POINTS)}
+        exp_by_point["ring0"] = {"value": ring0_expected} if ring0_expected is not None else {}
+
+        rows_before = len(lines)
+        for point in ALL_POINTS:
+            exp = exp_by_point[point]
+            for source in SOURCE_ORDER:
+                reported = extraction.get((domain, source, point))
+                if reported is None:
+                    continue
+
+                if source in INPROCESS_SOURCES:
+                    pos_tol, val_tol = tolerances_for(source, cfg)
+                else:
+                    pos_tol = cross_tool_pos_tol
+                    val_tol = cross_tool_value_overrides.get(domain, cross_tool_value_tol)
+
+                lon_cell = lat_cell = fmt_cell(None, None)
+                if "lon" in reported and "lon" in exp:
+                    lon_cell = fmt_cell(reported["lon"], abs(reported["lon"] - exp["lon"]) <= pos_tol)
+                if "lat" in reported and "lat" in exp:
+                    lat_cell = fmt_cell(reported["lat"], abs(reported["lat"] - exp["lat"]) <= pos_tol)
+                value_cell = fmt_cell(None, None)
+                if "value" in reported and "value" in exp:
+                    value_cell = fmt_cell(reported["value"], abs(reported["value"] - exp["value"]) <= val_tol)
+
+                lines.append(f"{domain:<8} {point:<8} {source:<12} {lon_cell} {lat_cell} {value_cell}")
+
+        if len(lines) > rows_before:
+            lines.append("")
+
+    return lines
+
+
 def main():
     if len(sys.argv) != 4:
         print(
@@ -176,11 +245,8 @@ def main():
 
     failures = compare(extraction, expected)
 
-    sources_by_domain = defaultdict(set)
-    for (domain, source, _point) in extraction:
-        sources_by_domain[domain].add(source)
-    for domain in sorted(expected["domains"]):
-        print(f"{domain}: checked against {', '.join(sorted(sources_by_domain.get(domain, [])))}")
+    for line in build_table(extraction, expected):
+        print(line)
 
     if failures:
         print("\nCROSS-DECODER DISAGREEMENT:", file=sys.stderr)
