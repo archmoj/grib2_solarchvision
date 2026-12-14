@@ -44,6 +44,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
 | grib2class | **2.0.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners only, pending first CI run (see "netCDF-Java (pending first CI confirmation)" below) |
 
 Pins differ slightly between what was hand-run once in this
 investigation (eccodes/GDAL versions available in this sandbox) and what
@@ -129,6 +130,42 @@ Ring0:
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
 | grib2class v2.0.0 `ringSamples()` | 2.884 |
 
+## netCDF-Java (pending first CI confirmation)
+
+A fifth source, added after the table and ring1/ring0 sections above
+were already confirmed in CI: Unidata's own netCDF-Java, re-deriving
+just the 4 ring1 corners (not ring0) via its "Grid Feature Type" API
+(`ucar.nc2.dt.grid.GridDataset`) rather than as a CLI subprocess the way
+wgrib2/GDAL are invoked from `cross_decoder_agreement.py`. It uses the
+same corner values and expected literals already in the HRDPS/HRRR
+tables above - it does not introduce new expected numbers, only a new
+way of re-deriving the existing ones.
+
+It runs in its own Gradle source set
+(`app/src/netcdfTest/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java`,
+task `./gradlew netcdfTest`), separate from the default `test` task:
+Unidata's `edu.ucar:grib` module and this project's own
+`libs/grib-4.3.jar` (needed for `App`'s JPEG 2000 decode path) both
+define classes in the same `ucar.nc2.grib.grib2` package, and the two
+versions aren't link-compatible on one classpath - see the comment on
+`sourceSets.netcdfTest` in `app/build.gradle` for the exact
+`NoSuchMethodError` a shared classpath produced the first time this was
+tried. Being on its own classpath is also why this test can't reuse
+`Grib2Projection.getIxIy()` to locate the ring1 corners the way
+`Grib2CrossDecoderAgreementTest.java` does - that would pull in `App`,
+and transitively `libs/grib-4.3.jar`, right back onto the same
+classpath. It uses the already-known `ix0`/`iy0` literals from the
+"Position: floor(ix, iy) corner" section above instead.
+
+Could not be resolved or compiled in the sandbox that wrote it - both
+Maven Central and the Unidata repository were unreachable there, the
+same class of network restriction `wgrib2` hit in this same
+investigation before its own first CI run (see "CI confirmation"
+above). Treat it exactly the same way until `cross-decoder-agreement.yml`
+confirms or refutes it on a real run: an open gap, not a fourth
+confirmed agreement, however plausible the API usage looks against
+Unidata's own documentation.
+
 ## Where this is enforced going forward
 
 - `app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java` -
@@ -146,6 +183,13 @@ Ring0:
   grib2class on every push, catching drift from a future sample refresh
   or a regression in any of the four tools' own output before it reaches
   this doc or the Java test's literals.
+- `app/src/netcdfTest/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
+  re-derives the same ring1 corners via Unidata's netCDF-Java, in its
+  own `netcdfTest` Gradle source set/task. Runs in
+  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job via
+  `./gradlew netcdfTest`, right after `Grib2CrossDecoderAgreementTest`.
+  See "netCDF-Java (pending first CI confirmation)" above - unverified
+  until that job's first real run.
 
 If `test/grib2_samples/HRDPS.grib2` or `HRRR.grib2` are refreshed again,
 both the Java test's literals and this script's `DOMAINS` floor-index

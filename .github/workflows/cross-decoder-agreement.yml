@@ -11,6 +11,14 @@ name: Cross-Decoder Agreement
 # job), so they only ever run here, where GitHub Actions' runners have
 # ordinary internet access to conda-forge/PyPI/npm.
 #
+# Also runs Grib2NetcdfJavaCrossCheckTest.java - a fifth, genuinely
+# independent source (Unidata's own netCDF-Java), re-deriving just the
+# ring1 corners via its own "grib" I/O module rather than a CLI
+# subprocess. It lives in its own "netcdfTest" Gradle source set, not
+# the default "test" one (see app/build.gradle for why), so it needs
+# its own explicit `./gradlew netcdfTest` step below rather than riding
+# along with the `./gradlew test --tests ...` line above.
+#
 # Kept as its own workflow, separate from ci-cd.yml, because installing a
 # pinned conda/micromamba environment plus Node plus npm packages adds
 # several minutes ci-cd.yml's own fast push/PR feedback loop shouldn't
@@ -57,12 +65,23 @@ jobs:
       - name: Run Grib2CrossDecoderAgreementTest
         run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
+      - name: Run Grib2NetcdfJavaCrossCheckTest
+        run: ./gradlew netcdfTest
+
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: cross-decoder-java-test-report
           path: app/build/reports/tests/test
+          retention-days: 14
+
+      - name: Upload netCDF-Java cross-check report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cross-decoder-netcdf-java-test-report
+          path: app/build/reports/tests/netcdfTest
           retention-days: 14
 
   # Independently re-derives the same ring0/ring1 numbers via eccodes,
