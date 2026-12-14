@@ -64,11 +64,26 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   messages, and `edu.ucar:cdm-core`/`edu.ucar:grib` (netCDF-Java),
   used as an independent cross-check decoder in
   `Grib2NetcdfJavaCrossCheckTest.java` - through their own Maven
-  repository (`artifacts.unidata.ucar.edu`), free of charge. Of the
-  three GRIB2 Data Representation Templates this project decodes,
-  these cover two - JPEG 2000 (Template 5.40) and CCSDS/AEC
-  (Template 5.42); the third, PNG (Template 5.41), goes through the
-  JDK's own `javax.imageio.ImageIO` and uses none of UCAR's code.
+  repository (`artifacts.unidata.ucar.edu`), free of charge. These
+  libraries' own role is narrower than "GRIB2 decoding" might suggest,
+  though: this project parses every GRIB2 section itself (locating
+  Section 0-8 boundaries, reading the grid definition, product
+  definition, and data representation fields, and converting decoded
+  samples to physical values via its own projection math) for every
+  domain, regardless of compression. UCAR's JPEG 2000 and AEC code is
+  handed only the already-located Section 7 payload bytes - and only
+  for the two Data Representation Templates that need it, JPEG 2000
+  (Template 5.40) and CCSDS/AEC (Template 5.42) - purely to decompress
+  them back into raw samples, which this project's own code then
+  converts the same way regardless of which template produced them.
+  Templates that don't need JPEG 2000/AEC/PNG at all - simple packing
+  (Template 5.0) and complex packing (Templates 5.2/5.3, used by HRRR
+  and GFS among others) - are decoded entirely by this project's own
+  code, with no UCAR or other vendored dependency involved anywhere in
+  the process. PNG (Template 5.41) sits in between: its own section
+  parsing is this project's code same as every other template, but its
+  payload decompression goes through the JDK's own
+  `javax.imageio.ImageIO`, not UCAR's code.
 - **[JNA (Java Native Access)](https://github.com/java-native-access/jna)**,
   the community project behind the native-interop library UCAR's own
   `libaec-jna` is itself built on, for the AEC decompression support
