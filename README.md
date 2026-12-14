@@ -601,9 +601,9 @@ reports is verified, point for point, against eccodes, GDAL, and
 wgrib2 independently decoding the same real file, and `ring0`'s
 bilinear estimate is cross-checked against grib2class v2.0.1's own,
 separately-implemented interpolation of those same verified corners.
-[`Grib2NetcdfJavaCrossCheckTest.java`](app/src/test/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java)
-adds a fifth, independent re-derivation of the same `ring1` corners and
-`ring0` estimate via Unidata's own netCDF-Java, CI-confirmed 2026-12-14.
+The same test file also re-derives the same `ring1` corners and `ring0`
+estimate via Unidata's own netCDF-Java, a fifth independent decoder,
+CI-confirmed 2026-12-14.
 
 # Fetching live forecast data reliably
 

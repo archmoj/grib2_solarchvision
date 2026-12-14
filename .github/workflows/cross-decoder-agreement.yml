@@ -17,15 +17,22 @@ name: Cross-Decoder Agreement
 # Actions' runners have ordinary internet access to conda-forge/PyPI/
 # npm.
 #
-# Also runs Grib2NetcdfJavaCrossCheckTest.java - a fifth, genuinely
-# independent source (Unidata's own netCDF-Java), re-deriving the same
-# ring1 corners and ring0 bilinear estimate via its own "grib" I/O
-# module rather than a CLI subprocess. It's a normal part of the default
-# `test` source set (see app/libs/README.md for why that's safe - the
-# JPEG 2000 codec jar App.java needs was trimmed down to just the
+# Grib2CrossDecoderAgreementTest.java also re-derives the same ring1
+# corners and ring0 bilinear estimate via a fifth, genuinely independent
+# source - Unidata's own netCDF-Java - through its own "grib" I/O module
+# rather than a CLI subprocess. This used to be a separate test class
+# (Grib2NetcdfJavaCrossCheckTest.java); merged into
+# Grib2CrossDecoderAgreementTest.java 2026-12-14 so the two files'
+# identical per-domain literals (ix0/iy0/expectedLon/expectedLat/
+# expectedCelsius) didn't have to be kept in sync by hand on every
+# fixture refresh - see that Java test's own doc comment for why the
+# merge doesn't weaken the actual independence (netCDF-Java still
+# decodes through its own, separate API; only the expected literals and
+# the already-verified ix0/iy0 are shared). It's a normal part of the
+# default `test` source set (see app/libs/README.md for why that's safe
+# - the JPEG 2000 codec jar App.java needs was trimmed down to just the
 # classes it actually uses, so it no longer collides with Unidata's
-# netCDF-Java modules on the same classpath), so it rides along with the
-# same `--tests` line below rather than needing a step of its own.
+# netCDF-Java modules on the same classpath).
 #
 # Kept as its own workflow, separate from ci-cd.yml, because installing a
 # pinned conda/micromamba environment plus Node plus npm packages adds
@@ -46,13 +53,12 @@ permissions:
   contents: read
 
 jobs:
-  # Runs Grib2CrossDecoderAgreementTest.java and
-  # Grib2NetcdfJavaCrossCheckTest.java by themselves (not the full
+  # Runs Grib2CrossDecoderAgreementTest.java by itself (not the full
   # `./gradlew build`), so a failure here is unambiguous: a real decode
   # disagreeing with its own hardcoded literals, not some unrelated test
-  # elsewhere in the suite. ci-cd.yml's own full build still runs both
-  # tests too (they're a normal part of app/src/test/java), so this job
-  # is a faster, more targeted signal, not a replacement.
+  # elsewhere in the suite. ci-cd.yml's own full build still runs it too
+  # (it's a normal part of app/src/test/java), so this job is a faster,
+  # more targeted signal, not a replacement.
   java-cross-decoder-test:
     runs-on: ubuntu-latest
     steps:
@@ -71,8 +77,8 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
-      - name: Run Grib2CrossDecoderAgreementTest and Grib2NetcdfJavaCrossCheckTest
-        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest" --tests "grib2_solarchvision.Grib2NetcdfJavaCrossCheckTest"
+      - name: Run Grib2CrossDecoderAgreementTest
+        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
       - name: Upload test report
         if: always()

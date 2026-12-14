@@ -30,11 +30,13 @@ dependencies {
 
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    // Grib2NetcdfJavaCrossCheckTest only - Unidata's own netCDF-Java,
-    // used as a fourth genuinely independent GRIB2 decoder (alongside
-    // eccodes/GDAL/wgrib2 in .github/scripts/cross_decoder_agreement.py)
-    // to cross-check Grib2CrossDecoderAgreementTest's own Toronto
-    // Pearson literals. cdm-core is the Common Data Model core (the
+    // Grib2CrossDecoderAgreementTest only - Unidata's own netCDF-Java,
+    // used as a fifth genuinely independent GRIB2 decoder (alongside
+    // eccodes/GDAL/wgrib2 in .github/scripts/cross_decoder_agreement.py,
+    // and grib2class, the fourth non-independent one) to cross-check
+    // that same test's own Toronto Pearson/Vancouver literals (this
+    // used to be a separate test class, Grib2NetcdfJavaCrossCheckTest -
+    // merged 2026-12-14). cdm-core is the Common Data Model core (the
     // Grid Feature Type API - GridDataset, GridCoordSystem); grib is the
     // I/O Service Provider that teaches it to actually read GRIB2 bytes.
     // Resolved from the Unidata repository already configured above (the

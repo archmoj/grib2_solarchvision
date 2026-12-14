@@ -335,6 +335,28 @@ actually work. **`cross-decoder-agreement.yml`'s
 first real run**, same day: netCDF-Java decodes GDPS/GFS/RAP/IFS/RDPA
 correctly too, not just HRDPS/HRRR.
 
+**Merged into `Grib2CrossDecoderAgreementTest.java` (2026-12-14)** -
+this was `Grib2NetcdfJavaCrossCheckTest.java`, a separate test class,
+from when it was first added through the "extended to all 7 domains"
+paragraph above. By that point its own per-domain literals
+(ix0/iy0/expectedLon/expectedLat/expectedCelsius) were a verbatim
+duplicate of `Grib2CrossDecoderAgreementTest`'s own - every fixture
+refresh meant updating both files in lockstep, by hand, with nothing
+enforcing they stayed in sync. Folded into one file: each domain is now
+a single `@Test` method that asserts this project's own decode AND (via
+two small shared helpers, `netcdfJavaRing1Only()`/
+`netcdfJavaRing1AndRing0()`) netCDF-Java's independent decode against
+the same literal arrays, declared once. The method names above
+(`hrdps_ring1CornersAndRing0_agreeWithNetcdfJava()`, etc.) no longer
+exist as such - that assertion now lives inside
+`hrdps_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava()`
+and its siblings. Genuine independence is unaffected by the merge:
+netCDF-Java still decodes through its own, separate
+`GridCoordSystem`/`GridDatatype` API, never through
+`Grib2Projection`/`GRIB2CLASS` - only the expected literals and the
+already cross-decoder-verified `ix0`/`iy0` integer indices are shared,
+which is what makes the merge safe rather than a shortcut.
+
 ## Where this is enforced going forward
 
 - `app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java` -
@@ -342,10 +364,12 @@ correctly too, not just HRDPS/HRRR.
   end-to-end (`GribTestSupport.newApp()`, same pattern as
   `Grib2RealDataDecodeTest.java`) and asserts the ring1 corner
   geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP, the ring0 bilinear
-  result) against the literals above. Runs as part of the normal Gradle
-  `test` task (so also inside `ci-cd.yml`'s `./gradlew build`), and on
-  its own in `cross-decoder-agreement.yml`'s `java-cross-decoder-test`
-  job.
+  result) against the literals above, through BOTH this project's own
+  decode and Unidata's netCDF-Java (see "Merged into
+  Grib2CrossDecoderAgreementTest.java" above). Runs as part of the
+  normal Gradle `test` task (so also inside `ci-cd.yml`'s
+  `./gradlew build`), and on its own in
+  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job.
 - `.github/scripts/cross_decoder_agreement.py` +
   `.github/workflows/cross-decoder-agreement.yml`'s
   `independent-tool-cross-check` job - re-derives the same corners from
@@ -353,14 +377,6 @@ correctly too, not just HRDPS/HRRR.
   grib2class on every push, catching drift from a future sample refresh
   or a regression in any of the four tools' own output before it reaches
   this doc or the Java test's literals.
-- `app/src/test/java/grib2_solarchvision/Grib2NetcdfJavaCrossCheckTest.java` -
-  re-derives the same ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP)
-  ring0 estimate via Unidata's netCDF-Java, across all 7 domains,
-  CI-confirmed (see "Extended to all 7 domains" above). A normal part
-  of the Gradle `test` task (so also inside `ci-cd.yml`'s
-  `./gradlew build`), and alongside `Grib2CrossDecoderAgreementTest` in
-  `cross-decoder-agreement.yml`'s `java-cross-decoder-test` job. See
-  "netCDF-Java (CI-confirmed 2026-12-14)" above.
 
 If any `test/grib2_samples/*.grib2` fixture used above is refreshed
 again, both the Java test's literals and this script's `DOMAINS`

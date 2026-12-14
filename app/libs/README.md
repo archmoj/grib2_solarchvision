@@ -18,8 +18,8 @@ trim" below). The jar currently in this directory is the second,
 this project ever used (confirmed by grepping `app/src/main/java/` for
 `^import ucar\.` - `Grib2JpegDecoder` is the only hit). Worse, those
 unused classes collided with the `edu.ucar:grib`/`edu.ucar:cdm-core`
-modules added later for `Grib2NetcdfJavaCrossCheckTest.java` (Unidata's
-netCDF-Java, used as a cross-decoder-agreement check): both jars define
+modules added later for `Grib2CrossDecoderAgreementTest.java`'s own
+netCDF-Java cross-check (Unidata's netCDF-Java): both jars define
 classes in the same `ucar.nc2.grib.grib2` package, and a classloader
 can't let two jars each supply a different version of one class name on
 the same classpath - see `git log` / `test/grib2_cross_decoder_agreement.md`

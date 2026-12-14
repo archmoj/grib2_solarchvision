@@ -63,7 +63,7 @@ started with his willingness to explain it. Thank you, Mr. Poulin.
   `libaec-native` libraries used to decode AEC-compressed GRIB2
   messages, and `edu.ucar:cdm-core`/`edu.ucar:grib` (netCDF-Java),
   used as an independent cross-check decoder in
-  `Grib2NetcdfJavaCrossCheckTest.java` - through their own Maven
+  `Grib2CrossDecoderAgreementTest.java` - through their own Maven
   repository (`artifacts.unidata.ucar.edu`), free of charge. These
   libraries' own role is narrower than "GRIB2 decoding" might suggest,
   though: this project parses every GRIB2 section itself (locating
