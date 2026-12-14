@@ -102,6 +102,14 @@ final class Grib2Projection {
 
       lon = ix * (lon2 - lon1) / (g.gridNx - 1) + lon1;
       lat = iy * (lat2 - lat1) / (g.gridNy - 1) + lat1;
+
+      // Same -180..180 fold MERCATOR/POLAR_STEREOGRAPHIC/LAMBERT_CONFORMAL
+      // below already use, applied here too for consistency across every
+      // projection type - a globally-spanning domain's own Lo1/Lo2 (e.g.
+      // GFS: 0 to 359.75) would otherwise come straight through in
+      // native 0-360 form instead.
+      lon = (lon + 360) % 360;
+      if (lon > 180) lon -= 360;
     }
 
     if (g.gridTypeOfProjection == ROTATED_LATITUDE_LONGITUDE) {
@@ -158,9 +166,16 @@ final class Grib2Projection {
       lat = asin(z);
       lon = atan2(y, x);
 
-      if (lon < lon1) lon += 360;
-      else if (lon > lon2) lon -= 360;
-
+      // atan2 already returns a value in (-180,180], so this -180..180
+      // fold is a no-op here in practice, not new correction - it
+      // replaces an earlier version of this branch that instead folded
+      // into a window around lon1/lon2 (this grid's own native-ish
+      // range), which disagreed with every other projection's -180..180
+      // convention below. See mercator_getLonLat_matchesEccodesDecodedGeography_gridA
+      // in Grib2ProjectionTest.java for why -180..180 is this project's
+      // chosen convention.
+      lon = (lon + 360) % 360;
+      if (lon > 180) lon -= 360;
     }
 
     if (g.gridTypeOfProjection == MERCATOR) {

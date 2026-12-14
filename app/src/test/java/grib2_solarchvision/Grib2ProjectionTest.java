@@ -111,7 +111,12 @@ class Grib2ProjectionTest {
   @Test
   void proj0_getLonLat_bottomLeftCorner_isSouthPoleAntimeridian () {
     float[] ll = Grib2Projection.getLonLat(0, 0, plainLatLonGrid());
-    assertEquals(-180.0f, ll[0], EPS);
+    // The -180..180 fold's exact boundary case: -180 and +180 are the
+    // same physical antimeridian, and this project's own
+    // "(lon + 360) % 360; if (lon > 180) lon -= 360" fold (used by every
+    // projection's getLonLat) always lands exactly on +180 at this
+    // boundary, never -180 - confirmed here rather than assumed.
+    assertEquals(180.0f, ll[0], EPS);
     assertEquals(-90.0f, ll[1], EPS);
   }
 
@@ -651,12 +656,18 @@ class Grib2ProjectionTest {
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
 
+    // lon columns are already folded into this project's own -180..180
+    // getLonLat convention - Lo2=359.75 itself (the grid's own corner,
+    // ix=1439) comes back as -0.25, not 359.75, since every projection's
+    // getLonLat now ends with the same "(lon + 360) % 360; if (lon > 180)
+    // lon -= 360" fold (see latLon_getLonLat_allFourCorners_... below for
+    // the same point made against the raw Lo1/Lo2 values directly).
     float[][] expected = {
       // ix,   iy,    lon,    lat
       {   0,    0,     0,    90 },
-      {1439,    0, 359.75f,  90 },
+      {1439,    0, -0.25f,   90 },
       {   0,  720,     0,   -90 },
-      {1439,  720, 359.75f, -90 },
+      {1439,  720, -0.25f,  -90 },
       { 720,  360,   180,     0 },
       { 480,  480,   120,   -30 },
     };
@@ -688,12 +699,15 @@ class Grib2ProjectionTest {
       0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
 
+    // lon columns are already folded into this project's own -180..180
+    // getLonLat convention - see latLon_getLonLat_realGfsGridParameters
+    // above for why Lo2=359.85 itself comes back as -0.15, not 359.85.
     float[][] expected = {
       // ix,   iy,    lon,    lat
       {   0,     0,    0,    -90 },
-      {2399,     0, 359.85f, -90 },
+      {2399,     0, -0.15f,  -90 },
       {   0,  1200,    0,     90 },
-      {2399,  1200, 359.85f,  90 },
+      {2399,  1200, -0.15f,   90 },
       {1200,   600,  180,      0 },
       { 800,   800,  120,     30 },
     };
@@ -795,12 +809,18 @@ class Grib2ProjectionTest {
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
 
+    // Lo2 itself is 359.75, but getLonLat folds every projection's output
+    // into -180..180 (see Grib2Projection.getLonLat's own LATITUDE_LONGITUDE
+    // branch), so the real assertion is "equals Lo2, expressed in that
+    // convention" (-0.25), not literally Lo2's own raw value - this is
+    // still the same GRIB2 Section 3 identity underneath, just read
+    // through the fold.
     float[] first = Grib2Projection.getLonLat(0, 0, g);
     assertEquals(0.0f, first[0], EPS, "lon at (0,0) must exactly equal Lo1 - GRIB2's own definition");
     assertEquals(90.0f, first[1], EPS, "lat at (0,0) must exactly equal La1 - GRIB2's own definition");
 
     float[] last = Grib2Projection.getLonLat(1439, 720, g);
-    assertEquals(359.75f, last[0], EPS, "lon at (Nx-1,Ny-1) must exactly equal Lo2 - GRIB2's own definition");
+    assertEquals(-0.25f, last[0], EPS, "lon at (Nx-1,Ny-1) must exactly equal Lo2 (359.75, folded to -180..180) - GRIB2's own definition");
     assertEquals(-90.0f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal La2 - GRIB2's own definition");
 
     // The other 2 corners of the rectangle - for plain lat/lon, lon
@@ -810,7 +830,7 @@ class Grib2ProjectionTest {
     // bug that broke only the x-axis fix or only the y-axis fix, which
     // the two diagonal corners above couldn't distinguish from each other.
     float[] topRight = Grib2Projection.getLonLat(1439, 0, g);
-    assertEquals(359.75f, topRight[0], EPS, "lon at (Nx-1,0) must exactly equal Lo2");
+    assertEquals(-0.25f, topRight[0], EPS, "lon at (Nx-1,0) must exactly equal Lo2 (359.75, folded to -180..180)");
     assertEquals(90.0f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal La1");
 
     float[] bottomLeft = Grib2Projection.getLonLat(0, 720, g);
