@@ -8775,7 +8775,7 @@ public class App extends PApplet {
           }
 
           _print("Type of data:\t");
-          this.TypeOfData = SectionNumbers[20];
+          this.TypeOfData = SectionNumbers[21];
           switch (this.TypeOfData) {
             case 0: _println("Analysis products"); break;
             case 1: _println("Forecast products"); break;
