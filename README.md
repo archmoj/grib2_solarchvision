@@ -4,6 +4,14 @@ developed by [Mojtaba Samimi
 [Processing](https://processing.org/) language. It is available for
 `GNU/Linux`, `macOS`, and `Microsoft Windows`.
 
+Its own GRIB2 decode is checked against four independent decoders -
+eccodes, GDAL, wgrib2, and Unidata's netCDF-Java - not just against
+itself; see [Testing](#testing) for the full cross-decoder-agreement
+setup and what it's caught. Its dependency-free JS sibling,
+[`grib2class`](https://github.com/archmoj/grib2class), ports the same
+decoder to the browser, with a [live demo](https://archmoj.github.io/grib2class/)
+you can try without installing anything.
+
 # Table of contents
 
 -   [Why this exists](#why-this-exists)
