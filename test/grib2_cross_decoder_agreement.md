@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.0.1's own, separately-implemented
+cross-checked against grib2class v2.0.3's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.0.1**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.0.3**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -72,11 +72,33 @@ separate plugin packages the plain `gdal` metapackage does not pull in,
 unlike the monolithic apt build used in the original investigation) and
 runs `.github/scripts/cross_decoder_agreement.py` on every push. **That
 job's first run (2026-12-13) confirmed all four sources - eccodes, GDAL,
-wgrib2 and grib2class v2.0.1 - agree within tolerance for every ring1
-corner and both ring0 estimates, closing the gap.** If a future run
-disagrees, that job fails with the tool's own stdout/stderr in the log
-(see `cross_decoder_agreement.py`'s `run()` helper) and this doc plus
+wgrib2 and grib2class (whichever version was pinned at the time - see
+the workflow file's own history; this section intentionally doesn't
+restate a specific one here, since that run predates several of this
+pin's own later bumps) - agree within tolerance for every ring1 corner
+and both ring0 estimates, closing the gap.** If a future run disagrees,
+that job fails with the tool's own stdout/stderr in the log (see
+`cross_decoder_agreement.py`'s `run()` helper) and this doc plus
 `Grib2CrossDecoderAgreementTest.java`'s literals need revisiting.
+
+## Pin bump: grib2class 2.0.2 -> 2.0.3 (2026-12-16)
+
+grib2class 2.0.3 was reverified locally against this project's own
+`test/grib2_cross_decoder_expected.json` before bumping the pin above
+and in `.github/workflows/cross-decoder-agreement.yml`/
+`.github/scripts/cross_decoder_agreement.py`: every file
+`cross_decoder_agreement.py` actually loads from grib2class
+(`grib2class.js`, `ringSamples.js`, `jpeg2000decoder.js`, `info.js`) is
+byte-identical between v2.0.1 and v2.0.3 except for one line in
+`grib2class.js` (`grib2class_type_valid_time`, 2026-12-15) that corrects
+a `TypeOfData` octet-index bug - a metadata field this cross-check never
+reads. Running `grib2class_ring0_and_corners()` from a local checkout
+against grib2class@2.0.3 for all 5 domains that use it (HRDPS, HRRR,
+GDPS, GFS, RAP) reproduced every ring0 value and all 4 ring1 corners
+already recorded in `test/grib2_cross_decoder_expected.json`, within
+that file's own tolerances (largest observed difference: 0.0005, against
+a 0.01 tolerance) - confirming the bump changes no numeric expectation
+anywhere in this suite.
 
 ## Position: floor(ix, iy) corner
 
@@ -112,7 +134,7 @@ here, the station longitude passed to `getIxIy()` is native
 
 Ring1 corners (`(ix0,iy0)`, `(ix0+1,iy0)`, `(ix0,iy0+1)`, `(ix0+1,iy0+1)`):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.1 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.3 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.658448 | 43.680276 | 2.329 | 2.329 | 2.329 |
 | 1 | -79.630984 | 43.669836 | 2.863 | 2.863 | 2.863 |
@@ -124,13 +146,13 @@ Ring0 (bilinear estimate at the exact station coordinate):
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python, matches `Grib2Geodesy`/`Grib2Projection` formulas) | 3.142 |
-| grib2class v2.0.1 `ringSamples()` | 3.142 |
+| grib2class v2.0.3 `ringSamples()` | 3.142 |
 
 ## HRRR (Lambert conformal, Template 5.3 complex packing)
 
 Ring1 corners:
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.1 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.3 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.644145 | 43.656672 | 2.727 | 2.7275 | 2.728 |
 | 1 | -79.607710 | 43.651487 | 3.540 | 3.540 | 3.540 |
@@ -147,7 +169,7 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
-| grib2class v2.0.1 `ringSamples()` | 2.884 |
+| grib2class v2.0.3 `ringSamples()` | 2.884 |
 
 ## GDPS, GFS, RAP, IFS, RDPA (added 2026-12-14)
 
@@ -165,7 +187,7 @@ the next time this branch runs in CI.
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.1 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.3 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.650024 | 43.649994 | 3.888 | 3.888 | 3.888 |
 | 1 | -79.5 | 43.649994 | 4.588 | 4.588 | 4.588 |
@@ -177,13 +199,13 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (`Grib2Projection.getIxIy()`, run standalone - see below) | 3.817 |
-| grib2class v2.0.1 `ringSamples()` | 3.817 |
+| grib2class v2.0.3 `ringSamples()` | 3.817 |
 
 ### GFS (regular lat/lon, Template 5.3 complex packing + spatial differencing)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.1 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.3 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.75 | 43.75 | 4.755 | 4.755 | 4.755 |
 | 1 | -79.5 | 43.75 | 5.635 | 5.635 | 5.635 |
@@ -195,13 +217,13 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear | 5.753 |
-| grib2class v2.0.1 `ringSamples()` | 5.753 |
+| grib2class v2.0.3 `ringSamples()` | 5.753 |
 
 ### RAP (Lambert conformal, Template 5.40 JPEG 2000)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.1 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.3 (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.703809 | 43.660739 | 2.024 | 2.024 | 2.024 |
 | 1 | -79.545833 | 43.647721 | 3.024 | 3.024 | 3.024 |
@@ -213,7 +235,7 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear | 2.341 |
-| grib2class v2.0.1 `ringSamples()` | 2.341 |
+| grib2class v2.0.3 `ringSamples()` | 2.341 |
 
 Getting RAP's own ring0 literal right required running
 `Grib2Projection.getIxIy()`/`getLonLat()` standalone (`javac`/`java`,
@@ -241,7 +263,7 @@ Ring1 corners (Toronto Pearson):
 | 2 | -79.75 | 43.5 | 7.065 | 7.065 |
 | 3 | -79.5 | 43.5 | 8.315 | 8.315 |
 
-No grib2class column - grib2class v2.0.1 doesn't implement Template
+No grib2class column - grib2class v2.0.3 doesn't implement Template
 5.42 (CCSDS/AEC) at all, so there's no independent bilinear
 implementation to check a ring0 literal against here. No ring0 row,
 for the same reason.
