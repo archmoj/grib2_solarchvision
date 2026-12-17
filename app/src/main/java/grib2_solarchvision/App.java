@@ -12244,9 +12244,15 @@ public class App extends PApplet {
   // snapped only ever appears on a dist_ring="0" sample, and only
   // when the requested station landed within GRID_SNAP_EPSILON_KM of
   // an actual grid vertex - the common case is its absence, meaning
-  // that sample's value is the bilinear interpolation of the 4
-  // vertices surrounding the request rather than one vertex's raw
-  // value. See exportRunSamplesXML.
+  // that sample's value is either the bilinear interpolation of the 4
+  // vertices surrounding the request (an ordinary physical field), or -
+  // for a categorical field, e.g. a precipitation-type code table -
+  // whichever single one of those same 4 vertices is actually closest,
+  // since a code number has no meaningful "in-between" to interpolate
+  // (see isCategoricalParameter/buildNearestRing0SampleXML). Neither
+  // case sets snapped - that attribute means something more specific
+  // (the station itself landed on a vertex), not "this ring0 happens to
+  // equal one vertex's raw value". See exportRunSamplesXML.
   //
   // dist_angle is the opposite: present only on dist_ring="1"/"2"
   // samples (never ring0, whose distance is ~0 - no bearing is
@@ -12516,6 +12522,71 @@ public class App extends PApplet {
     return s.toString();
   }
 
+  // Is this layer/level a categorical field (a GRIB2 code-table-numbered
+  // parameter with no physical "in-between", e.g. a precipitation-type
+  // flag) rather than an ordinary physical one? See
+  // Grib2XmlUtil.isCategoricalUnit, which does the actual check (and is
+  // where it's unit-tested - this is just wired to this class's own
+  // allParameterNamesAndUnits/splitNameAndUnit).
+  boolean isCategoricalParameter (int layerID, int levelID) {
+    String nameAndUnit = allParameterNamesAndUnits[layerID][levelID];
+    if (nameAndUnit == null) return false;
+    String unit = Grib2XmlUtil.splitNameAndUnit(nameAndUnit)[1];
+    return Grib2XmlUtil.isCategoricalUnit(unit);
+  }
+
+  // Like buildInterpolatedSampleXML, but for a categorical field (see
+  // isCategoricalParameter above): instead of bilinearly blending the 4
+  // corners surrounding the requested station, this reads off whichever
+  // single one of those same 4 corners is actually closest to it -
+  // nearestIx/nearestIy, the same rounded grid index exportRunSamplesXML
+  // already computes to test for an exact-vertex snap - exactly the
+  // nearest-neighbor policy grib2class's own demo now applies to its
+  // globe hover for these fields. Still reported at the station's own
+  // requested lon/lat with dist_km=0, same as buildInterpolatedSampleXML
+  // - this is still "the value AT that exact point", just picked by
+  // nearest-neighbor instead of interpolated - and deliberately NOT
+  // marked snapped="true": that attribute specifically means the
+  // station itself landed within GRID_SNAP_EPSILON_KM of a vertex (see
+  // exportRunSamplesXML's own stationSnapped check), which has nothing
+  // to do with why a single vertex was picked here. Returns null if that
+  // nearest vertex falls outside the grid or is undefined there - same
+  // policy as every other sample builder in this file.
+  String buildNearestRing0SampleXML (
+    int timeID, int layerID, int levelID, int memberID,
+    int nearestIx, int nearestIy, float stationLon, float stationLat, boolean isEnsemble
+  ) {
+    if ((nearestIx < 0) || (nearestIx >= gridNx) || (nearestIy < 0) || (nearestIy >= gridNy)) return null;
+
+    float value = allDataValues[timeID][layerID][levelID][memberID][nearestIy * gridNx + nearestIx];
+    if (is_undefined_FLOAT(value)) return null;
+
+    int forecastHour = forecastHourForTimeID(timeID);
+
+    StringBuilder s = new StringBuilder();
+    s.append("    <sample");
+    s.append(" param=\"").append(parameterCompositeId(layerID, levelID)).append("\"");
+    s.append(" forecast_hour=\"").append(forecastHour).append("\"");
+    s.append(" valid_time=\"").append(validTimeString(forecastHour)).append("\"");
+    s.append(" lon=\"").append(String.format("%.7f", stationLon)).append("\"");
+    s.append(" lat=\"").append(String.format("%.7f", stationLat)).append("\"");
+    s.append(" dist_km=\"").append(String.format("%.3f", 0.0)).append("\"");
+    s.append(" dist_ring=\"0\"");
+    // data_center_id moved to the <model> legend line in <head> - see
+    // buildModelLegendXML - since it's a function of model_id alone,
+    // not of the individual sample; model_id below is still what a
+    // consumer looks it up by.
+    s.append(" model_id=\"").append(xmlEscape(DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01])).append("\"");
+    s.append(" run_time=\"").append(runTimeString()).append("\"");
+    if (isEnsemble) {
+      decodedMemberNumber(timeID, layerID, levelID, memberID); // DEBUG=1 only - see decodedMemberNumber's own comment
+      s.append(" member=\"").append(memberID).append("\"");
+    }
+    s.append(">").append(String.format("%.2f", value)).append("</sample>");
+
+    return s.toString();
+  }
+
   // Bearings for ring2's 8 circle points (degrees clockwise from
   // north): N, NE, E, SE, S, SW, W, NW.
   float[] CIRCLE_BEARINGS = { 0, 45, 90, 135, 180, 225, 270, 315 };
@@ -12653,11 +12724,14 @@ public class App extends PApplet {
     // Does the requested station land within GRID_SNAP_EPSILON_KM of
     // an actual grid vertex? If so, ring0 is that vertex's raw
     // value (no interpolation) and ring1 is its 4 cardinal
-    // neighbors. Otherwise ring0 is the bilinear interpolation of
-    // the 4 grid vertices surrounding the request, and ring1 is
-    // those same 4 corner vertices as their own raw samples - so a
-    // consumer can see exactly what ring0's interpolation was built
-    // from either way.
+    // neighbors. Otherwise ring0 is either the bilinear interpolation
+    // of the 4 grid vertices surrounding the request (an ordinary
+    // physical field), or - for a categorical field - whichever single
+    // one of those same 4 vertices is actually closest (see
+    // isCategoricalParameter/buildNearestRing0SampleXML below), and
+    // ring1 is those same 4 corner vertices as their own raw samples
+    // either way - so a consumer can see exactly what ring0 was built
+    // from.
     int nearestIx = PApplet.round(fx);
     int nearestIy = PApplet.round(fy);
     float[] nearestLonLat = getLonLat((float) nearestIx, (float) nearestIy);
@@ -12741,12 +12815,25 @@ public class App extends PApplet {
         // <body> - this flag defers the legend until we actually know.
         boolean anySampleThisLayerLevel = false;
 
+        // Same for every timeID/memberID below (it's purely a property
+        // of which parameter this layer/level is) - computed once here
+        // rather than inside that loop. See isCategoricalParameter.
+        boolean categorical = isCategoricalParameter(layerID, levelID);
+
         for (int timeID = 0; timeID < DATA_numTimes; timeID++) {
           for (int memberID = 0; memberID < DATA_numMembers; memberID++) {
-            String ring0Sample = stationSnapped ?
-              buildSampleXML(timeID, layerID, levelID, memberID, nearestIx, nearestIy, 0, isEnsemble, true) :
-              buildInterpolatedSampleXML(timeID, layerID, levelID, memberID,
+            String ring0Sample;
+            if (stationSnapped) {
+              ring0Sample = buildSampleXML(timeID, layerID, levelID, memberID, nearestIx, nearestIy, 0, isEnsemble, true);
+            }
+            else if (categorical) {
+              ring0Sample = buildNearestRing0SampleXML(timeID, layerID, levelID, memberID,
+                nearestIx, nearestIy, stationLon, stationLat, isEnsemble);
+            }
+            else {
+              ring0Sample = buildInterpolatedSampleXML(timeID, layerID, levelID, memberID,
                 cornerIx0, cornerIy0, fracX, fracY, stationLon, stationLat, isEnsemble);
+            }
             if (ring0Sample != null) {
               body.add(ring0Sample);
               anySampleThisLayerLevel = true;

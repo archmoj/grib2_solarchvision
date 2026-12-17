@@ -39,4 +39,25 @@ final class Grib2XmlUtil {
     }
     return new String[] { name, unit };
   }
+
+  // A categorical field's own code numbers aren't a physical quantity -
+  // they're an arbitrary index into some GRIB2 code table (e.g.
+  // Categorical Rain/Freezing Rain/Ice Pellets/Snow, Code table 4.222 -
+  // see App.java's own "case 33"/"case 34"/... ParameterNameAndUnit
+  // assignments). Bilinearly blending two of those the way
+  // App.buildInterpolatedSampleXML does for every other (physical) field
+  // would produce something like 2.5 sitting "between" Freezing Rain and
+  // Ice Pellets - a value the table doesn't define. This mirrors the
+  // grib2class sibling project's own identical fix (see that project's
+  // demo/render.js isCategoricalVariable): every categorical parameter's
+  // own ParameterNameAndUnit string already marks this for us, the same
+  // way there - the "unit" half (after splitNameAndUnit splits off the
+  // trailing "(...)") mentions "Code table" somewhere, either as
+  // "Code table N.M" directly or as "see Code table N.M" for a couple of
+  // binary-probability parameters - rather than a physical unit like "K"
+  // or "Pa". Checking for that one substring covers every one of them
+  // (present or future) without a hardcoded parameter-number list.
+  static boolean isCategoricalUnit (String unit) {
+    return (unit != null) && unit.contains("Code table");
+  }
 }

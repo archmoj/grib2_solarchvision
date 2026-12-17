@@ -70,4 +70,49 @@ class Grib2XmlUtilTest {
     assertArrayEquals(new String[] { "", "" },
       Grib2XmlUtil.splitNameAndUnit(null));
   }
+
+  // isCategoricalUnit: a dist_ring="0" sample should be nearest-neighbor,
+  // not bilinear, for exactly these units - see App.isCategoricalParameter/
+  // buildNearestRing0SampleXML. Every string below is a real "unit" half
+  // App.java's own ParameterNameAndUnit assignments produce (confirmed via
+  // grep against App.java at the time this was written), not a made-up
+  // example, so this doubles as a regression guard against a future
+  // ParameterNameAndUnit edit drifting away from the "Code table" wording
+  // this detection relies on.
+
+  @Test
+  void isCategoricalUnit_codeTableDirectly_categorical () {
+    // e.g. "Categorical Rain(Code table 4.222)"
+    assertEquals(true, Grib2XmlUtil.isCategoricalUnit("Code table 4.222"));
+  }
+
+  @Test
+  void isCategoricalUnit_anotherCodeTableNumber_categorical () {
+    // e.g. "Cloud Top Height Quality Indicator(Code table 4.219)"
+    assertEquals(true, Grib2XmlUtil.isCategoricalUnit("Code table 4.219"));
+  }
+
+  @Test
+  void isCategoricalUnit_seeCodeTablePrefix_categorical () {
+    // e.g. "Binary Probability of Precipitation Exceeding Average
+    // Recurrence Intervals (ARI)(see Code table 4.222)" - "Code table"
+    // isn't the first word here, so this only passes if the check looks
+    // for the substring anywhere, not just at the start.
+    assertEquals(true, Grib2XmlUtil.isCategoricalUnit("see Code table 4.222"));
+  }
+
+  @Test
+  void isCategoricalUnit_physicalUnit_notCategorical () {
+    assertEquals(false, Grib2XmlUtil.isCategoricalUnit("K"));
+  }
+
+  @Test
+  void isCategoricalUnit_emptyUnit_notCategorical () {
+    assertEquals(false, Grib2XmlUtil.isCategoricalUnit(""));
+  }
+
+  @Test
+  void isCategoricalUnit_nullUnit_notCategorical () {
+    assertEquals(false, Grib2XmlUtil.isCategoricalUnit(null));
+  }
 }
