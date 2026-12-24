@@ -60,4 +60,61 @@ final class Grib2XmlUtil {
   static boolean isCategoricalUnit (String unit) {
     return (unit != null) && unit.contains("Code table");
   }
+
+  // Is this a plain-degree angular unit (a compass-style 0-360 value),
+  // as opposed to some other unit that merely happens to contain the
+  // word "degree" (e.g. "degree per day", a temperature TREND, not an
+  // angle - confirmed via App.java's own "Surface Temperature
+  // Trend(degree per day)")? Every genuinely angular unit actually used
+  // in App.java's own ParameterNameAndUnit assignments is one of this
+  // exact handful of spellings - "true" (the oceanic convention of
+  // dropping the word "degree" and keeping only "true", e.g. "Wind
+  // Direction (from which blowing)(true)"), "deg"/"Deg", "degree",
+  // "degree true"/"degree True", or the bare "°" glyph - confirmed via
+  // grep against App.java at the time this was written, so this checks
+  // for those exact spellings (case-insensitively) rather than merely
+  // containing "degree", which "degree per day" would also wrongly
+  // match. Not exported on its own - see isCircularDirectionNameAndUnit
+  // below, which also requires the parameter's own NAME to say
+  // "direction": unit alone isn't enough, since a handful of other,
+  // non-circular GRIB2 parameters (lon/lat coordinates, "Critical
+  // Angle(Degree)") also happen to use a plain degree unit without being
+  // something a ring0 sample should ever circularly average.
+  private static boolean isPlainDegreeUnit (String unit) {
+    if (unit == null) return false;
+    String u = unit.trim().toLowerCase();
+    return u.equals("true") || u.equals("deg") || u.equals("degree") || u.equals("degree true") || u.equals("°");
+  }
+
+  // Is this a circular/angular field (wind direction, wave direction,
+  // current direction, ...) that a dist_ring="0" sample must interpolate
+  // by circular mean (see Grib2Geodesy.bilinearCircularMeanDeg) rather
+  // than by the ordinary bilinear blend App.buildInterpolatedSampleXML
+  // uses for every other (non-circular) field? Two-part check, both
+  // required: the parameter's own NAME (the half of "Name(unit)" before
+  // the unit - see splitNameAndUnit) mentions "direction" - matching
+  // every circular-direction parameter this project decodes (Wind
+  // Direction, Geostrophic/Transport/Tropical Wind Direction, Direction
+  // of Wind/Swell Waves, Primary/Secondary/Peak Wave Direction, Current
+  // Direction, Direction of Ice Drift, ... - confirmed via grep against
+  // App.java at the time this was written) - AND its own unit is a plain
+  // degree unit (isPlainDegreeUnit above). Neither check alone is
+  // reliable: "Wave Directional Width(-)" and "Bidirectional Reflecance
+  // Factor(Numeric)" both contain "direction" as a substring without
+  // being an angle at all (their own units, "-" and "Numeric", correctly
+  // fail the unit check); "Latitude of Presure Point(deg)" and "Critical
+  // Angle(Degree)" both use a plain degree unit without being a
+  // direction (their own names correctly fail the name check); and
+  // "Drainage Direction(See Table 4.250)" has "direction" in its name but
+  // a code-table unit, not a continuous degree value, so it fails the
+  // unit check too (and is itself a categorical field - see
+  // isCategoricalUnit above - not a circular one). Requiring both
+  // together is what actually isolates "a continuous, wraps-at-360
+  // bearing" from everything else in this file's own vocabulary.
+  static boolean isCircularDirectionNameAndUnit (String nameAndUnit) {
+    String[] parts = splitNameAndUnit(nameAndUnit);
+    String name = parts[0];
+    String unit = parts[1];
+    return (name != null) && name.toLowerCase().contains("direction") && isPlainDegreeUnit(unit);
+  }
 }

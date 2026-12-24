@@ -4,7 +4,7 @@ name: Cross-Decoder Agreement
 # `test` task, so it also runs in ci-cd.yml's own `./gradlew build`) AND,
 # separately, re-derives the same ring0/ring1 numbers from scratch using
 # wgrib2, GDAL and eccodes - three codebases unrelated to this project -
-# plus grib2class v2.0.3 (this project's own JS sibling, a non-
+# plus grib2class v2.0.4 (this project's own JS sibling, a non-
 # independent fourth check, skipped for domains it doesn't support or
 # that it looks buggy on - see that Java test's own doc comment) for 7
 # domains spanning every GRIB2 Data Representation Template and map
@@ -176,7 +176,7 @@ jobs:
           mkdir -p grib2class-check
           cd grib2class-check
           npm init -y > /dev/null
-          npm install --no-save grib2class@2.0.3
+          npm install --no-save grib2class@2.0.4
 
       # ---- Phase 2: both "run" steps, back to back ----
       #
@@ -206,7 +206,7 @@ jobs:
       # cross_decoder_agreement.py's own header comment): independently
       # re-derives the same ring0/ring1 points via eccodes, GDAL and
       # wgrib2 (none of them this project's own code) plus grib2class
-      # v2.0.3 (this project's own JS sibling, kept only as a fourth,
+      # v2.0.4 (this project's own JS sibling, kept only as a fourth,
       # non-independent check), writing all of it to
       # test/cross_decoder_extractions/python_extraction.csv. All four
       # tool versions are pinned (not "latest") so this run's result is

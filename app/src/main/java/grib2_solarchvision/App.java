@@ -12244,15 +12244,19 @@ public class App extends PApplet {
   // snapped only ever appears on a dist_ring="0" sample, and only
   // when the requested station landed within GRID_SNAP_EPSILON_KM of
   // an actual grid vertex - the common case is its absence, meaning
-  // that sample's value is either the bilinear interpolation of the 4
-  // vertices surrounding the request (an ordinary physical field), or -
-  // for a categorical field, e.g. a precipitation-type code table -
-  // whichever single one of those same 4 vertices is actually closest,
-  // since a code number has no meaningful "in-between" to interpolate
-  // (see isCategoricalParameter/buildNearestRing0SampleXML). Neither
-  // case sets snapped - that attribute means something more specific
-  // (the station itself landed on a vertex), not "this ring0 happens to
-  // equal one vertex's raw value". See exportRunSamplesXML.
+  // that sample's value is one of three things: the bilinear
+  // interpolation of the 4 vertices surrounding the request (an ordinary
+  // physical field); for a categorical field, e.g. a precipitation-type
+  // code table, whichever single one of those same 4 vertices is
+  // actually closest, since a code number has no meaningful "in-between"
+  // to interpolate (see isCategoricalParameter/buildNearestRing0SampleXML);
+  // or for a circular/angular field, e.g. wind direction, the circular
+  // mean of those same 4 vertices rather than their raw arithmetic mean,
+  // since 0 and 360 are the same heading (see
+  // isCircularDirectionParameter/Grib2Geodesy.bilinearCircularMeanDeg).
+  // None of the three sets snapped - that attribute means something more
+  // specific (the station itself landed on a vertex), not "this ring0
+  // happens to equal one vertex's raw value". See exportRunSamplesXML.
   //
   // dist_angle is the opposite: present only on dist_ring="1"/"2"
   // samples (never ring0, whose distance is ~0 - no bearing is
@@ -12471,10 +12475,19 @@ public class App extends PApplet {
   // same policy as a single undefined point elsewhere in this file.
   // Only called when the station did NOT land within
   // GRID_SNAP_EPSILON_KM of a grid vertex - see exportRunSamplesXML.
+  // circular selects the interpolation formula, not just a label on the
+  // output: a circular field (wind/wave/current direction - see
+  // isCircularDirectionParameter) is blended by Grib2Geodesy's
+  // circular-mean formula (converts each corner to a unit vector first),
+  // because 0 and 360 are the same heading and the ordinary bilinear
+  // blend below would get the wraparound case backwards (see that
+  // method's own comment for the worked example). Every other field
+  // (temperature, pressure, ...) uses the ordinary blend, unchanged from
+  // before circular existed as a parameter.
   String buildInterpolatedSampleXML (
     int timeID, int layerID, int levelID, int memberID,
     int ix0, int iy0, float fracX, float fracY,
-    float stationLon, float stationLat, boolean isEnsemble
+    float stationLon, float stationLat, boolean isEnsemble, boolean circular
   ) {
     int ix1 = ix0 + 1;
     int iy1 = iy0 + 1;
@@ -12490,11 +12503,12 @@ public class App extends PApplet {
     if (is_undefined_FLOAT(v00) || is_undefined_FLOAT(v10) ||
         is_undefined_FLOAT(v01) || is_undefined_FLOAT(v11)) return null;
 
-    float value =
-      v00 * (1 - fracX) * (1 - fracY) +
-      v10 * fracX       * (1 - fracY) +
-      v01 * (1 - fracX) * fracY +
-      v11 * fracX       * fracY;
+    float value = circular ?
+      Grib2Geodesy.bilinearCircularMeanDeg(v00, v10, v01, v11, fracX, fracY) :
+      (v00 * (1 - fracX) * (1 - fracY) +
+       v10 * fracX       * (1 - fracY) +
+       v01 * (1 - fracX) * fracY +
+       v11 * fracX       * fracY);
 
     int forecastHour = forecastHourForTimeID(timeID);
 
@@ -12533,6 +12547,24 @@ public class App extends PApplet {
     if (nameAndUnit == null) return false;
     String unit = Grib2XmlUtil.splitNameAndUnit(nameAndUnit)[1];
     return Grib2XmlUtil.isCategoricalUnit(unit);
+  }
+
+  // Is this layer/level a circular/angular field (wind direction, wave
+  // direction, current direction, ...) whose dist_ring="0" sample must be
+  // interpolated by circular mean (Grib2Geodesy.bilinearCircularMeanDeg)
+  // rather than by buildInterpolatedSampleXML's ordinary bilinear blend?
+  // allDataValues for WindDir_layerID specifically is populated the same
+  // way as any other (physical) layer's own grid - see the "Post-
+  // processing wind data" block above, which writes WIND_DIR = the
+  // meteorological "blowing FROM" angle, 0-360 - so without this,
+  // exportRunSamplesXML's ring0 would otherwise bilinearly blend it
+  // exactly like temperature or pressure, silently getting the 0/360
+  // wraparound backwards. See Grib2XmlUtil.isCircularDirectionNameAndUnit,
+  // which does the actual check (and is where it's unit-tested).
+  boolean isCircularDirectionParameter (int layerID, int levelID) {
+    String nameAndUnit = allParameterNamesAndUnits[layerID][levelID];
+    if (nameAndUnit == null) return false;
+    return Grib2XmlUtil.isCircularDirectionNameAndUnit(nameAndUnit);
   }
 
   // Like buildInterpolatedSampleXML, but for a categorical field (see
@@ -12724,14 +12756,15 @@ public class App extends PApplet {
     // Does the requested station land within GRID_SNAP_EPSILON_KM of
     // an actual grid vertex? If so, ring0 is that vertex's raw
     // value (no interpolation) and ring1 is its 4 cardinal
-    // neighbors. Otherwise ring0 is either the bilinear interpolation
-    // of the 4 grid vertices surrounding the request (an ordinary
-    // physical field), or - for a categorical field - whichever single
-    // one of those same 4 vertices is actually closest (see
-    // isCategoricalParameter/buildNearestRing0SampleXML below), and
-    // ring1 is those same 4 corner vertices as their own raw samples
-    // either way - so a consumer can see exactly what ring0 was built
-    // from.
+    // neighbors. Otherwise ring0 is one of: the bilinear interpolation of
+    // the 4 grid vertices surrounding the request (an ordinary physical
+    // field); for a categorical field, whichever single one of those same
+    // 4 vertices is actually closest (see
+    // isCategoricalParameter/buildNearestRing0SampleXML below); or for a
+    // circular/angular field, their circular mean rather than their raw
+    // bilinear blend (see isCircularDirectionParameter below) - and ring1
+    // is those same 4 corner vertices as their own raw samples in every
+    // case - so a consumer can see exactly what ring0 was built from.
     int nearestIx = PApplet.round(fx);
     int nearestIy = PApplet.round(fy);
     float[] nearestLonLat = getLonLat((float) nearestIx, (float) nearestIy);
@@ -12817,8 +12850,15 @@ public class App extends PApplet {
 
         // Same for every timeID/memberID below (it's purely a property
         // of which parameter this layer/level is) - computed once here
-        // rather than inside that loop. See isCategoricalParameter.
+        // rather than inside that loop. See isCategoricalParameter/
+        // isCircularDirectionParameter. Mutually exclusive in practice -
+        // nothing in this project is both code-table-categorical and a
+        // continuous circular angle - but even if some future parameter
+        // were, categorical (nearest-neighbor) takes priority below,
+        // which is the only one of the two that's still meaningful for a
+        // field with no continuous value to average in the first place.
         boolean categorical = isCategoricalParameter(layerID, levelID);
+        boolean circularDirection = isCircularDirectionParameter(layerID, levelID);
 
         for (int timeID = 0; timeID < DATA_numTimes; timeID++) {
           for (int memberID = 0; memberID < DATA_numMembers; memberID++) {
@@ -12832,7 +12872,7 @@ public class App extends PApplet {
             }
             else {
               ring0Sample = buildInterpolatedSampleXML(timeID, layerID, levelID, memberID,
-                cornerIx0, cornerIy0, fracX, fracY, stationLon, stationLat, isEnsemble);
+                cornerIx0, cornerIy0, fracX, fracY, stationLon, stationLat, isEnsemble, circularDirection);
             }
             if (ring0Sample != null) {
               body.add(ring0Sample);

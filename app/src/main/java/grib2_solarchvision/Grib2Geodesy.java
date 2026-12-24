@@ -122,4 +122,47 @@ final class Grib2Geodesy {
     );
     return (bearingDeg + 360) % 360;
   }
+
+  // Bilinearly blends 4 corner angles (degrees - a compass bearing, GRIB2's
+  // own "direction the wind is blowing FROM", a wave direction, ...) the
+  // way that's actually correct for a circular quantity: convert each
+  // corner to a unit vector (sin, cos), blend the vectors' components with
+  // the exact same bilinear weights App.buildInterpolatedSampleXML uses
+  // for an ordinary (non-circular) physical field, then convert the
+  // blended vector back to an angle. Blending the raw degree numbers
+  // directly - correct for every other field, but not this one - is wrong
+  // here specifically because 0 and 360 are the same heading: corners at
+  // 350 and 10 would average to 180 (due south) under plain linear
+  // blending with equal weight, the exact opposite of the right answer
+  // (due north, ~0/360). Converting to vectors first sidesteps the
+  // 360-degree wraparound entirely - the same reason compass headings are
+  // always averaged this way in meteorology, never by arithmetic mean of
+  // the raw degree values. See App.isCircularDirectionParameter for which
+  // parameters this applies to (wind/wave/current direction and similar -
+  // never an ordinary field like temperature or pressure, which this
+  // would corrupt: e.g. blending 2 degC and 4 degC this way would not give
+  // 3 degC).
+  //
+  // Degenerate case: if the 4 corners' vectors very nearly cancel (e.g.
+  // close to opposite headings with similar weight - a genuinely
+  // ambiguous/near-calm spot), sinBar and cosBar both land near 0;
+  // Math.atan2(0, 0) is mathematically undefined but Java defines it as
+  // exactly 0 rather than throwing, so this returns 0 (due north) in that
+  // case rather than crashing - a reasonable fallback for an inherently
+  // ill-defined input, not a case this needs to special-case further.
+  static float bilinearCircularMeanDeg (
+    float a00, float a10, float a01, float a11, float fracX, float fracY
+  ) {
+    float sinBar =
+      sinAng(a00) * (1 - fracX) * (1 - fracY) +
+      sinAng(a10) * fracX       * (1 - fracY) +
+      sinAng(a01) * (1 - fracX) * fracY +
+      sinAng(a11) * fracX       * fracY;
+    float cosBar =
+      cosAng(a00) * (1 - fracX) * (1 - fracY) +
+      cosAng(a10) * fracX       * (1 - fracY) +
+      cosAng(a01) * (1 - fracX) * fracY +
+      cosAng(a11) * fracX       * fracY;
+    return (atan2Ang(sinBar, cosBar) + 360) % 360;
+  }
 }

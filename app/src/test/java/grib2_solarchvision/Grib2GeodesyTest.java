@@ -77,4 +77,66 @@ class Grib2GeodesyTest {
     float roundTripDist = Grib2Geodesy.distLonLat(-79.4, 43.7, dest[0], dest[1]);
     assertEquals(50.0f, roundTripDist, 0.01f);
   }
+
+  // bilinearCircularMeanDeg: see App.isCircularDirectionParameter/
+  // buildInterpolatedSampleXML for why wind/wave/current direction needs
+  // this instead of the ordinary bilinear blend used for every other
+  // field - the worked example below (350/10 averaging to 180 under plain
+  // linear blending, the exact opposite of the right answer) is this
+  // method's whole reason to exist.
+
+  @Test
+  void bilinearCircularMeanDeg_allFourCornersEqual_returnsThatAngle () {
+    // Degenerate case: no actual blending needed, just confirms the
+    // round trip (angle -> unit vector -> angle) is lossless at an
+    // arbitrary non-cardinal angle.
+    assertEquals(123.0f, Grib2Geodesy.bilinearCircularMeanDeg(123, 123, 123, 123, 0.37f, 0.81f), EPS);
+  }
+
+  @Test
+  void bilinearCircularMeanDeg_wraparound_350and10_equalWeight_givesNorth () {
+    // The motivating case: two corners either side of the 0/360 seam,
+    // equal weight. The correct circular mean is due north (0, i.e.
+    // 360) - plain linear averaging of the raw numbers would instead
+    // give 180 (due south), the exact opposite answer.
+    float result = Grib2Geodesy.bilinearCircularMeanDeg(350, 10, 350, 10, 0.5f, 0.5f);
+    // 0 and 360 are the same heading - accept either, since the (+360)%360
+    // normalization could legitimately land on exactly 0 here given the
+    // corners are symmetric around the seam.
+    float distanceFromNorth = Math.min(result, 360 - result);
+    assertEquals(0.0f, distanceFromNorth, EPS);
+  }
+
+  @Test
+  void bilinearCircularMeanDeg_wraparound_350and10_unequalWeight_leansTowardHeavierCorner () {
+    // Same two corners as above, but weighted 90% toward the 350 corner -
+    // the correct circular mean (351.97, independently computed via
+    // Python's math.atan2 on the same weighted sin/cos sums) leans toward
+    // 350 (i.e. just west of due north), not toward 10, and nowhere near
+    // the plain-arithmetic-mean answer (316, which a naive weighted
+    // average of 350*0.9 + 10*0.1 would wrongly give).
+    float result = Grib2Geodesy.bilinearCircularMeanDeg(350, 10, 350, 10, 0.1f, 0.5f);
+    assertEquals(351.97f, result, 0.01f);
+  }
+
+  @Test
+  void bilinearCircularMeanDeg_noWraparound_ordinaryCase_matchesPlainBilinear () {
+    // Away from the 0/360 seam, the circular mean and the ordinary
+    // (plain-number) bilinear blend should agree closely - circular
+    // averaging isn't "different" from ordinary averaging in general,
+    // it only diverges specifically at the wraparound.
+    float circular = Grib2Geodesy.bilinearCircularMeanDeg(80, 100, 80, 100, 0.5f, 0.5f);
+    assertEquals(90.0f, circular, 0.1f);
+  }
+
+  @Test
+  void bilinearCircularMeanDeg_exactOpposites_doesNotThrow () {
+    // Degenerate/ambiguous case (e.g. a near-calm spot where the 4
+    // corners' headings roughly cancel): sin/cos both land near 0,
+    // Math.atan2(0, 0) is mathematically undefined but Java defines it as
+    // exactly 0 rather than throwing - this just confirms no exception
+    // and a value in the valid [0, 360) range, not a specific number.
+    float result = Grib2Geodesy.bilinearCircularMeanDeg(0, 180, 90, 270, 0.5f, 0.5f);
+    assertEquals(true, (result >= 0.0f) && (result < 360.0f));
+  }
 }

@@ -115,4 +115,98 @@ class Grib2XmlUtilTest {
   void isCategoricalUnit_nullUnit_notCategorical () {
     assertEquals(false, Grib2XmlUtil.isCategoricalUnit(null));
   }
+
+  // isCircularDirectionNameAndUnit: a dist_ring="0" sample should be
+  // circularly averaged, not bilinearly blended as raw numbers, for
+  // exactly these full "Name(unit)" strings - see App.
+  // isCircularDirectionParameter/buildInterpolatedSampleXML and
+  // Grib2Geodesy.bilinearCircularMeanDeg. Every string below (both the
+  // ones expected true and the ones expected false) is a real
+  // ParameterNameAndUnit value App.java's own case labels produce
+  // (confirmed via grep against App.java at the time this was written),
+  // chosen specifically because each false case fails only ONE of the
+  // two required signals (name mentions "direction", unit is a plain
+  // degree unit) - proving both are actually load-bearing, not just one
+  // of them doing all the work.
+
+  @Test
+  void isCircularDirectionNameAndUnit_windDirection_true () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Wind Direction (from which blowing)(true)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_geostrophicWindDirection_degreeSymbol () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Geostrophic Wind Direction(°)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_transportWindDirection_deg () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Transport Wind Direction(Deg)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_directionOfWindWaves_degreeTrue () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Direction of Wind Waves(degree true)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_currentDirection_degreeTrueCapitalized () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Current Direction(degree True)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_meanDirectionOfTotalSwell_plainDegree () {
+    assertEquals(true, Grib2XmlUtil.isCircularDirectionNameAndUnit("Mean Direction of Total Swell(degree)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_waveDirectionalWidth_rightUnitWrongName_notCircular () {
+    // Contains "direction" (as a substring of "Directional") but its own
+    // unit, "-", is not a degree unit at all: this is a width/spread
+    // value, not an angle.
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Wave Directional Width(-)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_bidirectionalReflectanceFactor_notCircular () {
+    // Also contains "direction" (as a substring of "Bidirectional") with
+    // a non-degree unit ("Numeric") - the same failure mode as above,
+    // different parameter.
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Bidirectional Reflecance Factor(Numeric)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_latitudeOfPressurePoint_rightUnitWrongName_notCircular () {
+    // Plain degree unit ("deg") but its own name doesn't say "direction" -
+    // this is a coordinate, not a heading, and (unlike a compass bearing)
+    // isn't something a ring0 sample should circularly average.
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Latitude of Presure Point(deg)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_criticalAngle_rightUnitWrongName_notCircular () {
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Critical Angle(Degree)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_drainageDirection_rightNameWrongUnit_notCircular () {
+    // Its name says "Direction", but its own unit is a GRIB2 code table
+    // reference, not a continuous degree value - this is itself a
+    // categorical field (see isCategoricalUnit), not a circular one.
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Drainage Direction(See Table 4.250)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_surfaceTemperatureTrend_degreePerDay_notCircular () {
+    // "degree per day" contains the substring "degree" but is a
+    // temperature TREND (a rate), not an angle - this is also excluded
+    // by the name check (no "direction"), but exists specifically to
+    // prove isPlainDegreeUnit itself doesn't match on "contains degree".
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit("Surface Temperature Trend(degree per day)"));
+  }
+
+  @Test
+  void isCircularDirectionNameAndUnit_nullInput_notCircular () {
+    assertEquals(false, Grib2XmlUtil.isCircularDirectionNameAndUnit(null));
+  }
 }
