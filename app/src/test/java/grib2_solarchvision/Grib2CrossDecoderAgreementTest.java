@@ -41,7 +41,7 @@ import ucar.unidata.geoloc.LatLonPoint;
 //     wgrib2's C, and - unlike grib2class below - not a sibling port of
 //     this project's own code either)
 //
-// grib2class v2.0.4 (this project's own JS sibling port, published on
+// grib2class v2.0.5 (this project's own JS sibling port, published on
 // npm) is checked too where it supports the domain's own template, as a
 // fifth, useful-but-not-independent cross-check: a from-scratch port in
 // a different language would not reproduce a Java-specific typo, but it

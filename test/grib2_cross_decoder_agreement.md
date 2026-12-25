@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.0.4's own, separately-implemented
+cross-checked against grib2class v2.0.5's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.0.4**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.0.5**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -128,6 +128,24 @@ down to the same float32 bits once converted from the raw Kelvin DataValues)
 - confirming, together with the diff-based reasoning above for the other
 4 domains, that this bump changes no numeric expectation anywhere in
 this suite.
+
+## Pin bump: grib2class 2.0.4 -> 2.0.5 (2026-12-24)
+
+grib2class 2.0.5 fixes a JPEG2000 decode bug in `vendor/jpeg2000/jpx.js`
+(now rebuilt from `archmoj/pdf.js`'s `jpx-medical` branch): the decoder
+hardcoded a 16-bit output buffer regardless of a component's own
+declared precision, silently truncating (mod 65536) any field packed at
+more than 16 bits/value. Of the three domains this cross-check routes
+through `jpeg2000decoder` (HRDPS, GDPS, RAP - GDPS/GFS/HRRR are not all
+JPEG2000, see the table above), none are affected: their 2m-temperature
+fields are packed at 16, 12 and 10 bits/value respectively (confirmed via
+each sample's own `NumberOfBitsUsedForEachPackedValue`), all under the
+16-bit threshold the bug required. Decoding all three domains with
+grib2class@2.0.5's `jpx.js` swapped in locally reproduced byte-identical
+`DataValues` against grib2class@2.0.4 (0 differing elements across
+2,882,400 / 3,276,600 / 151,987 points) - confirming, as with the prior
+two bumps, that this one changes no numeric expectation anywhere in this
+suite.
 
 ## Position: floor(ix, iy) corner
 
