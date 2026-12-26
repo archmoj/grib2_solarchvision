@@ -211,6 +211,9 @@ public class App extends PApplet {
   static String Jpeg2000Folder = TempFolder + "jp2/";
   static String PngFolder = TempFolder + "png/";
   static String CcsdsFolder = TempFolder + "ccsds/";
+  static String Grib2Folder = TempFolder + "grib2/";
+
+  static boolean SaveGrib2 = false;
 
   static String RECENT_OBSERVED_directory = TempFolder + "swob/";
   String[] RECENT_OBSERVED_XML_Files = getfiles(RECENT_OBSERVED_directory);
@@ -882,6 +885,15 @@ public class App extends PApplet {
           input_str = _tokens[1];
           OutputFolder = input_str;
           println("OutputFolder is set to: '" + OutputFolder + "'");
+        }
+      }
+
+      _at = CAP_arg.indexOf("SAVEGRIB2");
+      if (_at == 0) {
+        _tokens = split(args[i], '=');
+        if (_tokens.length > 1) {
+          SaveGrib2 = _tokens[1].equals("true");
+          println("SaveGrib2 is set to: '" + SaveGrib2 + "'");
         }
       }
 
@@ -6151,6 +6163,11 @@ public class App extends PApplet {
                     // while a required layer still aborts, now with a
                     // clear message first instead of a raw exception.
                     boolean fetchFailed = (fileBytes == null) || (fileBytes.length == 0);
+
+                    if (SaveGrib2 && !fetchFailed &&
+                        ((layerID == LAYER_drybulb) || (layerID == LAYER_windspd))) {
+                      saveBytes(Grib2Folder + DATA_Filename, fileBytes);
+                    }
 
                     if (fetchFailed) {
                       String what = "domain=" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01] +
