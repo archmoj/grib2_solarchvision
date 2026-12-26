@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.0.7's own, separately-implemented
+cross-checked against grib2class v2.1.0's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.0.7**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.1.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -171,6 +171,32 @@ grib2class@2.0.7's `jpx.js` swapped in locally reproduced byte-identical
 2,882,400 / 3,276,600 / 151,987 points) - confirming, as with the prior
 two bumps, that this one changes no numeric expectation anywhere in this
 suite.
+
+## Pin bump: grib2class 2.0.7 -> 2.1.0 (2026-12-26)
+
+grib2class 2.1.0 is almost entirely a demo/browser-side release (a local
+drag-pan/scroll-zoom view, a globe overlay, URL-state plumbing for its
+GitHub Pages demo, and two new files - `postprocess.js`, `describe.js` -
+of rendering/description helpers for that demo). The only change inside
+`grib2class.js` itself is additive: two new lazy-getter subpath exports,
+`require("grib2class").postprocess`/`.describe`, added to the tail of
+`module.exports` alongside the existing `.ringSamples`/`.jpeg2000decoder`
+getters, so the demo can reach them without a second require path. No
+existing line of `grib2class.js` changed.
+
+Of the files `cross_decoder_agreement.py`'s inline Node driver actually
+loads - `grib2class.js`, `ringSamples.js`, `jpeg2000decoder.js`, and (via
+`grib2class.js`'s own top-of-file requires) `info.js`, `nf0.js`,
+`logger.js`, plus (via `jpeg2000decoder.js`) `vendor/jpeg2000/jpx.js` -
+every single one is byte-identical between v2.0.7 and v2.1.0 except for
+that one additive block at the end of `grib2class.js`. Unlike the prior
+two bumps, this isn't a case of a changed line sitting behind a field-type
+guard this cross-check's own fields never trigger (2.0.3 -> 2.0.4) or a
+decode-path fix this cross-check's own bit depths never reach (2.0.4 ->
+2.0.7) - there is no changed decode-path line at all to reason about. No
+re-run against a local checkout was needed to confirm this bump changes
+no numeric expectation anywhere in this suite; the diff itself already
+shows there is nothing in it capable of doing so.
 
 ## Position: floor(ix, iy) corner
 
