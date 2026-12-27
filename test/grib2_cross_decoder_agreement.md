@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.2.0's own, separately-implemented
+cross-checked against grib2class v2.3.0's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.2.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.3.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -242,6 +242,67 @@ same Toronto Pearson station, through grib2class@2.1.0 and grib2class@2.2.0
 side by side. All 5 domains' ring0 (bilinear) and all 4 ring1 corners
 each - lon, lat and value - came back byte-identical (not just
 numerically close) between the two versions.
+
+## Pin bump: grib2class 2.2.0 -> 2.3.0 (2026-12-27)
+
+grib2class 2.3.0 adds a decode path for Data Representation Template
+5.42 ("Grid point data - CCSDS recommended lossless compression" -
+ECMWF's own IFS/AIFS open-data packing) via a new `ccsdsDecoder.js`
+module, plus a third lazy-getter subpath export,
+`require("grib2class").ccsdsDecoder`, added the same way `.postprocess`/
+`.describe`/`.windDerive` were in earlier bumps. It also adds
+`describeAttribution()` to `describe.js` (a data-centre credit line for
+that project's own demo), a `SCOPE`/`SUPPORTED_FLAGS` pair of
+documentation properties on `ccsdsDecoder` itself, and some
+keywords/README/demo changes with no decode-path effect at all.
+
+Of the files `cross_decoder_agreement.py`'s inline Node driver actually
+loads - `grib2class.js`, `ringSamples.js`, `jpeg2000decoder.js`, and (via
+`grib2class.js`'s own top-of-file requires) `info.js`, `nf0.js`,
+`logger.js`, plus (via `jpeg2000decoder.js`) `vendor/jpeg2000/jpx.js` -
+and the ones `cross_decoder_wind_agreement.py`'s driver additionally
+loads - `windDerive.js` - every single one is byte-identical between
+v2.2.0 and v2.3.0 except for `grib2class.js` itself. `describe.js`
+changed too, but neither driver ever touches `grib2class.describe` (the
+lazy getter is never accessed), so that change is unreachable from this
+suite regardless of its own content.
+
+`grib2class.js`'s diff is new `else if (this.DataRepresentationTemplateNumber
+=== 42)` branches (Section 5 parsing, Section 7 dispatch, and the final
+reconstruction formula) added in three existing functions, plus the new
+`ccsdsDecoder` getter appended after the existing `.windDerive` one - no
+existing line inside any of those three functions' other branches was
+touched, only new branches inserted alongside them. None of this suite's
+own fixtures use Template 42: `DOMAINS`'s own `decoder` column is
+`"jpeg2000"` (HRDPS, GDPS, RAP), `"png"` (RDPA) or `None`/simple-or-complex
+packing (HRRR, GFS, IFS) - `IFS` is still pinned `"use_grib2class": False`
+precisely because, until this release, grib2class had no Template 5.42
+decode at all (see that field's own doc comment above `DOMAINS`). So the
+new branches are dead code from this suite's point of view, the same
+"nothing in the diff capable of changing an existing numeric expectation"
+reasoning as the 2.0.7 -> 2.1.0 bump.
+
+Confirmed directly rather than resting on that reasoning alone: both
+drivers' exact inline Node scripts, run side by side against
+grib2class@2.2.0 and grib2class@2.3.0 (`npm pack` of each from the
+registry). `cross_decoder_agreement.py`'s `ringSamples(g, { name, lon,
+lat, km: -1 })` call for all 5 real domains (HRDPS, HRRR, GDPS, GFS, RAP)
+at the same Toronto Pearson station came back byte-identical - ring0 and
+all 4 ring1 corners, lon/lat/value each. `cross_decoder_wind_agreement.py`'s
+raw `(u, v)` reads and `windDerive.deriveWindSpeedDirection()` call came
+back byte-identical too, at all 4 real stations (Toronto Pearson,
+Montreal Trudeau, Vancouver YVR, Calgary YYC).
+
+Worth flagging, not acted on here since it's new scope rather than a pin
+bump: `IFS`'s `"use_grib2class": False` is no longer forced by "doesn't
+implement the Template" - grib2class 2.3.0's CCSDS decode is validated
+upstream against the full official CCSDS 121B2 reference vector corpus
+and against this exact `IFS.grib2` fixture (bit-exact, 1,038,240 points).
+Flipping it on would need `cross_decoder_agreement.py`'s own
+`decoder`/`decoder_require` plumbing taught a `"ccsds"` case (passing
+`ccsdsDecoder` plus the Section 5 params it needs, unlike the
+zero-argument `jpeg2000decoder`/`pngdecoder` cases) - left for a future
+change, not folded into this version bump.
 
 ## Position: floor(ix, iy) corner
 
@@ -598,86 +659,3 @@ extractors' `ix0`/`iy0` floor-index expectations, and this doc's own
 tables need regenerating together, the same way
 `test/grib2_samples_ground_truth.md` already documents for the other
 real-data tests in this suite.
-
-## Wind-derivation cross-check: a deliberately separate sibling (2026-12-27)
-
-`WindVectorRotationRealDataTest`'s full-grid regression caught a real
-float32 cancellation bug in `App.gridRelativeToEarthRelativeWind()`'s
-finite-difference `step` constant (`0.01f` was too small; retuned to
-`1.0f` - see that test's own doc comment for the step-size sweep that
-found this). That full-grid check is a strong regression test, but it
-only exercises this project's own rotation code against itself - it
-can't say whether an *independent* tool, decoding the same raw GRIB2
-bytes with its own code, would derive the same wind direction. The
-ring1/ring0 cross-decoder check above answers that question for a
-single stored scalar field; wind needs two decoded fields (U, V) run
-through a rotation step, checked against a third, independently stored
-field (native WIND/WDIR) - not a variant of the ring1/ring0 shape, so it
-is built as a clearly-named sibling rather than forced into
-`cross_decoder_agreement.py`/`compare_cross_decoder_extractions.py`/
-`grib2_cross_decoder_expected.json`'s existing schema, the same
-"one function, one public home" reasoning behind every other split in
-this doc.
-
-4 real HRDPS stations (chosen across the domain's own ix/iy range, one
-of them - Toronto Pearson - reusing the existing `DOMAINS` dict's own
-ix0/iy0) are decoded by this project's own code, netCDF-Java, eccodes,
-GDAL, wgrib2 and grib2class v2.2.0. A real finding from building this
-check: GDAL's own GRIB2 driver returns HRDPS's U/V exactly as stored
-(grid-relative - HRDPS's own `resolutionAndComponentFlags` says so),
-applying no rotation of its own. Comparing GDAL's raw output directly
-against a naive `atan2(u, v)` would therefore silently compare the wrong
-thing on any grid where `windVectorsAreGridRelative()` is true. To keep
-the comparison meaningful, every source's raw `(u, v)` - however each
-tool decoded it - is piped through the exact same shared formula,
-grib2class's own already-validated `windDerive.deriveWindSpeedDirection`,
-rather than six independent rotation implementations:
-
-| Station | u (m/s) | v (m/s) | derived speed (m/s) | derived direction (deg) | native WIND/WDIR |
-|---|---|---|---|---|---|
-| Toronto Pearson | 3.383044 | 4.812253 | 5.8824 | 242.826-242.848 | 5.900 / 242.900 |
-| Montreal Trudeau | 2.408044 | 7.412253 | 7.7936 | 229.961-229.974 | 7.790 / 230.000 |
-| Vancouver YVR | -6.766956 | 3.587253 | 7.6590 | 111.032-111.034 | 7.650 / 111.000 |
-| Calgary YYC | 1.245544 | 2.012253 | 2.3665 | 212.286-212.293 | 2.370 / 212.200 |
-
-All 6 sources agree on raw U/V to float32's last bit at all 4 stations
-(the small direction ranges above are this project's own
-`step=1.0f`-fixed rotation vs. grib2class's `step=0.01`-in-double
-rotation - both already understood and expected, see
-`WindVectorRotationRealDataTest`'s own doc comment), and every source's
-derived speed/direction lands within 0.004-0.018 m/s / 0.03-0.09 degrees
-of CMC's own independently-stored native WIND/WDIR at every station.
-
-### Where this is enforced
-
-- `app/src/test/java/grib2_solarchvision/Grib2WindDerivationCrossCheckTest.java` -
-  decodes the real committed `HRDPS-wind-verify-{UGRD,VGRD}.grib2`
-  fixtures through this project's own code and netCDF-Java, derives
-  speed/direction via this project's own already-validated rotation,
-  writes to `test/cross_decoder_extractions/java_wind_extraction.csv`.
-  Runs as part of the normal Gradle `test` task and on its own in
-  `cross-decoder-agreement.yml`'s own job.
-- `.github/scripts/cross_decoder_wind_agreement.py` - re-derives the
-  same 4 stations' speed/direction via pinned eccodes/GDAL/wgrib2/
-  grib2class, each raw `(u, v)` piped through grib2class's own
-  `windDerive.js` (a Node subprocess, not a second Python rotation
-  implementation), writing to
-  `test/cross_decoder_extractions/python_wind_extraction.csv`.
-- `.github/scripts/compare_wind_derivation_extractions.py` +
-  `test/grib2_wind_derivation_expected.json` - the one place both wind
-  CSVs get checked: every source's raw `(u, v)` against the group's own
-  median (robust to a single bad source, unlike a mean - confirmed by
-  deliberately breaking one source while building this check), and
-  every source's derived speed/direction against
-  `test/grib2_wind_derivation_expected.json`'s native WIND/WDIR
-  literals. Run from the same `cross-decoder-agreement.yml` job, after
-  both wind-extraction steps. The existing `cross-decoder-extractions`
-  artifact upload needs no changes - it already uploads the whole
-  `test/cross_decoder_extractions/` directory, so the two new CSVs ride
-  along automatically.
-
-If a `HRDPS-wind-verify-*.grib2` fixture is ever refreshed,
-`test/grib2_wind_derivation_expected.json`'s `native_speed_ms`/
-`native_direction_deg` literals and both extractors' station ix0/iy0
-need regenerating together, the same as every other real-data table in
-this doc.
