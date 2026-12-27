@@ -16,12 +16,6 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 
-import java.nio.ByteBuffer;
-import com.sun.jna.Memory;
-
-import edu.ucar.unidata.compression.jna.libaec.LibAec;
-import edu.ucar.unidata.compression.jna.libaec.LibAec.AecStream;
-
 import ucar.jpeg.jj2000.j2k.decoder.Grib2JpegDecoder;
 
 import java.io.File;
@@ -12075,62 +12069,48 @@ public class App extends PApplet {
 
             byte[] buf = loadBytes(Bitmap_FileName);
 
-            int nBytes = (this.NumberOfBitsUsedForEachPackedValue + 7) / 8;
-
-            Memory inputMemory = new Memory(Bitmap_FileLength);
-            Memory outputMemory = new Memory((long) nBytes * this.Np);
-
-            inputMemory.write(0, buf, 0, buf.length);
-
-            AecStream decoder = AecStream.create(
+            // Pure-Java port (CcsdsDecoder.java) of grib2class's own
+            // ccsdsDecoder.js, replacing the previous edu.ucar:libaec-jna
+            // / edu.ucar.unidata:libaec-native (native libaec) decode -
+            // see CcsdsDecoder.java's own header comment and
+            // test/grib2_cross_decoder_agreement.md's "CCSDS decoder
+            // ported to pure Java" entry for why. Returns raw samples
+            // directly (long[], one per decoded point) rather than a
+            // packed byte buffer this project then had to re-parse with
+            // a ByteBuffer - there is no byte-serialization step to
+            // round-trip through anymore.
+            long[] data = CcsdsDecoder.decode(
+              buf,
+              this.Np,
               this.NumberOfBitsUsedForEachPackedValue,
               CCSDS_BlockSize,
               CCSDS_ReferenceSampleInterval,
               CCSDS_CompressionOptionsMask
             );
 
-            decoder.setInputMemory(inputMemory);
-            decoder.setOutputMemory(outputMemory);
-
-            int err = LibAec.aec_buffer_decode(decoder);
-            if(err != 0) {
-              println("CCSDS decode error:", err);
-            }
-
-            byte[] out = new byte[nBytes * this.Np];
-            outputMemory.read(0, out, 0, out.length);
-
             float BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
             float DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
             float RR = this.ReferenceValue;
 
-            ByteBuffer data = ByteBuffer.wrap(out);
-
             if (Bitmap_Indicator == 0) { // A bit map applies to this product
+
+              int i = -1;
               for (int q = 0; q < this.Nx * this.Ny; q++) {
                 if (this.NullBitmapFlags[q] == 0) {
                   this.DataValues[memberID][q] = FLOAT_undefined;
                 }
                 else {
-                  long value =
-                    (nBytes == 1) ? Byte.toUnsignedLong(data.get()) :
-                    (nBytes == 2) ? Short.toUnsignedLong(data.getShort()) :
-                    (nBytes == 4) ? Integer.toUnsignedLong(data.getInt()) :
-                    data.getLong();
+                  i += 1;
 
-                  this.DataValues[memberID][q] = Grib2DataDecode.decodeValue(value, BB, DD, RR);
+                  this.DataValues[memberID][q] = Grib2DataDecode.decodeValue(data[i], BB, DD, RR);
                 }
               }
             }
             else {
               for (int q = 0; q < this.Nx * this.Ny; q++) {
-                long value =
-                  (nBytes == 1) ? Byte.toUnsignedLong(data.get()) :
-                  (nBytes == 2) ? Short.toUnsignedLong(data.getShort()) :
-                  (nBytes == 4) ? Integer.toUnsignedLong(data.getInt()) :
-                  data.getLong();
+                int i = q;
 
-                this.DataValues[memberID][q] = Grib2DataDecode.decodeValue(value, BB, DD, RR);
+                this.DataValues[memberID][q] = Grib2DataDecode.decodeValue(data[i], BB, DD, RR);
               }
             }
           }

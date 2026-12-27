@@ -13,11 +13,17 @@ than once, in the session that added this).
 
 Unlike `solarchvision_bim`, there's no way to vendor *all* of
 `App.java`'s own dependencies here - Processing's core, Guava, the
-Unidata grib jar, `libaec-jna`, `slf4j-simple` - that's a much bigger
-undertaking than this directory is for. Instead,
-[`Grib2NumericCodec.java`](../../app/src/main/java/grib2_solarchvision/Grib2NumericCodec.java)
-and
+Unidata grib jar, `slf4j-simple` - that's a much bigger undertaking than
+this directory is for. (App.java used to also depend on `libaec-jna`/
+`libaec-native` for its Template 5.42 CCSDS/AEC decode; that native/JNA
+dependency was dropped 2026-12-27 in favor of a pure-Java port,
+`CcsdsDecoder.java`, which - like the two files below - has zero external
+imports and so needs nothing from this directory's own dependency list.)
+Instead,
+[`Grib2NumericCodec.java`](../../app/src/main/java/grib2_solarchvision/Grib2NumericCodec.java),
 [`Grib2RingSelection.java`](../../app/src/main/java/grib2_solarchvision/Grib2RingSelection.java)
+and several other small files (see `test/run_pure_tests_offline.sh` for
+the current full list, which has grown well past these original two)
 hold the logic that's already dependency-free (no Processing/Guava/etc.
 imports - see their own doc comments) in their own small files, separate
 from `App.java`, specifically so *those* can be compiled and tested with

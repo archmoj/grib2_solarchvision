@@ -781,3 +781,73 @@ If a `HRDPS-wind-verify-*.grib2` fixture is ever refreshed,
 `native_direction_deg` literals and both extractors' station ix0/iy0
 need regenerating together, the same as every other real-data table in
 this doc.
+
+## CcsdsDecoder.java: Template 5.42 decode ported to pure Java, libaec dropped (2026-12-27)
+
+`App.java`'s own Template 5.42 (CCSDS/AEC) decode previously called out
+to native libaec via JNA: `implementation 'edu.ucar:libaec-jna:5.9.1'` +
+`implementation 'edu.ucar.unidata:libaec-native:1.1.7.0'` in
+`app/build.gradle`, and `com.sun.jna.Memory`/`AecStream.create(...)`/
+`LibAec.aec_buffer_decode(...)` directly in `App.java`'s Template-42
+branch. That native/JNA dependency is now gone, replaced by
+`app/src/main/java/grib2_solarchvision/CcsdsDecoder.java` - a pure Java
+1:1 port of grib2class's own `ccsdsDecoder.js` (the same decoder this
+repo's own grib2class-driven checks above already exercise against IFS),
+following this project's own established "pull pure logic out of
+App.java into its own zero-external-import file" pattern (see
+`Grib2NumericCodec.java`/`Grib2RingSelection.java` and friends, and
+`test/run_pure_tests_offline.sh`, which `CcsdsDecoder.java` and its own
+`CcsdsDecoderTest.java` were added to).
+
+Validated in layers, each one checked directly rather than assumed from
+the one before:
+
+1. **Official CCSDS 121B2 reference vectors.** The same compact,
+   structurally diverse 7-case subset of the standard's own published
+   test vector corpus that `ccsdsDecoder.test.js` validates the JS
+   decoder against (1/9/17/32 bits/sample, RESTRICTED, the low-entropy
+   option's two sub-branches including the reference-sample-vs-sub-id
+   ordering case, and PAD_RSI) - vendored into this repo at
+   `test/ccsds_vectors/` and exercised by `CcsdsDecoderTest.java`. All 7
+   decode bit-exact; a truncated-input case throws rather than silently
+   zero-padding.
+2. **Bit-exact end-to-end comparison against the native path it
+   replaces.** Before touching `App.java`, a throwaway test decoded the
+   real `IFS.grib2` fixture through the *existing* native-libaec path and
+   recorded a SHA-256 over the full 1,038,240-element decoded
+   `DataValues[0]` array plus its 4 ring1 corner values. After swapping
+   in `CcsdsDecoder.decode(...)`, the same capture was re-run: identical
+   SHA-256 (`09dae38940b21bd82247d41cd186b5e86e0e7ea1b23a7a89933b61567
+   735b04a`) and identical corners (278.21533, 278.71533, 280.21533,
+   281.46533 K) - this is a behavioral no-op from the decoded data's own
+   point of view, not just "it compiles".
+3. **The real `Grib2CrossDecoderAgreementTest` suite**, IFS case
+   included, passes unchanged after the swap - this project's own decode
+   now goes through `CcsdsDecoder.java` instead of native libaec, and
+   still agrees with netCDF-Java/eccodes/GDAL/wgrib2/grib2class per the
+   IFS section above.
+4. **The full `./gradlew :app:test` suite** (217 tests, all passing)
+   after removing both `libaec-jna`/`libaec-native` lines from
+   `app/build.gradle` entirely, not just moving them to
+   `testImplementation` - raising the question of whether netCDF-Java's
+   own (test-only) Template 5.42 decode, used by
+   `Grib2CrossDecoderAgreementTest`'s IFS case, would still work.
+   Answered by inspecting the actual resolved dependency tree
+   (`./gradlew :app:dependencies --configuration testRuntimeClasspath`):
+   `edu.ucar:grib:5.11.0` (already `testImplementation`, used for exactly
+   this cross-check) transitively pulls its own `edu.ucar:libaec-jna:
+   5.11.0` + `net.java.dev.jna:jna:5.19.1`, winning Gradle's version
+   conflict resolution over the app-level `5.9.1` pin. Confirmed, not
+   just inferred: with both lines deleted, netCDF-Java's own independent
+   IFS decode still produces correct, non-degenerate values matching the
+   existing ground truth exactly (5.065/5.565/7.065/8.315 C at all 4
+   corners, via the real extraction CSV, not just a passing assertion).
+
+Net effect: `App.java` no longer depends on libaec/JNA/native code at
+all for GRIB2 decode (Templates 5.3/5.40/5.41/5.42 are now all pure
+Java); the only remaining `edu.ucar:libaec-jna` anywhere in the project
+is the one `edu.ucar:grib` pulls in for its own `testImplementation`-only
+netCDF-Java cross-check, unrelated to this project's own decode path.
+`Grib2NumericCodec.java`'s and `test/fallback-junit/README.md`'s own
+doc comments (which listed `libaec-jna` as part of why `App.java` can't
+be vendored into the offline pure-test setup) were updated to match.

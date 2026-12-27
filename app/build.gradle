@@ -42,9 +42,18 @@ dependencies {
     // Common Data Model core (the Grid Feature Type API - GridDataset,
     // GridCoordSystem); grib is the
     // I/O Service Provider that teaches it to actually read GRIB2 bytes.
-    // Resolved from the Unidata repository already configured above (the
-    // same one libaec-jna/libaec-native already use) - not from Maven
-    // Central, which doesn't reliably mirror every netCDF-Java module.
+    // Resolved from the Unidata repository already configured above - not
+    // from Maven Central, which doesn't reliably mirror every netCDF-Java
+    // module. (edu.ucar:grib itself transitively pulls in its own
+    // edu.ucar:libaec-jna and net.java.dev.jna:jna for its Template 5.42
+    // CCSDS/AEC decode, which is why App.java's own former
+    // implementation 'edu.ucar:libaec-jna:...' / 'edu.ucar.unidata:
+    // libaec-native:...' lines - removed 2026-12-27 in favor of
+    // CcsdsDecoder.java, a pure-Java port of grib2class's own
+    // ccsdsDecoder.js - turned out to be redundant for this test-only
+    // netCDF-Java cross-check: confirmed by removing them outright and
+    // re-running Grib2CrossDecoderAgreementTest's IFS case, which still
+    // decodes real, correct, non-degenerate values.)
     // Plain testImplementation, sharing the default "test" classpath
     // with libs/jj2000-grib2-decoder.jar, is safe here specifically
     // because that jar was trimmed down to just the JJ2000 codec
@@ -63,8 +72,6 @@ dependencies {
     implementation 'org.processing:core:4.5.6'
     implementation 'org.processing:pdf:3.3.7'
 
-    implementation 'edu.ucar:libaec-jna:5.9.1'
-    implementation 'edu.ucar.unidata:libaec-native:1.1.7.0'
     implementation 'org.slf4j:slf4j-simple:2.0.13' // or slf4j-nop for zero output
 
     implementation files('libs/jj2000-grib2-decoder.jar')

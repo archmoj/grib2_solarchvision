@@ -4,16 +4,20 @@
 # (NumericDecodeHelpersTest, RingSelectionTest, Grib2TimeFormatTest,
 # Grib2DataDecodeTest, Grib2GeodesyTest, Grib2XmlUtilTest,
 # Grib2ProjectionTest, Grib2MathUtilTest, Grib2ViewportMathTest,
-# Grib2BitmapTest) with nothing but a plain javac/java - no Gradle, no
-# network, no Processing/Guava/Unidata. See test/fallback-junit/README.md
-# for why this exists and exactly what it does and doesn't cover (short
-# version: Grib2NumericCodec.java, Grib2RingSelection.java,
-# Grib2TimeFormat.java, Grib2DataDecode.java, Grib2Geodesy.java,
-# Grib2XmlUtil.java, Grib2Projection.java, Grib2MathUtil.java,
-# Grib2ViewportMath.java and Grib2Bitmap.java, the production files these
-# tests exercise, were deliberately written with zero external imports so
-# this is possible at all - everything else in App.java pulls in a
-# dependency graph that genuinely can't be vendored this way).
+# Grib2BitmapTest, CcsdsDecoderTest) with nothing but a plain javac/java -
+# no Gradle, no network, no Processing/Guava/Unidata. See
+# test/fallback-junit/README.md for why this exists and exactly what it
+# does and doesn't cover (short version: Grib2NumericCodec.java,
+# Grib2RingSelection.java, Grib2TimeFormat.java, Grib2DataDecode.java,
+# Grib2Geodesy.java, Grib2XmlUtil.java, Grib2Projection.java,
+# Grib2MathUtil.java, Grib2ViewportMath.java, Grib2Bitmap.java and
+# CcsdsDecoder.java, the production files these tests exercise, were
+# deliberately written with zero external imports so this is possible at
+# all - everything else in App.java pulls in a dependency graph that
+# genuinely can't be vendored this way). CcsdsDecoderTest additionally
+# needs test/ccsds_vectors/* (the official CCSDS 121B2 reference vectors)
+# to already be present - a handful of small files committed to this
+# repo, not fetched over the network.
 #
 # Usage:
 #   ./test/run_pure_tests_offline.sh
@@ -61,7 +65,8 @@ echo "==> Compiling the dependency-free production classes"
   "$MAIN_SRC/Grib2Projection.java" \
   "$MAIN_SRC/Grib2MathUtil.java" \
   "$MAIN_SRC/Grib2ViewportMath.java" \
-  "$MAIN_SRC/Grib2Bitmap.java"
+  "$MAIN_SRC/Grib2Bitmap.java" \
+  "$MAIN_SRC/CcsdsDecoder.java"
 
 echo "==> Compiling the pure-function tests"
 "$JAVAC_BIN" -encoding UTF-8 -cp "$BUILD_DIR" -d "$BUILD_DIR" \
@@ -74,7 +79,8 @@ echo "==> Compiling the pure-function tests"
   "$TEST_SRC/Grib2ProjectionTest.java" \
   "$TEST_SRC/Grib2MathUtilTest.java" \
   "$TEST_SRC/Grib2ViewportMathTest.java" \
-  "$TEST_SRC/Grib2BitmapTest.java"
+  "$TEST_SRC/Grib2BitmapTest.java" \
+  "$TEST_SRC/CcsdsDecoderTest.java"
 
 echo "==> Running tests"
 set +e

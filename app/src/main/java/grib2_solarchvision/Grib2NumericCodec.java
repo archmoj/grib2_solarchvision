@@ -9,9 +9,15 @@ package grib2_solarchvision;
  *
  * Why: these were already pure (no field reads, result depends only on
  * the arguments), but lived inside App.java, a ~12,000-line file that also
- * imports Processing's core, Guava, the Unidata grib jar, libaec-jna and
- * slf4j-simple - so compiling App.java at all needs that whole dependency
- * graph, even just to exercise one of these self-contained functions.
+ * imports Processing's core, Guava and slf4j-simple - so compiling
+ * App.java at all needs that whole dependency graph, even just to
+ * exercise one of these self-contained functions. (App.java used to also
+ * pull in libaec-jna/libaec-native for its Template 5.42 CCSDS/AEC
+ * decode; that native/JNA dependency was dropped 2026-12-27 in favor of
+ * CcsdsDecoder.java, a pure-Java port of grib2class's own
+ * ccsdsDecoder.js - itself zero-external-import, same as this file, so
+ * it ships with its own equally offline-testable CcsdsDecoderTest.java;
+ * see that file's own header comment.)
  * That makes them unusable for an offline/sandboxed test run (no Maven
  * Central/Gradle Plugin Portal/Unidata repo access) even though none of
  * that machinery is actually needed for the functions themselves. Moving
