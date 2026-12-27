@@ -202,6 +202,20 @@ jobs:
         if: always()
         run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
+      # Extraction only, same shape as the step above - see
+      # Grib2WindDerivationCrossCheckTest.java's own doc comment for why
+      # this is a separate test class/CSV/comparison rather than folded
+      # into the scalar-field check above: a different question (two
+      # decoded inputs, a rotation step, a different ground-truth field),
+      # not a variant of the same one. Decodes this project's own
+      # GRIB2CLASS AND netCDF-Java's UGRD/VGRD at 4 real HRDPS stations,
+      # derives wind speed/direction via this project's own already-
+      # validated rotation formula, writes both to
+      # test/cross_decoder_extractions/java_wind_extraction.csv.
+      - name: Run Grib2WindDerivationCrossCheckTest
+        if: always()
+        run: ./gradlew test --tests "grib2_solarchvision.Grib2WindDerivationCrossCheckTest"
+
       # Extraction only, as of 2026-12-14 (see
       # cross_decoder_agreement.py's own header comment): independently
       # re-derives the same ring0/ring1 points via eccodes, GDAL and
@@ -219,6 +233,22 @@ jobs:
           python3 .github/scripts/cross_decoder_agreement.py \
             "$(pwd)/grib2class-check/node_modules/grib2class" \
             test/cross_decoder_extractions/python_extraction.csv
+
+      # Extraction only, same shape and same four independent tools as
+      # the step above - see cross_decoder_wind_agreement.py's own header
+      # comment for why this is a separate script/CSV rather than added
+      # to cross_decoder_agreement.py: two decoded inputs (U, V) run
+      # through a shared rotation formula, checked against a different
+      # ground-truth field (native WIND/WDIR), not the ring0/ring1 scalar
+      # check above. Writes to
+      # test/cross_decoder_extractions/python_wind_extraction.csv.
+      - name: Run independent cross-decoder wind-derivation extraction
+        if: always()
+        shell: bash -l {0}
+        run: |
+          python3 .github/scripts/cross_decoder_wind_agreement.py \
+            "$(pwd)/grib2class-check/node_modules/grib2class" \
+            test/cross_decoder_extractions/python_wind_extraction.csv
 
       # ---- Phase 3: the one place everything gets compared ----
       #
@@ -238,6 +268,20 @@ jobs:
             test/cross_decoder_extractions/java_extraction.csv \
             test/cross_decoder_extractions/python_extraction.csv \
             test/grib2_cross_decoder_expected.json
+
+      # Sibling of the step above, same reasoning as
+      # compare_wind_derivation_extractions.py's own doc comment: checks
+      # this project's own decode, netCDF-Java, eccodes, GDAL, wgrib2 and
+      # grib2class's derived wind speed/direction against native
+      # WIND/WDIR ground truth (test/grib2_wind_derivation_expected.json),
+      # and every source's raw (u, v) against each other.
+      - name: Compare all cross-decoder wind-derivation extractions
+        if: always()
+        run: |
+          python3 .github/scripts/compare_wind_derivation_extractions.py \
+            test/cross_decoder_extractions/java_wind_extraction.csv \
+            test/cross_decoder_extractions/python_wind_extraction.csv \
+            test/grib2_wind_derivation_expected.json
 
       # ---- Phase 4: upload ----
 
