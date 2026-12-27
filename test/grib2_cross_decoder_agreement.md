@@ -659,3 +659,86 @@ extractors' `ix0`/`iy0` floor-index expectations, and this doc's own
 tables need regenerating together, the same way
 `test/grib2_samples_ground_truth.md` already documents for the other
 real-data tests in this suite.
+
+## Wind-derivation cross-check: a deliberately separate sibling (2026-12-27)
+
+`WindVectorRotationRealDataTest`'s full-grid regression caught a real
+float32 cancellation bug in `App.gridRelativeToEarthRelativeWind()`'s
+finite-difference `step` constant (`0.01f` was too small; retuned to
+`1.0f` - see that test's own doc comment for the step-size sweep that
+found this). That full-grid check is a strong regression test, but it
+only exercises this project's own rotation code against itself - it
+can't say whether an *independent* tool, decoding the same raw GRIB2
+bytes with its own code, would derive the same wind direction. The
+ring1/ring0 cross-decoder check above answers that question for a
+single stored scalar field; wind needs two decoded fields (U, V) run
+through a rotation step, checked against a third, independently stored
+field (native WIND/WDIR) - not a variant of the ring1/ring0 shape, so it
+is built as a clearly-named sibling rather than forced into
+`cross_decoder_agreement.py`/`compare_cross_decoder_extractions.py`/
+`grib2_cross_decoder_expected.json`'s existing schema, the same
+"one function, one public home" reasoning behind every other split in
+this doc.
+
+4 real HRDPS stations (chosen across the domain's own ix/iy range, one
+of them - Toronto Pearson - reusing the existing `DOMAINS` dict's own
+ix0/iy0) are decoded by this project's own code, netCDF-Java, eccodes,
+GDAL, wgrib2 and grib2class v2.3.0. A real finding from building this
+check: GDAL's own GRIB2 driver returns HRDPS's U/V exactly as stored
+(grid-relative - HRDPS's own `resolutionAndComponentFlags` says so),
+applying no rotation of its own. Comparing GDAL's raw output directly
+against a naive `atan2(u, v)` would therefore silently compare the wrong
+thing on any grid where `windVectorsAreGridRelative()` is true. To keep
+the comparison meaningful, every source's raw `(u, v)` - however each
+tool decoded it - is piped through the exact same shared formula,
+grib2class's own already-validated `windDerive.deriveWindSpeedDirection`,
+rather than six independent rotation implementations:
+
+| Station | u (m/s) | v (m/s) | derived speed (m/s) | derived direction (deg) | native WIND/WDIR |
+|---|---|---|---|---|---|
+| Toronto Pearson | 3.383044 | 4.812253 | 5.8824 | 242.826-242.848 | 5.900 / 242.900 |
+| Montreal Trudeau | 2.408044 | 7.412253 | 7.7936 | 229.961-229.974 | 7.790 / 230.000 |
+| Vancouver YVR | -6.766956 | 3.587253 | 7.6590 | 111.032-111.034 | 7.650 / 111.000 |
+| Calgary YYC | 1.245544 | 2.012253 | 2.3665 | 212.286-212.293 | 2.370 / 212.200 |
+
+All 6 sources agree on raw U/V to float32's last bit at all 4 stations
+(the small direction ranges above are this project's own
+`step=1.0f`-fixed rotation vs. grib2class's `step=0.01`-in-double
+rotation - both already understood and expected, see
+`WindVectorRotationRealDataTest`'s own doc comment), and every source's
+derived speed/direction lands within 0.004-0.018 m/s / 0.03-0.09 degrees
+of CMC's own independently-stored native WIND/WDIR at every station.
+
+### Where this is enforced
+
+- `app/src/test/java/grib2_solarchvision/Grib2WindDerivationCrossCheckTest.java` -
+  decodes the real committed `HRDPS-wind-verify-{UGRD,VGRD}.grib2`
+  fixtures through this project's own code and netCDF-Java, derives
+  speed/direction via this project's own already-validated rotation,
+  writes to `test/cross_decoder_extractions/java_wind_extraction.csv`.
+  Runs as part of the normal Gradle `test` task and on its own in
+  `cross-decoder-agreement.yml`'s own job.
+- `.github/scripts/cross_decoder_wind_agreement.py` - re-derives the
+  same 4 stations' speed/direction via pinned eccodes/GDAL/wgrib2/
+  grib2class, each raw `(u, v)` piped through grib2class's own
+  `windDerive.js` (a Node subprocess, not a second Python rotation
+  implementation), writing to
+  `test/cross_decoder_extractions/python_wind_extraction.csv`.
+- `.github/scripts/compare_wind_derivation_extractions.py` +
+  `test/grib2_wind_derivation_expected.json` - the one place both wind
+  CSVs get checked: every source's raw `(u, v)` against the group's own
+  median (robust to a single bad source, unlike a mean - confirmed by
+  deliberately breaking one source while building this check), and
+  every source's derived speed/direction against
+  `test/grib2_wind_derivation_expected.json`'s native WIND/WDIR
+  literals. Run from the same `cross-decoder-agreement.yml` job, after
+  both wind-extraction steps. The existing `cross-decoder-extractions`
+  artifact upload needs no changes - it already uploads the whole
+  `test/cross_decoder_extractions/` directory, so the two new CSVs ride
+  along automatically.
+
+If a `HRDPS-wind-verify-*.grib2` fixture is ever refreshed,
+`test/grib2_wind_derivation_expected.json`'s `native_speed_ms`/
+`native_direction_deg` literals and both extractors' station ix0/iy0
+need regenerating together, the same as every other real-data table in
+this doc.
