@@ -36,33 +36,58 @@ import java.nio.file.Paths;
  * derivation against, point by point across the full real grid, the same
  * way grib2class's own test does.
  *
- * Tolerances mirror grib2class's own windDerive.test.js exactly, since
- * it's the same algorithm against the same files: a full-grid (not
- * sampled) comparison there measured speed error mean 0.009 m/s /
- * max 0.045 m/s, and direction error (circular distance, gated to native
+ * Tolerances started as a mirror of grib2class's own windDerive.test.js,
+ * which measured (full-grid, not sampled) speed error mean 0.009 m/s /
+ * max 0.045 m/s and direction error (circular distance, gated to native
  * speed >= 1 m/s to exclude near-calm points where direction is
- * mathematically ill-defined) mean 0.24 degrees / max 2.19 degrees -
- * residual error consistent with GRIB2 packing/quantization noise, not a
- * rotation/convention bug. The asserted bounds below are set several
- * times looser than those measured values, same reasoning as the JS
- * test's own tolerances: tight enough to catch a real regression, loose
- * enough not to flake on quantization noise alone.
+ * mathematically ill-defined) mean 0.24 degrees / max 2.19 degrees against
+ * these same files - residual error consistent with GRIB2 packing/
+ * quantization noise, not a rotation/convention bug.
  *
- * NOT RUN IN THIS SANDBOX: like every other test in this file that
- * constructs a real App/GRIB2CLASS, this needs the real Gradle build
- * (Processing core, Guava, etc. - see test/fallback-junit/README.md),
- * which needs network access this sandbox's egress allowlist blocks
- * (confirmed by trying: `./gradlew :app:compileTestJava --offline` fails
- * downloading the Gradle wrapper distribution itself, before even
- * reaching the project's own dependencies). Every field name, method
- * signature and formula below was checked directly against App.java's
- * own source (not assumed), including by reusing the exact field list
- * DOWNLOAD_DATA_GRID's own GRIB2CLASS-to-App-fields copy uses (see
- * loadGridMetadata() below) and the exact two-line formula
- * DOWNLOAD_DATA_GRID's own wind post-processing loop uses - but this has
- * not been compiled or executed, unlike grib2class's own JS counterpart,
- * which was run and confirmed passing. Run `./gradlew :app:test` (where
- * network access allows it) to confirm.
+ * First real run (full Gradle build/test, 2026-12-26, 3,276,600 grid
+ * points, 3,031,521 past the >= 1 m/s gate) came back with speed
+ * essentially identical to the JS port - mean 0.00899 m/s / max 0.0453
+ * m/s, matching 0.009/0.045 to three digits - but direction markedly
+ * worse: mean 1.559 degrees / max 10.282 degrees, 6x and 5x the JS
+ * numbers. Since speed (sqrt(u^2+v^2)) is invariant under rotation and
+ * came back fine while direction (which depends on nothing else) didn't,
+ * the gap had to be in the rotation angle itself, not a convention bug -
+ * a swapped component or missing negation would show up as tens of
+ * degrees across a large fraction of the grid, not ~1.6 degrees with
+ * isolated points near 10.
+ *
+ * gridRelativeToEarthRelativeWind() estimates that angle numerically (no
+ * closed-form rotation formula per projection): a synthetic step in iy,
+ * two getLonLat() calls, and bearingBetween() on the resulting lon/lat
+ * delta. That step used to be 0.01 grid units - small enough that, in
+ * App's all-`float` (32-bit) grid/geodesy pipeline, computing the delta
+ * between the two nearly-identical getLonLat() results lost most of its
+ * precision to cancellation (grib2class's windDerive.js ports this same
+ * method but runs in `double`, which has enough headroom at 0.01 to not
+ * hit this). Sweeping the step from 0.0001 to 10 against this same real
+ * data (see App.java's gridRelativeToEarthRelativeWind() comment for the
+ * full sweep) showed mean direction error falling from 27 degrees at
+ * 0.0001, to 1.56 degrees at the old 0.01, to 0.144 degrees by step=1.0 -
+ * then flat (0.143-0.144) all the way to step=10, a wide plateau rather
+ * than a sharp optimum. App.java's step is now 1.0 (one full grid cell)
+ * for that reason. Re-run after that change: mean 0.14399 degrees / max
+ * 1.9407 degrees - better than the JS/double-precision port's own
+ * 0.24/2.19, since a real grid cell (km-scale or coarser on every domain
+ * this decoder handles) is now far enough past `float`'s cancellation
+ * threshold that truncation error (not precision loss) is what's left,
+ * and that's smaller here than at the JS port's original 0.01 step. The
+ * bounds below carry a working margin over that measurement (about 7x on
+ * the mean, 2.6x on the max) rather than being set flush against it.
+ *
+ * Compiles and runs for real in this environment as of 2026-12-26 (Gradle
+ * 9.2.0, via services.gradle.org + plugins.gradle.org +
+ * plugins-artifacts.gradle.org for the wrapper/toolchain plugin, and
+ * repo.maven.apache.org/repo1.maven.org + artifacts.unidata.ucar.edu for
+ * Processing core, Guava, JUnit Jupiter and the Unidata grib jar) once
+ * those hosts were added to this workspace's network allowlist - see
+ * test/fallback-junit/README.md for the general offline fallback this
+ * project otherwise relies on. Re-run `./gradlew :app:test` after any
+ * future change to the derivation path to confirm these bounds still hold.
  */
 class WindVectorRotationRealDataTest {
 
@@ -209,7 +234,7 @@ class WindVectorRotationRealDataTest {
       "max wind speed error too high: " + speedErrMax + " m/s");
     assertTrue(dirErrFastMean < 1.0,
       "mean wind direction error (native speed >= 1 m/s) too high: " + dirErrFastMean + " degrees");
-    assertTrue(dirErrFastMax < 10.0,
+    assertTrue(dirErrFastMax < 5.0,
       "max wind direction error (native speed >= 1 m/s) too high: " + dirErrFastMax + " degrees");
   }
 }

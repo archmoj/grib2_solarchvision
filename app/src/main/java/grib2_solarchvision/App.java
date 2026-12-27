@@ -4738,7 +4738,7 @@ public class App extends PApplet {
   // projection (rotated lat-lon, polar stereographic and Lambert
   // conformal each have their own), this reuses the grid's own
   // already-implemented, already-validated getLonLat(ix,iy) coordinate
-  // transform: it takes one small step in the +iy direction and measures
+  // transform: it takes one step in the +iy direction and measures
   // the true compass bearing of that step with bearingBetween (the same
   // helper already validated against destinationPoint for the ring1/
   // ring2 dist_angle feature). That bearing is exactly the angle between
@@ -4746,8 +4746,25 @@ public class App extends PApplet {
   // any of the conformal projections this decoder supports - so one
   // generic formula covers all of them, and naturally comes out at ~0 on
   // a plain (unrotated) lat-lon grid, where no correction is needed.
+  //
+  // step is one full grid cell, not a sub-cell nudge - this is a finite
+  // difference, and all of this method's math (getLonLat, bearingBetween,
+  // sin_ang/cos_ang) runs in Java `float`. A much smaller step (this used
+  // to be 0.01) subtracts two nearly-identical lon/lat values with only
+  // `float`'s ~7 significant decimal digits to do it with, which for any
+  // of this decoder's real grid spacings (km-scale or coarser) loses most
+  // of the delta's precision to cancellation - confirmed by sweeping step
+  // from 0.0001 to 10 against this method's own output on real HRDPS
+  // UGRD/VGRD data, checked against CMC's own WDIR (the same fixtures
+  // WindVectorRotationRealDataTest uses): mean derived direction error
+  // fell from 27 degrees at step=0.0001, to 1.56 degrees at the old 0.01,
+  // to 0.14 degrees by step=1.0 - then stayed flat (0.143-0.144 degrees)
+  // all the way out to step=10, so 1.0 sits in the middle of a wide, safe
+  // plateau rather than at a sensitive optimum. Wind speed (sqrt(u^2+v^2),
+  // rotation-invariant) is unaffected either way; only direction depends
+  // on theta.
   float[] gridRelativeToEarthRelativeWind (float ix, float iy, float u_grid, float v_grid) {
-    float step = 0.01f;
+    float step = 1.0f;
     float[] P0 = getLonLat(ix, iy);
     float[] P1 = getLonLat(ix, iy + step);
 
