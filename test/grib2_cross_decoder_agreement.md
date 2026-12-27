@@ -293,16 +293,55 @@ raw `(u, v)` reads and `windDerive.deriveWindSpeedDirection()` call came
 back byte-identical too, at all 4 real stations (Toronto Pearson,
 Montreal Trudeau, Vancouver YVR, Calgary YYC).
 
-Worth flagging, not acted on here since it's new scope rather than a pin
-bump: `IFS`'s `"use_grib2class": False` is no longer forced by "doesn't
-implement the Template" - grib2class 2.3.0's CCSDS decode is validated
-upstream against the full official CCSDS 121B2 reference vector corpus
-and against this exact `IFS.grib2` fixture (bit-exact, 1,038,240 points).
-Flipping it on would need `cross_decoder_agreement.py`'s own
-`decoder`/`decoder_require` plumbing taught a `"ccsds"` case (passing
-`ccsdsDecoder` plus the Section 5 params it needs, unlike the
-zero-argument `jpeg2000decoder`/`pngdecoder` cases) - left for a future
-change, not folded into this version bump.
+Flagged above as new scope, not folded into this version bump - acted on
+separately, same day: see "IFS: grib2class now in scope (Template 5.42
+decoder added in 2.3.0)" below.
+
+## IFS: grib2class now in scope (Template 5.42 decoder added in 2.3.0)
+
+`IFS`'s `"use_grib2class": False` was never a permanent exclusion - the
+DOMAINS comment always framed it as "doesn't implement the Template at
+all", a statement about grib2class's own capability, not about this
+fixture or this suite's methodology. grib2class 2.3.0 made that
+statement false, so `cross_decoder_agreement.py`'s `DOMAINS["IFS"]` now
+reads `"decoder": "ccsds", "use_grib2class": True`, and
+`grib2class_ring0_and_corners()` gained a third `elif decoder ==
+"ccsds":` branch requiring `ccsdsDecoder.js` - identical in shape to the
+existing `"jpeg2000"` branch (a bare function reference as the
+`ccsdsDecoder` option; the extra Section-5 params `ccsdsDecoder` needs
+are supplied by `grib2class.js`'s own dispatch, never by this driver).
+
+Validated directly before wiring it in, not just asserted: the exact
+driver code `grib2class_ring0_and_corners("IFS", station, "ccsds",
+grib2class_dir)` now runs, exercised against the real published
+`grib2class@2.3.0` npm package and this repo's own `IFS.grib2` fixture.
+All 4 ring1 corners came back matching
+`test/grib2_cross_decoder_expected.json`'s existing `IFS.corners`
+literals (themselves eccodes/GDAL/wgrib2-derived, unchanged by this
+edit) to 3-decimal Celsius precision - 5.065, 5.565, 7.065, 8.315 -
+confirming grib2class's CCSDS decode agrees with this suite's own
+pre-established ground truth at this fixture's exact points, not just
+with itself. ring0 (bilinear at Toronto Pearson) came back
+279.14519651458204 K = 5.99519651458204 C, recorded as `"ring0_value":
+5.995` (3-decimal convention, matching every other domain's own
+`ring0_value`) in place of the previous `null`.
+
+`test/grib2_cross_decoder_expected.json` also lost `"IFS"` from
+`cross_tool_skip_grib2class` (now `["RDPA"]` only) - `compare_cross_
+decoder_extractions.py`'s own "grib2class reported data but this domain
+is in cross_tool_skip_grib2class" check would otherwise fail the moment
+grib2class starts reporting IFS data. Re-ran `compare()` directly (not
+just read) against a synthetic extraction built from the real numbers
+above: zero IFS-related failures.
+
+This is Python/JSON-only - `Grib2CrossDecoderAgreementTest.java`'s own
+IFS extraction (this project's own decode + netCDF-Java) never called
+grib2class and is unchanged; only its doc comment was updated to stop
+saying grib2class can't decode Template 5.42. netCDF-Java's own ring0
+for IFS is still skipped (`netcdfJavaExtract("IFS", ix0, iy0, null,
+null, false)` still passes null fracX/fracY) - that's this Java test
+never having computed a bilinear fraction for IFS's own decode, an
+unrelated, still-open gap, not something this change touches.
 
 ## Position: floor(ix, iy) corner
 

@@ -18,7 +18,7 @@ independently re-derives wind speed/direction via:
   - eccodes          (ECMWF's official C library, via its Python bindings)
   - GDAL's own GRIB2 driver (gdallocationinfo CLI)
   - wgrib2            (NOAA/NCEP's own reference GRIB2 tool, CLI)
-  - grib2class v2.2.0 (this project's own JS sibling port, kept as a
+  - grib2class v2.3.0 (this project's own JS sibling port, kept as a
                        fourth, non-independent cross-check only - same
                        status it has in cross_decoder_agreement.py)
 
@@ -48,7 +48,7 @@ Requires (installed by cross-decoder-agreement.yml, not by this script):
   - eccodes          (Python bindings; conda-forge python-eccodes)
   - gdallocationinfo  (GDAL CLI; conda-forge gdal)
   - wgrib2            (CLI; conda-forge wgrib2)
-  - node + grib2class@2.2.0 (npm, installed into a local checkout this
+  - node + grib2class@2.3.0 (npm, installed into a local checkout this
     script is pointed at, same as cross_decoder_agreement.py)
 """
 

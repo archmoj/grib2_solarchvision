@@ -19,11 +19,13 @@
     "                   -180..180. value is Celsius unless raw_not_celsius.",
     "  ring0_value    - bilinear estimate at the station's exact lon/lat,",
     "                   null where no independent bilinear implementation",
-    "                   exists to check it against (IFS: grib2class has no",
-    "                   Template 5.42 decoder at all; RDPA: grib2class's",
+    "                   exists to check it against (RDPA: grib2class's",
     "                   PNG path has no established ring0 literal - see",
     "                   Grib2CrossDecoderAgreementTest.java's own doc",
-    "                   comment).",
+    "                   comment). IFS has a real value since grib2class",
+    "                   2.3.0 added a Template 5.42 decoder - see the",
+    "                   'Pin bump: grib2class 2.2.0 -> 2.3.0' entry in",
+    "                   grib2_cross_decoder_agreement.md.",
     "  raw_not_celsius - true for RDPA's precipitation field.",
     "  position_tolerance / value_tolerance - applied to this project's",
     "                   own decode AND netCDF-Java, both in-process,",
@@ -112,7 +114,7 @@
         {"lon": -79.75, "lat": 43.5, "value": 7.065},
         {"lon": -79.5, "lat": 43.5, "value": 8.315}
       ],
-      "ring0_value": null,
+      "ring0_value": 5.995,
       "raw_not_celsius": false,
       "position_tolerance": 0.001,
       "value_tolerance": 0.01
@@ -135,5 +137,5 @@
   "cross_tool_value_tolerance_overrides": {
     "RDPA": 0.0005
   },
-  "cross_tool_skip_grib2class": ["IFS", "RDPA"]
+  "cross_tool_skip_grib2class": ["RDPA"]
 }

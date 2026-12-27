@@ -41,7 +41,7 @@ import ucar.unidata.geoloc.LatLonPoint;
 //     wgrib2's C, and - unlike grib2class below - not a sibling port of
 //     this project's own code either)
 //
-// grib2class v2.2.0 (this project's own JS sibling port, published on
+// grib2class v2.3.0 (this project's own JS sibling port, published on
 // npm) is checked too where it supports the domain's own template, as a
 // fifth, useful-but-not-independent cross-check: a from-scratch port in
 // a different language would not reproduce a Java-specific typo, but it
@@ -109,9 +109,10 @@ import ucar.unidata.geoloc.LatLonPoint;
 //   GDPS  (regular lat/lon, Template 5.40 JPEG 2000)    - ring1 + ring0, all 6 sources, Toronto Pearson
 //   GFS   (regular lat/lon, Template 5.3)               - ring1 + ring0, all 6 sources, Toronto Pearson
 //   RAP   (Lambert conformal, Template 5.40 JPEG 2000)  - ring1 + ring0, all 6 sources, Toronto Pearson
-//   IFS   (regular lat/lon, Template 5.42 CCSDS/AEC)    - ring1 only, project+eccodes+GDAL+wgrib2+netCDF-Java
-//                                                          (grib2class doesn't implement Template 5.42 at
-//                                                          all), Toronto Pearson
+//   IFS   (regular lat/lon, Template 5.42 CCSDS/AEC)    - ring1 + ring0 as of grib2class 2.3.0, all 6
+//                                                          sources, Toronto Pearson (grib2class had no
+//                                                          Template 5.42 decoder before that release - see
+//                                                          cross_decoder_agreement.py's own DOMAINS comment)
 //   RDPA  (rotated lat/lon, Template 5.41 PNG)          - ring1 only, project+eccodes+GDAL+wgrib2+netCDF-Java,
 //                                                          Vancouver (Toronto Pearson's own 4 nearest points
 //                                                          all read exactly 0 precipitation for this file's
@@ -120,14 +121,20 @@ import ucar.unidata.geoloc.LatLonPoint;
 //                                                          but Vancouver's genuinely nonzero corners give
 //                                                          a more diagnostic value-agreement check)
 //
-// IFS and RDPA are ring1-only, for two different reasons - neither is a
-// Lambert/rotated-grid math limitation (RAP proves that math reproduces
-// correctly: see below):
+// RDPA is ring1-only; IFS used to be too, for a reason that no longer
+// holds, and neither one is a Lambert/rotated-grid math limitation (RAP
+// proves that math reproduces correctly: see below):
 //
-//   - IFS: grib2class doesn't implement Template 5.42 (CCSDS/AEC) at
-//     all, so there is no independent bilinear implementation to check
-//     a ring0 literal against (not even netCDF-Java's own bilinear
-//     blend of its own 4 corners has anything else to agree with here).
+//   - IFS: WAS ring1-only because grib2class had no Template 5.42
+//     (CCSDS/AEC) decoder at all, so there was no independent bilinear
+//     implementation to check a ring0 literal against. grib2class 2.3.0
+//     added one (see ccsdsDecoder.js and the "Pin bump: grib2class
+//     2.2.0 -> 2.3.0" entry in grib2_cross_decoder_agreement.md), so
+//     cross_decoder_agreement.py now extracts IFS's ring0 through it
+//     too - this Java test's own IFS extraction below is unaffected
+//     (it never called grib2class in the first place; only the Python
+//     side's DOMAINS/use_grib2class config and
+//     grib2_cross_decoder_expected.json's ring0_value changed).
 //   - RDPA: grib2class's own PNG decode path (Template 5.41) returned
 //     wildly wrong values when checked outside this suite - hundreds,
 //     where eccodes/GDAL/wgrib2 all agree on hundredths - a real bug in
@@ -640,9 +647,11 @@ class Grib2CrossDecoderAgreementTest {
   // GridDatatype.readDataSlice()) for the same 4 corners, recording
   // whatever it finds - a real decode disagreement in netCDF-Java still
   // shows up, as a mismatch in the shared comparison script rather than
-  // an assertion failure here. fracX/fracY null means this domain has no
-  // independent ring0 cross-check available (IFS, RDPA - see this
-  // class's own doc comment), so ring0 is skipped for netCDF-Java too.
+  // an assertion failure here. fracX/fracY null means this Java test
+  // never computed a bilinear fraction for this domain's own decode
+  // (IFS, RDPA - see this class's own doc comment), so ring0 is skipped
+  // for netCDF-Java here specifically - unrelated to whether some other
+  // tool (grib2class, as of 2.3.0 for IFS) has its own independent ring0.
 
   private static void netcdfJavaExtract (
       String domain, int ix0, int iy0, Float fracX, Float fracY, boolean rawNotCelsius

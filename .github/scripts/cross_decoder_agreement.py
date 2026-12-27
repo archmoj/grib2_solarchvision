@@ -5,7 +5,7 @@ cross-decoder-agreement.yml.
 Used by cross-decoder-agreement.yml to independently re-derive, on every
 run, the same ring0/ring1 points Grib2CrossDecoderAgreementTest.java
 checks - using eccodes, GDAL and wgrib2 (three separate codebases, none
-of them this project's own) plus grib2class v2.2.0 (this project's own
+of them this project's own) plus grib2class v2.3.0 (this project's own
 JS sibling port, kept as a fourth, non-independent cross-check only - see
 test/grib2_cross_decoder_expected.json's own doc comment for why it's
 never treated as sole ground truth for anything, and for which domains
@@ -40,7 +40,7 @@ Requires (installed by cross-decoder-agreement.yml, not by this script):
   - eccodes          (Python bindings; pip)
   - gdallocationinfo  (GDAL CLI; conda-forge gdal)
   - wgrib2            (CLI; conda-forge wgrib2)
-  - node + grib2class@2.2.0 (npm, installed into NODE_PATH or a local
+  - node + grib2class@2.3.0 (npm, installed into NODE_PATH or a local
     node_modules/ this script can require() via a small inline driver) +
     pngjs (npm, test-only - only needed for a domain whose "decoder" is
     "png")
@@ -75,25 +75,28 @@ VANCOUVER_LON = -123.1844
 #                   temperature field; this script subtracts 273.15
 #                   before writing it out. False for a non-temperature
 #                   field (RDPA's own precipitation amount), written as-is.
-#   decoder       - "jpeg2000", "png", or None (simple/complex packing
-#                   needs no special decoder at all) - which grib2class
-#                   decoder option this domain's own Template needs.
+#   decoder       - "jpeg2000", "png", "ccsds", or None (simple/complex
+#                   packing needs no special decoder at all) - which
+#                   grib2class decoder option this domain's own Template
+#                   needs. "ccsds" is IFS's own Template 5.42 - added in
+#                   grib2class 2.3.0 (see the "Pin bump: grib2class 2.2.0
+#                   -> 2.3.0" entry in grib2_cross_decoder_agreement.md).
 #   use_grib2class - False skips grib2class entirely for this domain
-#                   (either it doesn't implement the Template at all -
-#                   IFS, Template 5.42 - or its decode looks buggy on
-#                   this specific fixture - RDPA's PNG path returned
-#                   values hundreds of times too large when checked
-#                   outside this script; see Grib2CrossDecoderAgreementTest
-#                   .java's own doc comment). ring0 is skipped too
-#                   whenever this is False, since grib2class is this
-#                   suite's only independent bilinear cross-check.
+#                   (either it doesn't implement the Template at all, or
+#                   its decode looks buggy on this specific fixture -
+#                   RDPA's PNG path returned values hundreds of times
+#                   too large when checked outside this script; see
+#                   Grib2CrossDecoderAgreementTest.java's own doc
+#                   comment). ring0 is skipped too whenever this is
+#                   False, since grib2class is this suite's only
+#                   independent bilinear cross-check.
 DOMAINS = {
     "HRDPS": {"ix0": 1752, "iy0": 364, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": "jpeg2000", "use_grib2class": True},
     "HRRR":  {"ix0": 1377, "iy0": 767, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": None,       "use_grib2class": True},
     "GDPS":  {"ix0": 1869, "iy0": 891, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": "jpeg2000", "use_grib2class": True},
     "GFS":   {"ix0": 1121, "iy0": 185, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": None,       "use_grib2class": True},
     "RAP":   {"ix0": 342,  "iy0": 205, "station": (TORONTO_LON, TORONTO_LAT), "is_temp": True, "decoder": "jpeg2000", "use_grib2class": True},
-    "IFS":   {"ix0": 401,  "iy0": 185, "station": (TORONTO_LON, TORONTO_LAT),   "is_temp": True,  "decoder": None,  "use_grib2class": False},
+    "IFS":   {"ix0": 401,  "iy0": 185, "station": (TORONTO_LON, TORONTO_LAT),   "is_temp": True,  "decoder": "ccsds",  "use_grib2class": True},
     "RDPA":  {"ix0": 379,  "iy0": 490, "station": (VANCOUVER_LON, VANCOUVER_LAT), "is_temp": False, "decoder": "png", "use_grib2class": False},
 }
 
@@ -162,7 +165,7 @@ def wgrib2_value(domain, lon, lat):
 
 
 def grib2class_ring0_and_corners(domain, station, decoder, grib2class_dir):
-    # Drives grib2class v2.2.0 (installed by the workflow at
+    # Drives grib2class v2.3.0 (installed by the workflow at
     # grib2class_dir, pinned via npm) through a tiny inline Node script,
     # the same way its own test/ringSamples.test.js exercises
     # ringSamples(). km=-1 returns ring0 (bilinear) + ring1 (4 raw
@@ -175,6 +178,14 @@ def grib2class_ring0_and_corners(domain, station, decoder, grib2class_dir):
     if decoder == "jpeg2000":
         decoder_require = f"var jpeg2000decoder = require('{grib2class_dir}/jpeg2000decoder.js');"
         decoder_option = "jpeg2000decoder: jpeg2000decoder"
+    elif decoder == "ccsds":
+        # Template 5.42 (IFS). Unlike jpeg2000decoder/pngdecoder above,
+        # ccsdsDecoder takes a second (params) argument - but that's
+        # supplied by grib2class.js's own Section 5/7 dispatch, not by
+        # this driver, so wiring it in here is identical in shape to the
+        # jpeg2000 case: a bare function reference as the option value.
+        decoder_require = f"var ccsdsDecoder = require('{grib2class_dir}/ccsdsDecoder.js');"
+        decoder_option = "ccsdsDecoder: ccsdsDecoder"
     elif decoder == "png":
         # pngjs is a test-only devDependency of grib2class, not a
         # dependency of grib2class.js itself - see
