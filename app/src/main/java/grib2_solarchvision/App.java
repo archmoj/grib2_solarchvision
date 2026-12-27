@@ -8367,6 +8367,7 @@ public class App extends PApplet {
       int Bitmap_endPointer = 0;
       int Bitmap_FileLength = 0;
       String Bitmap_FileName = "";
+      byte[] Ccsds_Bytes = null; // Template 42 only - see its own save/read sites below
 
       int JPEG2000_TypeOfCompression = 0;
       int JPEG2000_TargetCompressionRatio = 0;
@@ -11625,14 +11626,29 @@ public class App extends PApplet {
 
             if (this.DataRepresentationTemplateNumber == 40) {
               Bitmap_FileName = Jpeg2000Folder + this.DataTitles[memberID] + ".jp2";
+              saveBytes(Bitmap_FileName, imageBytes);
+              _println("Bitmap section saved at:", Bitmap_FileName);
             } else if (this.DataRepresentationTemplateNumber == 41) {
               Bitmap_FileName = PngFolder + this.DataTitles[memberID] + ".png";
+              saveBytes(Bitmap_FileName, imageBytes);
+              _println("Bitmap section saved at:", Bitmap_FileName);
             } else if (this.DataRepresentationTemplateNumber == 42) {
+              // No save-to-temp-file/loadBytes() round trip needed here -
+              // CcsdsDecoder.decode(...) is pure Java (see its own header
+              // comment) and just wants this Section 7 byte[] directly, so
+              // imageBytes is kept in memory instead. Templates 40/41
+              // above still go through a real file because their own
+              // decoders (Grib2JpegDecoder/ImageIO) read from disk, not
+              // because Template 42 has any dependency on doing so.
+              // Bitmap_FileName is still set, to a descriptive (never
+              // written) label, purely so the shared "did we get any
+              // bitmap bytes for this message" check further down
+              // (Bitmap_FileName.equals("")) keeps working the same way
+              // for all three templates.
               Bitmap_FileName = CcsdsFolder + this.DataTitles[memberID] + ".ccsds";
+              Ccsds_Bytes = imageBytes;
+              _println("CCSDS bitmap section decoded in memory (no temp file):", Bitmap_FileName);
             }
-
-            saveBytes(Bitmap_FileName, imageBytes);
-            _println("Bitmap section saved at:", Bitmap_FileName);
 
             Bitmap_FileLength = 1 + Bitmap_endPointer - Bitmap_beginPointer;
           }
@@ -12065,9 +12081,7 @@ public class App extends PApplet {
               this.DataValues[memberID][q] = Grib2DataDecode.decodeValue(val, BB, DD, RR);
             }
           } else if (this.DataRepresentationTemplateNumber == 42) { // Grid point data - CCSDS recommended lossless compression
-            _println("Openning:", Bitmap_FileName);
-
-            byte[] buf = loadBytes(Bitmap_FileName);
+            _println("Decoding CCSDS bitmap section from memory:", Bitmap_FileName);
 
             // Pure-Java port (CcsdsDecoder.java) of grib2class's own
             // ccsdsDecoder.js, replacing the previous edu.ucar:libaec-jna
@@ -12078,9 +12092,13 @@ public class App extends PApplet {
             // directly (long[], one per decoded point) rather than a
             // packed byte buffer this project then had to re-parse with
             // a ByteBuffer - there is no byte-serialization step to
-            // round-trip through anymore.
+            // round-trip through anymore. Decodes Ccsds_Bytes (the
+            // Section 7 bytes, still in memory from the save site above)
+            // directly - no saveBytes()/loadBytes() temp-file round trip,
+            // unlike Templates 40/41 above, whose own decoders need a
+            // real file/stream.
             long[] data = CcsdsDecoder.decode(
-              buf,
+              Ccsds_Bytes,
               this.Np,
               this.NumberOfBitsUsedForEachPackedValue,
               CCSDS_BlockSize,
