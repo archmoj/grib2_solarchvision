@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.1.0's own, separately-implemented
+cross-checked against grib2class v2.2.0's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.1.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.2.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -197,6 +197,51 @@ decode-path fix this cross-check's own bit depths never reach (2.0.4 ->
 re-run against a local checkout was needed to confirm this bump changes
 no numeric expectation anywhere in this suite; the diff itself already
 shows there is nothing in it capable of doing so.
+
+## Pin bump: grib2class 2.1.0 -> 2.2.0 (2026-12-26)
+
+grib2class 2.2.0 adds a new `windDerive.js` module (derives wind
+speed/direction from decoded `UGRD`/`VGRD` grids, for that project's own
+scheduled-render pipeline - unrelated to anything this repo's cross-check
+touches) and a new `trigDeg.js` module that factors the degree-based
+trig helpers (`sinDeg`/`cosDeg`/`tanDeg`/`asinDeg`/`atanDeg`/`atan2Deg`)
+`grib2class.js` and `ringSamples.js` each used to define as their own
+private, hand-duplicated copies, out into one shared file both now
+`require()` instead. Also a third new lazy-getter subpath export,
+`require("grib2class").windDerive`, added the same way `.postprocess`/
+`.describe` were in the 2.1.0 bump above.
+
+Of the files `cross_decoder_agreement.py`'s inline Node driver actually
+loads - `grib2class.js`, `ringSamples.js`, `jpeg2000decoder.js`, and (via
+`grib2class.js`'s own top-of-file requires) `info.js`, `nf0.js`,
+`logger.js`, plus (via `jpeg2000decoder.js`) `vendor/jpeg2000/jpx.js` -
+`jpeg2000decoder.js`, `info.js`, `nf0.js`, `logger.js` and
+`vendor/jpeg2000/jpx.js` are byte-identical between v2.1.0 and v2.2.0.
+`grib2class.js` and `ringSamples.js` both changed, but only in the
+trig-helper extraction described above: each of the six (`grib2class.js`)
+or four (`ringSamples.js`, which only ever needed `sinDeg`/`cosDeg`/
+`asinDeg`/`atan2Deg`) functions now reads `var sinDeg = trigDeg.sinDeg;`
+(etc.) in place of its own `function sinDeg (a) { return Math.sin(a *
+Math.PI / 180); }`-style body - same formula, same inputs, same outputs,
+just relocated. `grib2class.js`'s own top-of-file requires now also pull
+in `trigDeg.js` itself (new in 2.2.0, and now transitively loaded by this
+cross-check's driver for the first time), which is nothing more than
+those same six function bodies, confirmed identical to the ones they
+replace by direct diff against the removed code. No decode path, no
+projection formula and no interpolation changed - the diff is scoped
+entirely to where six pure trig functions' bodies live, not what they
+compute.
+
+Unlike the 2.0.7 -> 2.1.0 bump, this one does touch existing lines
+inside `grib2class.js`/`ringSamples.js` (not purely additive), so rather
+than rely on that reasoning alone, this was re-run directly: the exact
+`ringSamples(g, { name, lon, lat, km: -1 })` call
+`grib2class_ring0_and_corners()` above makes, against this repo's own
+real `test/grib2_samples/{HRDPS,HRRR,GDPS,GFS,RAP}.grib2` fixtures at the
+same Toronto Pearson station, through grib2class@2.1.0 and grib2class@2.2.0
+side by side. All 5 domains' ring0 (bilinear) and all 4 ring1 corners
+each - lon, lat and value - came back byte-identical (not just
+numerically close) between the two versions.
 
 ## Position: floor(ix, iy) corner
 
