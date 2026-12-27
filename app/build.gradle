@@ -44,16 +44,7 @@ dependencies {
     // I/O Service Provider that teaches it to actually read GRIB2 bytes.
     // Resolved from the Unidata repository already configured above - not
     // from Maven Central, which doesn't reliably mirror every netCDF-Java
-    // module. (edu.ucar:grib itself transitively pulls in its own
-    // edu.ucar:libaec-jna and net.java.dev.jna:jna for its Template 5.42
-    // CCSDS/AEC decode, which is why App.java's own former
-    // implementation 'edu.ucar:libaec-jna:...' / 'edu.ucar.unidata:
-    // libaec-native:...' lines - removed 2026-12-27 in favor of
-    // CcsdsDecoder.java, a pure-Java port of grib2class's own
-    // ccsdsDecoder.js - turned out to be redundant for this test-only
-    // netCDF-Java cross-check: confirmed by removing them outright and
-    // re-running Grib2CrossDecoderAgreementTest's IFS case, which still
-    // decodes real, correct, non-degenerate values.)
+    // module.
     // Plain testImplementation, sharing the default "test" classpath
     // with libs/jj2000-grib2-decoder.jar, is safe here specifically
     // because that jar was trimmed down to just the JJ2000 codec
@@ -65,6 +56,29 @@ dependencies {
     // collision at its root instead of isolating around it.
     testImplementation 'edu.ucar:cdm-core:5.11.0'
     testImplementation 'edu.ucar:grib:5.11.0'
+
+    // netCDF-Java's own Template 5.42 (CCSDS/AEC) decode - used only by
+    // Grib2CrossDecoderAgreementTest's IFS case, via edu.ucar:grib above
+    // - goes through libaec's native C library via JNA, not through this
+    // project's own CcsdsDecoder.java (that port only replaced App.java's
+    // own decode path; netCDF-Java has its own independent one, which is
+    // the whole point of using it as a cross-check). edu.ucar:grib
+    // already transitively pulls in edu.ucar:libaec-jna:5.11.0 (the JNA
+    // binding classes), but NOT edu.ucar.unidata:libaec-native (the
+    // actual native .so jar) - so without this line, LibAec's own
+    // <clinit> throws "libaec C library not found" at test time on any
+    // machine that doesn't happen to have libaec installed as a system
+    // package. That gap was missed in this session's first pass at
+    // removing libaec-jna/libaec-native from App.java's own
+    // `implementation` dependencies (2026-12-27): this sandbox has
+    // `libaec0` installed system-wide (`dpkg -l | grep libaec`), which
+    // let JNA fall back to the system .so and silently masked the gap
+    // locally - the real GitHub Actions CI runner doesn't have it, and
+    // failed with exactly that RuntimeException. Pinned explicitly
+    // (rather than relying on grib's own transitive libaec-jna version)
+    // so a future netCDF-Java/grib bump can't silently drop this again.
+    testImplementation 'edu.ucar:libaec-jna:5.11.0'
+    testImplementation 'edu.ucar.unidata:libaec-native:1.1.7.0'
 
     // This dependency is used by the application.
     implementation libs.guava

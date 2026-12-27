@@ -826,28 +826,41 @@ the one before:
    now goes through `CcsdsDecoder.java` instead of native libaec, and
    still agrees with netCDF-Java/eccodes/GDAL/wgrib2/grib2class per the
    IFS section above.
-4. **The full `./gradlew :app:test` suite** (217 tests, all passing)
-   after removing both `libaec-jna`/`libaec-native` lines from
-   `app/build.gradle` entirely, not just moving them to
-   `testImplementation` - raising the question of whether netCDF-Java's
-   own (test-only) Template 5.42 decode, used by
-   `Grib2CrossDecoderAgreementTest`'s IFS case, would still work.
-   Answered by inspecting the actual resolved dependency tree
-   (`./gradlew :app:dependencies --configuration testRuntimeClasspath`):
-   `edu.ucar:grib:5.11.0` (already `testImplementation`, used for exactly
-   this cross-check) transitively pulls its own `edu.ucar:libaec-jna:
-   5.11.0` + `net.java.dev.jna:jna:5.19.1`, winning Gradle's version
-   conflict resolution over the app-level `5.9.1` pin. Confirmed, not
-   just inferred: with both lines deleted, netCDF-Java's own independent
-   IFS decode still produces correct, non-degenerate values matching the
-   existing ground truth exactly (5.065/5.565/7.065/8.315 C at all 4
-   corners, via the real extraction CSV, not just a passing assertion).
+4. **The full `./gradlew :app:test` suite**, initially run after removing
+   both `libaec-jna`/`libaec-native` lines from `app/build.gradle`
+   entirely - which passed locally (217/217), seemingly confirming
+   netCDF-Java's own (test-only) Template 5.42 decode, used by
+   `Grib2CrossDecoderAgreementTest`'s IFS case, didn't need them either.
+   **That conclusion was wrong, and real CI (GitHub Actions) caught it**:
+   the same test failed there with `RuntimeException: libaec C library
+   not found` - `edu.ucar:grib:5.11.0` (already `testImplementation`)
+   transitively pulls in `edu.ucar:libaec-jna:5.11.0` (the JNA *binding*
+   classes) but not `edu.ucar.unidata:libaec-native` (the actual native
+   `.so` jar), so `LibAec`'s own `<clinit>` has nothing to load unless
+   libaec happens to be installed as a system package. It had been, in
+   the sandbox this port was developed in (`libaec0` via `dpkg`) - a
+   false negative, not a real pass. Reproduced and fixed properly, not
+   just reasoned about: temporarily moved that sandbox's own
+   `libaec.so.0.1.2` aside to match CI's actual environment, confirmed
+   the same `ifs_extractsRing1CornersForProjectAndNetcdfJava()` failure
+   reproduced locally, then added `testImplementation
+   'edu.ucar:libaec-jna:5.11.0'` + `testImplementation
+   'edu.ucar.unidata:libaec-native:1.1.7.0'` back to `app/build.gradle`
+   (test-scope only - `App.java` itself still needs neither), confirmed
+   the test now passes with the system library still hidden, then
+   restored it and re-ran the complete suite (228/228) for good measure.
 
 Net effect: `App.java` no longer depends on libaec/JNA/native code at
 all for GRIB2 decode (Templates 5.3/5.40/5.41/5.42 are now all pure
-Java); the only remaining `edu.ucar:libaec-jna` anywhere in the project
-is the one `edu.ucar:grib` pulls in for its own `testImplementation`-only
-netCDF-Java cross-check, unrelated to this project's own decode path.
-`Grib2NumericCodec.java`'s and `test/fallback-junit/README.md`'s own
-doc comments (which listed `libaec-jna` as part of why `App.java` can't
-be vendored into the offline pure-test setup) were updated to match.
+Java) - that part of the original goal holds. But `libaec-jna`/
+`libaec-native` are NOT fully gone from the project: they're still
+needed, and present, as `testImplementation`-only dependencies, purely
+for netCDF-Java's own independent Template 5.42 decode inside
+`Grib2CrossDecoderAgreementTest`'s IFS cross-check - a different decoder
+than this project's own, which is the entire point of using it as a
+cross-check in the first place. `Grib2NumericCodec.java`'s and
+`test/fallback-junit/README.md`'s own doc comments (which listed
+`libaec-jna` as part of why `App.java` can't be vendored into the
+offline pure-test setup) were updated to match - App.java's own
+compile-time dependency graph is what they describe, and that part is
+accurate.
