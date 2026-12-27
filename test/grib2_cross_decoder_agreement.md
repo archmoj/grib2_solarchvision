@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.3.0's own, separately-implemented
+cross-checked against grib2class v2.3.1's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.3.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.3.1**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -342,6 +342,49 @@ for IFS is still skipped (`netcdfJavaExtract("IFS", ix0, iy0, null,
 null, false)` still passes null fracX/fracY) - that's this Java test
 never having computed a bilinear fraction for IFS's own decode, an
 unrelated, still-open gap, not something this change touches.
+
+## Pin bump: grib2class 2.3.0 -> 2.3.1 (2026-12-27)
+
+grib2class 2.3.1 adds exactly one functional change to `grib2class.js`
+itself: for ECMWF-originated messages (`IdentificationOfCentre === 98`)
+whose Section 4 is `ParameterCategory 6` (Cloud) and `ParameterNumber`
+1/3/4/5 (Total/Low/Medium/High Cloud Cover), decoded values are now
+multiplied by 100 after every Data Representation Template's own decode
+- the same real-world encoder quirk (ECMWF reports these as a 0-1
+fraction despite GRIB2's own table entry saying "(%)") this project's own
+`App.java` has long compensated for via `SCALE_PERCENT_LAYERS_ECMWF()`,
+now ported to grib2class so its own IFS users get the same correction.
+Everything else in the release - `fetchLinks.js`, a new build-pipeline
+module for byte-range-fetching individual IFS/CMC/NOAA fields, and the
+`build-domain-layers.yml` wiring that consumes it - is grib2class's own
+internal CI tooling, confirmed absent from the published npm package
+entirely (`npm pack grib2class@2.3.1`'s own file list has no
+`fetchLinks.js`/`scripts/`), so it is simply not reachable from this
+project's own npm-pinned usage at all.
+
+None of this suite's own domains (`DOMAINS`'s `is_temp` column is always
+the only field actually compared) ever reads a Cloud-category field -
+HRDPS/HRRR/GDPS/GFS/RAP/IFS all compare dry-bulb temperature
+(`ParameterCategory` 0), RDPA compares precipitation (and is pinned
+`"use_grib2class": False` regardless) - so the new branch is dead code
+from this suite's point of view, on inspection alone, the same
+"nothing in the diff capable of changing an existing numeric expectation"
+reasoning as the 2.2.0 -> 2.3.0 and 2.0.7 -> 2.1.0 bumps before it.
+
+Confirmed directly, not just reasoned about: `npm pack` of
+`grib2class@2.3.0` and `grib2class@2.3.1` from the registry, diffed file
+by file - only `grib2class.js`, its pre-built `dist/grib2class.browser*.js`
+bundles, and `package.json`'s own version field differ; `ringSamples.js`,
+`jpeg2000decoder.js`, `ccsdsDecoder.js`, `windDerive.js`, `info.js`,
+`nf0.js`, `logger.js` and `vendor/jpeg2000/jpx.js` are byte-identical.
+Both `cross_decoder_agreement.py`'s and `cross_decoder_wind_agreement.py`'s
+exact inline Node drivers, run side by side against the two packed
+versions, came back byte-identical for every real fixture this suite
+uses: all 6 `use_grib2class` domains' ring0 + all 4 ring1 corners
+(HRDPS, HRRR, GDPS, GFS, RAP, IFS - lon/lat/value each), and all 4 real
+wind-verification stations' raw `(u, v)` reads plus
+`windDerive.deriveWindSpeedDirection()` output (Toronto Pearson,
+Montreal Trudeau, Vancouver YVR, Calgary YYC).
 
 ## Position: floor(ix, iy) corner
 
