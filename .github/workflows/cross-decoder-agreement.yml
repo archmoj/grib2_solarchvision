@@ -204,9 +204,17 @@ jobs:
       # writes both to test/cross_decoder_extractions/java_extraction.csv,
       # asserts nothing except a few cheap in-process sanity checks (grid
       # dimensions, floor(ix)/floor(iy)) that need no cross-tool data.
+      # Scoped to :decoder:test, not the bare `test` task: Grib2CrossDecoder
+      # AgreementTest lives in the decoder module now (it moved out of
+      # App.java/app alongside GRIB2CLASS). A bare `./gradlew test --tests
+      # ...` applies the filter to every module's test task, and :app:test
+      # has zero classes matching this filter since this test isn't there
+      # anymore - Gradle fails a module's test task on zero matches by
+      # default, so the unscoped form fails :app:test even though
+      # :decoder:test passes.
       - name: Run Grib2CrossDecoderAgreementTest
         if: always()
-        run: ./gradlew test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
+        run: ./gradlew :decoder:test --tests "grib2_solarchvision.Grib2CrossDecoderAgreementTest"
 
       # Extraction only, same shape as the step above - see
       # Grib2WindDerivationCrossCheckTest.java's own doc comment for why
@@ -218,9 +226,16 @@ jobs:
       # derives wind speed/direction via this project's own already-
       # validated rotation formula, writes both to
       # test/cross_decoder_extractions/java_wind_extraction.csv.
+      # Scoped to :app:test, mirroring the fix above: Grib2WindDerivation
+      # CrossCheckTest stayed in the app module (it needs App's own
+      # gridRelativeToEarthRelativeWind()/atan2_ang()/
+      # windVectorsAreGridRelative()), so :decoder:test has zero classes
+      # matching this filter and a bare `./gradlew test --tests ...` would
+      # fail :decoder:test the same way the unscoped form above failed
+      # :app:test.
       - name: Run Grib2WindDerivationCrossCheckTest
         if: always()
-        run: ./gradlew test --tests "grib2_solarchvision.Grib2WindDerivationCrossCheckTest"
+        run: ./gradlew :app:test --tests "grib2_solarchvision.Grib2WindDerivationCrossCheckTest"
 
       # Extraction only, as of 2026-12-14 (see
       # cross_decoder_agreement.py's own header comment): independently
