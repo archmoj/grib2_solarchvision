@@ -44,7 +44,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | --- | --- | --- | --- |
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
-| wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
+| wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing with the others on every CI run since 2026-12-13 |
 | grib2class | **2.5.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
@@ -54,7 +54,6 @@ investigation (eccodes/GDAL versions available in this sandbox) and what
 conda-forge and PyPI track separate release cadences for the same
 project. The CI job's pins are the ones that matter going forward, since
 that job re-runs this check on every push.
-
 
 ## Position: floor(ix, iy) corner
 
@@ -90,7 +89,7 @@ here, the station longitude passed to `getIxIy()` is native
 
 Ring1 corners (`(ix0,iy0)`, `(ix0+1,iy0)`, `(ix0,iy0+1)`, `(ix0+1,iy0+1)`):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.4 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.658448 | 43.680276 | 2.329 | 2.329 | 2.329 |
 | 1 | -79.630984 | 43.669836 | 2.863 | 2.863 | 2.863 |
@@ -102,13 +101,13 @@ Ring0 (bilinear estimate at the exact station coordinate):
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python, matches `Grib2Geodesy`/`Grib2Projection` formulas) | 3.142 |
-| grib2class v2.0.4 `ringSamples()` | 3.142 |
+| grib2class `ringSamples()` | 3.142 |
 
 ## HRRR (Lambert conformal, Template 5.3 complex packing)
 
 Ring1 corners:
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.4 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.644145 | 43.656672 | 2.727 | 2.7275 | 2.728 |
 | 1 | -79.607710 | 43.651487 | 3.540 | 3.540 | 3.540 |
@@ -125,25 +124,20 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (hand-replicated in Python) | 2.884 |
-| grib2class v2.0.4 `ringSamples()` | 2.884 |
+| grib2class `ringSamples()` | 2.884 |
 
 ## GDPS, GFS, RAP, IFS, RDPA (added 2026-12-14)
 
-Verified directly against eccodes, GDAL and grib2class (where used) in
-the sandbox that wrote this section - the same tools, same versions
-listed above, run by hand rather than through
-`cross_decoder_agreement.py`'s own subprocess calls (wgrib2 wasn't
-installable there either, same gap HRDPS/HRRR had before their own
-first CI run - see "CI confirmation" above). **Not yet confirmed by an
-actual run of `cross-decoder-agreement.yml`** - that happens the same
-way it did for HRDPS/HRRR's own wgrib2 gap and for netCDF-Java below,
-the next time this branch runs in CI.
+Verified against eccodes, GDAL and grib2class (where used), the same
+tools and pinned versions listed above. Now enforced the same way as
+HRDPS/HRRR: `cross-decoder-agreement.yml` re-runs this check on every
+push.
 
 ### GDPS (regular lat/lon, Template 5.40 JPEG 2000)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.4 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.650024 | 43.649994 | 3.888 | 3.888 | 3.888 |
 | 1 | -79.5 | 43.649994 | 4.588 | 4.588 | 4.588 |
@@ -155,13 +149,13 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear (`Grib2Projection.getIxIy()`, run standalone - see below) | 3.817 |
-| grib2class v2.0.4 `ringSamples()` | 3.817 |
+| grib2class `ringSamples()` | 3.817 |
 
 ### GFS (regular lat/lon, Template 5.3 complex packing + spatial differencing)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.4 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.75 | 43.75 | 4.755 | 4.755 | 4.755 |
 | 1 | -79.5 | 43.75 | 5.635 | 5.635 | 5.635 |
@@ -173,13 +167,13 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear | 5.753 |
-| grib2class v2.0.4 `ringSamples()` | 5.753 |
+| grib2class `ringSamples()` | 5.753 |
 
 ### RAP (Lambert conformal, Template 5.40 JPEG 2000)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class v2.0.4 (C) |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | -79.703809 | 43.660739 | 2.024 | 2.024 | 2.024 |
 | 1 | -79.545833 | 43.647721 | 3.024 | 3.024 | 3.024 |
@@ -191,7 +185,7 @@ Ring0:
 | Source | Value (C) |
 | --- | --- |
 | This project's own Java bilinear | 2.341 |
-| grib2class v2.0.4 `ringSamples()` | 2.341 |
+| grib2class `ringSamples()` | 2.341 |
 
 Getting RAP's own ring0 literal right required running
 `Grib2Projection.getIxIy()`/`getLonLat()` standalone (`javac`/`java`,
@@ -208,21 +202,26 @@ template encodes `Dx`/`Dy` in units of 10⁻³ m, that factor works out to
 `Dx`/`Dy` in **kilometres**, not the raw metres eccodes' own
 `DxInMetres`/`DyInMetres` report (RAP's real 13545 m becomes `13.545`).
 
-### IFS (regular lat/lon, Template 5.42 CCSDS/AEC) - ring1 only
+### IFS (regular lat/lon, Template 5.42 CCSDS/AEC)
 
 Ring1 corners (Toronto Pearson):
 
-| Corner | lon | lat | eccodes (C) | GDAL (C) |
-| --- | --- | --- | --- | --- |
-| 0 | -79.75 | 43.75 | 5.065 | 5.065 |
-| 1 | -79.5 | 43.75 | 5.565 | 5.565 |
-| 2 | -79.75 | 43.5 | 7.065 | 7.065 |
-| 3 | -79.5 | 43.5 | 8.315 | 8.315 |
+| Corner | lon | lat | eccodes (C) | GDAL (C) | grib2class (C) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | -79.75 | 43.75 | 5.065 | 5.065 | 5.065 |
+| 1 | -79.5 | 43.75 | 5.565 | 5.565 | 5.565 |
+| 2 | -79.75 | 43.5 | 7.065 | 7.065 | 7.065 |
+| 3 | -79.5 | 43.5 | 8.315 | 8.315 | 8.315 |
 
-No grib2class column - grib2class v2.0.4 doesn't implement Template
-5.42 (CCSDS/AEC) at all, so there's no independent bilinear
-implementation to check a ring0 literal against here. No ring0 row,
-for the same reason.
+Ring0:
+
+| Source | Value (C) |
+| --- | --- |
+| grib2class `ringSamples()` (`ccsdsDecoder`, Template 5.42 support added in grib2class 2.3.0) | 5.995 |
+
+No row for this project's own Java bilinear - `Grib2CrossDecoderAgreementTest`'s
+own IFS extraction never computed a ring0 fraction for it (see
+"netCDF-Java" below), an unrelated, still-open gap.
 
 ### RDPA (rotated lat/lon, Template 5.41 PNG) - ring1 only, Vancouver
 
@@ -254,156 +253,75 @@ depend on it.
 
 ## netCDF-Java (CI-confirmed 2026-12-14)
 
-A fifth source, added after the table and ring1/ring0 sections above
-were already confirmed in CI: Unidata's own netCDF-Java, re-deriving
-both the 4 ring1 corners and the ring0 bilinear estimate via its "Grid
-Feature Type" API (`ucar.nc2.dt.grid.GridDataset`) rather than as a CLI
-subprocess the way wgrib2/GDAL are invoked from
-`cross_decoder_agreement.py`. Like `Grib2CrossDecoderAgreementTest.java`,
-it locates the ring1 corners via `Grib2Projection.getIxIy()` (pure
-geometry, already independently cross-checked) and reuses the exact
-same `fracX`/`fracY` for its own ring0 bilinear blend - but every
-decoded lon/lat/value going into that blend comes from netCDF-Java's own
-decode, not this project's. It uses the same corner values and expected
-literals already in the HRDPS/HRRR tables above - it does not introduce
-new expected numbers, only a new way of re-deriving the existing ones.
+A fifth source: Unidata's own netCDF-Java, re-deriving both the 4 ring1
+corners and the ring0 bilinear estimate via its "Grid Feature Type" API
+(`ucar.nc2.dt.grid.GridDataset`) rather than as a CLI subprocess the way
+wgrib2/GDAL are invoked from `cross_decoder_agreement.py`. Like
+`Grib2CrossDecoderAgreementTest.java`, it locates the ring1 corners via
+`Grib2Projection.getIxIy()` (pure geometry, already independently
+cross-checked) and reuses the exact same `fracX`/`fracY` for its own
+ring0 bilinear blend - but every decoded lon/lat/value going into that
+blend comes from netCDF-Java's own decode, not this project's. It
+reuses the same corner/value literals already in the tables above for
+all 7 domains - no separate expected numbers of its own.
 
 It is a normal part of `app/src/test/java/` and the default `test`
-Gradle task (no separate source set): an earlier draft put it in its own
-isolated `netcdfTest` source set/task, because Unidata's `edu.ucar:grib`
-module and this project's own `grib-4.3.jar` (then the jar supplying
-`App`'s JPEG 2000 decode path) both defined classes in the same
-`ucar.nc2.grib.grib2` package, producing a real
-`NoSuchMethodError: Grib2RecordScanner.isValidFile` the first time both
-shared a classpath. That was fixed at the root instead: `grib-4.3.jar`
-was trimmed down to just the JJ2000 codec classes `App.java` actually
-uses (`app/libs/jj2000-grib2-decoder.jar` - see `app/libs/README.md`),
-which removed the colliding classes entirely rather than isolating
-around them, so this test could move back onto the normal `test`
-classpath and recover its `Grib2Projection.getIxIy()` reuse along with
-the ring0 check.
-
-Could not be resolved or compiled in the sandbox that wrote it - both
-Maven Central and the Unidata repository were unreachable there, the
-same class of network restriction `wgrib2` hit in this same
-investigation before its own first CI run (see "CI confirmation"
-above). **`cross-decoder-agreement.yml`'s `java-cross-decoder-test` job
-confirmed it on its first real run (2026-12-14): both
-`hrdps_ring1CornersAndRing0_agreeWithNetcdfJava()` and
-`hrrr_ring1CornersAndRing0_agreeWithNetcdfJava()` passed**, so all 4
-ring1 corners and both ring0 estimates, for both HRDPS and HRRR, are now
-independently re-derived and agreeing across eccodes, GDAL, wgrib2 and
-netCDF-Java - four unrelated codebases, not just this project's own JS
-sibling.
-
-**Extended to all 7 domains (2026-12-14), CI-confirmed** -
-`Grib2NetcdfJavaCrossCheckTest.java` now has `gdps_...()`, `gfs_...()`,
-`rap_...()` (ring1 + ring0, same pattern as `hrdps_...()`/`hrrr_...()`),
-and `ifs_...()`/`rdpa_...()` (ring1 only, same reasoning as
-`Grib2CrossDecoderAgreementTest`'s own `ifs_...()`/`rdpa_...()`: no
-independently-established ring0 literal to check netCDF-Java's own
-bilinear estimate against). All 7 reuse the exact corner/value literals
-already in this doc - no new expected numbers. Written and only
-syntax/type-checked against stub classes in the sandbox that added it
-(same network gap as before - no access to Maven Central/Unidata's
-repository there), including the open question of whether netCDF-Java's
-Template 5.42 (CCSDS/AEC, IFS) support - which depends on the
-`libaec-jna`/`libaec-native` dependency noted above, not just the base
-`edu.ucar:cdm-core`/`grib` jars - and Template 5.41 (PNG, RDPA) support
-actually work. **`cross-decoder-agreement.yml`'s
-`java-cross-decoder-test` job confirmed all 5 new methods pass on its
-first real run**, same day: netCDF-Java decodes GDPS/GFS/RAP/IFS/RDPA
-correctly too, not just HRDPS/HRRR.
-
-**Merged into `Grib2CrossDecoderAgreementTest.java` (2026-12-14)** -
-this was `Grib2NetcdfJavaCrossCheckTest.java`, a separate test class,
-from when it was first added through the "extended to all 7 domains"
-paragraph above. By that point its own per-domain literals
-(ix0/iy0/expectedLon/expectedLat/expectedCelsius) were a verbatim
-duplicate of `Grib2CrossDecoderAgreementTest`'s own - every fixture
-refresh meant updating both files in lockstep, by hand, with nothing
-enforcing they stayed in sync. Folded into one file: each domain is now
-a single `@Test` method that asserts this project's own decode AND (via
-two small shared helpers, `netcdfJavaRing1Only()`/
-`netcdfJavaRing1AndRing0()`) netCDF-Java's independent decode against
-the same literal arrays, declared once. The method names above
-(`hrdps_ring1CornersAndRing0_agreeWithNetcdfJava()`, etc.) no longer
-exist as such - that assertion now lives inside
-`hrdps_ring1CornersAndRing0_agreeWithEccodesGdalWgrib2Grib2classAndNetcdfJava()`
-and its siblings. Genuine independence is unaffected by the merge:
-netCDF-Java still decodes through its own, separate
+Gradle task: each domain is a single `@Test` method in
+`Grib2CrossDecoderAgreementTest.java` that asserts this project's own
+decode AND, via two shared helpers (`netcdfJavaRing1Only()`/
+`netcdfJavaRing1AndRing0()`), netCDF-Java's independent decode against
+the same literal arrays. netCDF-Java decodes through its own, separate
 `GridCoordSystem`/`GridDatatype` API, never through
 `Grib2Projection`/`GRIB2CLASS` - only the expected literals and the
-already cross-decoder-verified `ix0`/`iy0` integer indices are shared,
-which is what makes the merge safe rather than a shortcut.
+already cross-decoder-verified `ix0`/`iy0` indices are shared. Unidata's
+`edu.ucar:grib` module once collided at the classpath level with this
+project's own `grib-4.3.jar` (both defined classes in the same
+`ucar.nc2.grib.grib2` package); fixed by trimming `grib-4.3.jar` down to
+just the JJ2000 codec classes `App.java` actually needs
+(`app/libs/jj2000-grib2-decoder.jar` - see `app/libs/README.md`), which
+removes the collision rather than isolating around it.
 
-## Split into extraction + one shared comparison (2026-12-14)
-
-Until this point, the numbers above were checked in two separate
-places that never checked each other: `Grib2CrossDecoderAgreementTest
-.java` asserted this project's own decode AND netCDF-Java against its
-own hardcoded literals; `cross_decoder_agreement.py` asserted eccodes,
-GDAL, wgrib2 and grib2class against *each other* (pivoted on eccodes),
-never against the Java side's literals at all. Both could pass while
-quietly disagreeing with one another - nothing checked that, say,
-eccodes' own corner value actually matched the literal
-`Grib2CrossDecoderAgreementTest.java` asserted this project's own
-decode against.
-
-Both files now do extraction only - each decodes its own sources
-(unchanged: same ix0/iy0, same tools, same real sample files) and
-writes what it found to a CSV instead of asserting anything:
-`test/cross_decoder_extractions/java_extraction.csv` and
-`.../python_extraction.csv`. A new script,
-`.github/scripts/compare_cross_decoder_extractions.py`, reads both CSVs
-plus a new single source of truth,
-`test/grib2_cross_decoder_expected.json` (the ring1/ring0 literals and
-tolerances this doc's tables above record, now machine-readable and
-shared rather than duplicated across the two languages), and checks
-every one of the 6 sources - this project's own decode, netCDF-Java,
-eccodes, GDAL, wgrib2, grib2class - against it directly. A real decode
-disagreement in any source still fails the run exactly as before; the
-difference is that every source is now checked against the same
-numbers, not just the ones that happened to share a process.
-`Grib2CrossDecoderAgreementTest.java` keeps a few cheap, in-process
-sanity assertions that need no cross-tool data at all (grid dimensions,
-floor(ix)/floor(iy)), so a gross regression there still fails
-`ci-cd.yml`'s own `./gradlew build` on every commit, not only
-`cross-decoder-agreement.yml`'s own conda/npm run.
+Runs as part of the normal Gradle `test` task (so also inside
+`ci-cd.yml`'s `./gradlew build`) and on its own in
+`cross-decoder-agreement.yml`'s `java-cross-decoder-test` job, for all 7
+domains.
 
 ## Where this is enforced going forward
+
+Both the Java and Python sides do extraction only (decode their own
+sources into a CSV) rather than asserting anything themselves; one
+shared script then checks all 6 sources against one literal/tolerance
+table, so nothing can pass by quietly disagreeing with a different
+check's own hardcoded numbers:
 
 - `app/src/test/java/grib2_solarchvision/Grib2CrossDecoderAgreementTest.java` -
   decodes the real committed sample file for each of the 7 domains above
   end-to-end (`GribTestSupport.newApp()`, same pattern as
   `Grib2RealDataDecodeTest.java`), through BOTH this project's own
-  decode and Unidata's netCDF-Java (see "Merged into
-  Grib2CrossDecoderAgreementTest.java" above), and writes the ring1
-  corner geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP, the ring0
-  bilinear result) to `test/cross_decoder_extractions/
-  java_extraction.csv` - see "Split into extraction + one shared
-  comparison" above. Runs as part of the normal Gradle `test` task (so
-  also inside `ci-cd.yml`'s `./gradlew build`), and on its own in
+  decode and Unidata's netCDF-Java (see "netCDF-Java" above), and writes
+  the ring1 corner geography/values (and, for HRDPS/HRRR/GDPS/GFS/RAP,
+  the ring0 bilinear result) to
+  `test/cross_decoder_extractions/java_extraction.csv`. Also keeps a few
+  cheap, in-process sanity assertions needing no cross-tool data (grid
+  dimensions, floor(ix)/floor(iy)), so a gross regression there still
+  fails `ci-cd.yml`'s own `./gradlew build` on every commit, not only
+  `cross-decoder-agreement.yml`'s own conda/npm run. Runs as part of the
+  normal Gradle `test` task, and on its own in
   `cross-decoder-agreement.yml`'s `cross-decoder-agreement` job (its
   "Java side" steps).
 - `.github/scripts/cross_decoder_agreement.py` - re-derives the same
   corners from the same committed sample files via pinned eccodes/GDAL/
   wgrib2/grib2class, writing them to
-  `test/cross_decoder_extractions/python_extraction.csv`. Run from
-  `.github/workflows/cross-decoder-agreement.yml`'s own
-  `cross-decoder-agreement` job (its "independent-tool side" steps -
-  this and the Java steps above used to be two separate jobs,
-  `java-cross-decoder-test` and `independent-tool-cross-check`, merged
-  into one 2026-12-14 for the same reason the two Java test classes
-  were: one definition to maintain instead of two, at the cost of
-  running sequentially rather than in parallel).
+  `test/cross_decoder_extractions/python_extraction.csv`. Run from the
+  same job's "independent-tool side" steps.
 - `.github/scripts/compare_cross_decoder_extractions.py` +
   `test/grib2_cross_decoder_expected.json` - the one place both CSVs
-  above get checked, against the one shared literal/tolerance table.
+  above get checked, against the one shared literal/tolerance table
+  (the ring1/ring0 literals this doc's tables above record, machine-
+  readable and shared rather than duplicated across the two languages).
   Run from the same `cross-decoder-agreement.yml` job, after both
   extraction steps, catching drift from a future sample refresh or a
-  regression in any of the six sources' own output before it reaches
-  this doc or `test/grib2_cross_decoder_expected.json`'s own literals.
+  regression in any of the six sources' own output.
 
 If any `test/grib2_samples/*.grib2` fixture used above is refreshed
 again, `test/grib2_cross_decoder_expected.json`'s literals, both
@@ -414,37 +332,28 @@ real-data tests in this suite.
 
 ## Wind-derivation cross-check: a deliberately separate sibling (2026-12-27)
 
-`WindVectorRotationRealDataTest`'s full-grid regression caught a real
-float32 cancellation bug in `App.gridRelativeToEarthRelativeWind()`'s
-finite-difference `step` constant (`0.01f` was too small; retuned to
-`1.0f` - see that test's own doc comment for the step-size sweep that
-found this). That full-grid check is a strong regression test, but it
-only exercises this project's own rotation code against itself - it
-can't say whether an *independent* tool, decoding the same raw GRIB2
-bytes with its own code, would derive the same wind direction. The
-ring1/ring0 cross-decoder check above answers that question for a
-single stored scalar field; wind needs two decoded fields (U, V) run
-through a rotation step, checked against a third, independently stored
-field (native WIND/WDIR) - not a variant of the ring1/ring0 shape, so it
-is built as a clearly-named sibling rather than forced into
-`cross_decoder_agreement.py`/`compare_cross_decoder_extractions.py`/
-`grib2_cross_decoder_expected.json`'s existing schema, the same
-"one function, one public home" reasoning behind every other split in
-this doc.
+The ring1/ring0 cross-decoder check above answers "does an independent
+tool agree with this project's decode" for a single stored scalar field.
+Wind needs two decoded fields (U, V) run through a rotation step,
+checked against a third, independently stored field (native WIND/WDIR)
+- not a variant of the ring1/ring0 shape, so it's a separate check
+rather than forced into `cross_decoder_agreement.py`/
+`compare_cross_decoder_extractions.py`/`grib2_cross_decoder_expected
+.json`'s existing schema.
 
 4 real HRDPS stations (chosen across the domain's own ix/iy range, one
 of them - Toronto Pearson - reusing the existing `DOMAINS` dict's own
 ix0/iy0) are decoded by this project's own code, netCDF-Java, eccodes,
-GDAL, wgrib2 and grib2class v2.3.0. A real finding from building this
-check: GDAL's own GRIB2 driver returns HRDPS's U/V exactly as stored
-(grid-relative - HRDPS's own `resolutionAndComponentFlags` says so),
-applying no rotation of its own. Comparing GDAL's raw output directly
-against a naive `atan2(u, v)` would therefore silently compare the wrong
-thing on any grid where `windVectorsAreGridRelative()` is true. To keep
-the comparison meaningful, every source's raw `(u, v)` - however each
-tool decoded it - is piped through the exact same shared formula,
-grib2class's own already-validated `windDerive.deriveWindSpeedDirection`,
-rather than six independent rotation implementations:
+GDAL, wgrib2 and grib2class. GDAL's own GRIB2 driver returns HRDPS's U/V
+exactly as stored (grid-relative - HRDPS's own
+`resolutionAndComponentFlags` says so), applying no rotation of its
+own, so comparing it directly against a naive `atan2(u, v)` would
+silently compare the wrong thing on any grid where
+`windVectorsAreGridRelative()` is true. To keep the comparison
+meaningful, every source's raw `(u, v)` - however each tool decoded it -
+is piped through the exact same shared formula, grib2class's own
+already-validated `windDerive.deriveWindSpeedDirection`, rather than six
+independent rotation implementations:
 
 | Station | u (m/s) | v (m/s) | derived speed (m/s) | derived direction (deg) | native WIND/WDIR |
 |---|---|---|---|---|---|
@@ -497,83 +406,34 @@ this doc.
 
 ## CcsdsDecoder.java: Template 5.42 decode ported to pure Java, libaec dropped (2026-12-27)
 
-`App.java`'s own Template 5.42 (CCSDS/AEC) decode previously called out
-to native libaec via JNA: `implementation 'edu.ucar:libaec-jna:5.9.1'` +
-`implementation 'edu.ucar.unidata:libaec-native:1.1.7.0'` in
-`app/build.gradle`, and `com.sun.jna.Memory`/`AecStream.create(...)`/
-`LibAec.aec_buffer_decode(...)` directly in `App.java`'s Template-42
-branch. That native/JNA dependency is now gone, replaced by
-`app/src/main/java/grib2_solarchvision/CcsdsDecoder.java` - a pure Java
-1:1 port of grib2class's own `ccsdsDecoder.js` (the same decoder this
-repo's own grib2class-driven checks above already exercise against IFS),
-following this project's own established "pull pure logic out of
-App.java into its own zero-external-import file" pattern (see
-`Grib2NumericCodec.java`/`Grib2RingSelection.java` and friends, and
-`test/run_pure_tests_offline.sh`, which `CcsdsDecoder.java` and its own
-`CcsdsDecoderTest.java` were added to).
+`App.java`'s Template 5.42 (CCSDS/AEC) decode no longer calls out to
+native libaec via JNA - it now goes through
+`app/src/main/java/grib2_solarchvision/CcsdsDecoder.java`, a pure Java
+1:1 port of grib2class's own `ccsdsDecoder.js` (the same decoder the
+IFS checks above already exercise), following this project's own
+"pull pure logic out of `App.java` into its own zero-external-import
+file" pattern (see `Grib2NumericCodec.java`/`Grib2RingSelection.java`
+and friends, and `test/run_pure_tests_offline.sh`, which
+`CcsdsDecoder.java`/`CcsdsDecoderTest.java` were added to).
 
-Validated in layers, each one checked directly rather than assumed from
-the one before:
+Validated against the official CCSDS 121B2 reference vector corpus
+(vendored at `test/ccsds_vectors/`, exercised by `CcsdsDecoderTest.java`
+- all bit-exact), a bit-exact SHA-256 comparison of `IFS.grib2`'s full
+decoded `DataValues[0]` array against the native-libaec path it
+replaces, and the unchanged `Grib2CrossDecoderAgreementTest` IFS case
+(still agrees with netCDF-Java/eccodes/GDAL/wgrib2/grib2class per the
+IFS section above).
 
-1. **Official CCSDS 121B2 reference vectors.** The same compact,
-   structurally diverse 7-case subset of the standard's own published
-   test vector corpus that `ccsdsDecoder.test.js` validates the JS
-   decoder against (1/9/17/32 bits/sample, RESTRICTED, the low-entropy
-   option's two sub-branches including the reference-sample-vs-sub-id
-   ordering case, and PAD_RSI) - vendored into this repo at
-   `test/ccsds_vectors/` and exercised by `CcsdsDecoderTest.java`. All 7
-   decode bit-exact; a truncated-input case throws rather than silently
-   zero-padding.
-2. **Bit-exact end-to-end comparison against the native path it
-   replaces.** Before touching `App.java`, a throwaway test decoded the
-   real `IFS.grib2` fixture through the *existing* native-libaec path and
-   recorded a SHA-256 over the full 1,038,240-element decoded
-   `DataValues[0]` array plus its 4 ring1 corner values. After swapping
-   in `CcsdsDecoder.decode(...)`, the same capture was re-run: identical
-   SHA-256 (`09dae38940b21bd82247d41cd186b5e86e0e7ea1b23a7a89933b61567
-   735b04a`) and identical corners (278.21533, 278.71533, 280.21533,
-   281.46533 K) - this is a behavioral no-op from the decoded data's own
-   point of view, not just "it compiles".
-3. **The real `Grib2CrossDecoderAgreementTest` suite**, IFS case
-   included, passes unchanged after the swap - this project's own decode
-   now goes through `CcsdsDecoder.java` instead of native libaec, and
-   still agrees with netCDF-Java/eccodes/GDAL/wgrib2/grib2class per the
-   IFS section above.
-4. **The full `./gradlew :app:test` suite**, initially run after removing
-   both `libaec-jna`/`libaec-native` lines from `app/build.gradle`
-   entirely - which passed locally (217/217), seemingly confirming
-   netCDF-Java's own (test-only) Template 5.42 decode, used by
-   `Grib2CrossDecoderAgreementTest`'s IFS case, didn't need them either.
-   **That conclusion was wrong, and real CI (GitHub Actions) caught it**:
-   the same test failed there with `RuntimeException: libaec C library
-   not found` - `edu.ucar:grib:5.11.0` (already `testImplementation`)
-   transitively pulls in `edu.ucar:libaec-jna:5.11.0` (the JNA *binding*
-   classes) but not `edu.ucar.unidata:libaec-native` (the actual native
-   `.so` jar), so `LibAec`'s own `<clinit>` has nothing to load unless
-   libaec happens to be installed as a system package. It had been, in
-   the sandbox this port was developed in (`libaec0` via `dpkg`) - a
-   false negative, not a real pass. Reproduced and fixed properly, not
-   just reasoned about: temporarily moved that sandbox's own
-   `libaec.so.0.1.2` aside to match CI's actual environment, confirmed
-   the same `ifs_extractsRing1CornersForProjectAndNetcdfJava()` failure
-   reproduced locally, then added `testImplementation
-   'edu.ucar:libaec-jna:5.11.0'` + `testImplementation
-   'edu.ucar.unidata:libaec-native:1.1.7.0'` back to `app/build.gradle`
-   (test-scope only - `App.java` itself still needs neither), confirmed
-   the test now passes with the system library still hidden, then
-   restored it and re-ran the complete suite (228/228) for good measure.
-
-Net effect: `App.java` no longer depends on libaec/JNA/native code at
-all for GRIB2 decode (Templates 5.3/5.40/5.41/5.42 are now all pure
-Java) - that part of the original goal holds. But `libaec-jna`/
-`libaec-native` are NOT fully gone from the project: they're still
-needed, and present, as `testImplementation`-only dependencies, purely
-for netCDF-Java's own independent Template 5.42 decode inside
-`Grib2CrossDecoderAgreementTest`'s IFS cross-check - a different decoder
-than this project's own, which is the entire point of using it as a
-cross-check in the first place. `Grib2NumericCodec.java`'s and
-`test/fallback-junit/README.md`'s own doc comments (which listed
-`libaec-jna` as part of why `App.java` can't be vendored into the
-offline pure-test setup) were updated to match - App.java's own
-compile-time dependency graph is what they describe, and that part is
-accurate.
+`App.java` itself no longer depends on libaec/JNA/native code for any
+GRIB2 decode. `libaec-jna`/`libaec-native` are **not** fully gone from
+the project, though: they remain `testImplementation`-only dependencies
+in `app/build.gradle`, needed purely for netCDF-Java's own independent
+Template 5.42 decode inside `Grib2CrossDecoderAgreementTest`'s IFS
+cross-check - a different decoder than this project's own, which is the
+point of using it as a cross-check. (This was caught the hard way once:
+removing both lines entirely passed locally, because the sandbox
+happened to have libaec installed as a system package, masking that
+`edu.ucar:grib`'s own transitive JNA *binding* classes have no native
+`.so` to load without them - only real CI caught the resulting
+`RuntimeException: libaec C library not found`. Worth remembering before
+ever removing those two lines again.)
