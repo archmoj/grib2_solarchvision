@@ -7999,11 +7999,11 @@ public class App extends PApplet {
     return Grib2NumericCodec.U_NUMx8(m8, m7, m6, m5, m4, m3, m2, m1);
   }
 
-  int U_NUMxI (int[] m) { // note: follows reverse rule as this: int m[0], int m[1], int m[2] ...
+  long U_NUMxI (int[] m) { // note: follows reverse rule as this: int m[0], int m[1], int m[2] ...
     return Grib2NumericCodec.U_NUMxI(m);
   }
 
-  int S_NUMxI (int[] m) { // note: follows reverse rule as this: int m[0], int m[1], int m[2] ...
+  long S_NUMxI (int[] m) { // note: follows reverse rule as this: int m[0], int m[1], int m[2] ...
     return Grib2NumericCodec.S_NUMxI(m);
   }
 
@@ -11705,9 +11705,9 @@ public class App extends PApplet {
               _println();
               _println("First value(s) of original (undifferenced) scaled data values, followed by the overall minimum of the differences.");
 
-              int FirstValues1 = 0;
-              int FirstValues2 = 0;
-              int OverallMinimumOfTheDifferences = 0;
+              long FirstValues1 = 0;
+              long FirstValues2 = 0;
+              long OverallMinimumOfTheDifferences = 0;
 
               {
                 int[] m = new int[8 * ComplexPacking_NumberOfExtraOctetsRequiredInDataSection];
@@ -11755,7 +11755,13 @@ public class App extends PApplet {
               }
 
               // read the group reference values
-              int[] group_refs = new int[ComplexPacking_NumberOfGroupsOfDataValues];
+              // long[], not int[]: U_NUMxI now returns long (see
+              // Grib2NumericCodec's own comment on that fix) and a group
+              // reference is a genuine data value, not bounded metadata
+              // like group_widths/group_lengths below - narrowing it
+              // back to int here would reintroduce the same bug at the
+              // call site instead of inside U_NUMxI.
+              long[] group_refs = new long[ComplexPacking_NumberOfGroupsOfDataValues];
 
               for (int i = 0; i < ComplexPacking_NumberOfGroupsOfDataValues; i++) {
                 int[] m = new int[this.NumberOfBitsUsedForEachPackedValue];
@@ -11790,7 +11796,14 @@ public class App extends PApplet {
                     nPointer += 1;
                   }
                 }
-                group_widths[i] = U_NUMxI(m);
+                // (int) is safe and deliberate here, unlike group_refs
+                // above: a group width is itself a bit-width value
+                // (how many bits wide each packed value in this group
+                // is), inherently bounded far under 2^31 for any real
+                // or plausible file, and int[] m = new int[group_widths[i]]
+                // below requires an int anyway - Java's array-size API
+                // allows nothing wider.
+                group_widths[i] = (int) U_NUMxI(m);
 
                 group_widths[i] += ComplexPacking_ReferenceForGroupWidths;
               }
@@ -11816,7 +11829,15 @@ public class App extends PApplet {
                       nPointer += 1;
                     }
                   }
-                  group_lengths[i] = U_NUMxI(m);
+                  // (int) is safe and deliberate here, same reasoning as
+                  // group_widths above: a group length is a point count
+                  // within this grid, inherently bounded far under 2^31
+                  // for any real or plausible grid, and group_lengths[i]
+                  // is itself used below as an array-index loop bound
+                  // (for (j < group_lengths[i])) and summed into `total`
+                  // (an int, checked against this.NumberOfDataPoints) -
+                  // all of which require int, not long.
+                  group_lengths[i] = (int) U_NUMxI(m);
 
                   group_lengths[i] = group_lengths[i] * ComplexPacking_LengthIncrementForTheGroupLengths + ComplexPacking_ReferenceForGroupLengths;
                 }

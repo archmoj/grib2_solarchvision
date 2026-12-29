@@ -107,35 +107,61 @@ final class Grib2NumericCodec {
   // arbitrary, non-octet-aligned bit width. (Note the argument order:
   // m[0] is the most significant bit, same "reverse rule" as the
   // original App.java comment this was copied from.)
-  static int U_NUMxI (int[] m) {
+  //
+  // FIXED the same latent bug U_NUMx8 above already had (see
+  // NumericDecodeHelpersTest's uNumXI_wideBitArray_needsLongAssembly /
+  // sNumXI_wideBitArray_needsLongAssembly): "m[i] << (...)" shifted an
+  // int before it was ever widened to long, so for m.length >= 32 the
+  // shift wrapped (masked to its low 5 bits) instead of extending past
+  // 32 bits - a 40-bit all-ones array came back as 254, not
+  // 1099511627775. Dormant for every real GRIB2 message this project
+  // has ever decoded (the widest bit-width seen across all sample
+  // domains is 22 bits), but nothing in the GRIB2 format caps a packed
+  // value's, group reference's, or spatial-differencing first-value's
+  // bit width at 31. Fixed the same way as U_NUMx8: widen each element
+  // to long BEFORE shifting it, so the shift is a real 64-bit shift
+  // throughout (still a hard ceiling at 64 bits, unlike grib2class's own
+  // JS sibling fix which used BigInt and has no ceiling at all - no real
+  // or plausible GRIB2 field gets remotely close to 64 bits, so this
+  // matches U_NUMx8's own existing 64-bit scope rather than reaching for
+  // BigInteger); "|" instead of "+" to combine the non-overlapping bit
+  // positions. The return type also had to widen from int to long - an
+  // int return would have silently truncated a correctly-assembled
+  // value back down to 32 bits even after the shift itself was fixed -
+  // so every real call site had to change along with it (see App.java's
+  // own call sites: group widths and group lengths keep an explicit,
+  // safe (int) cast instead, since those two are themselves bit-width/
+  // point-count metadata, inherently bounded well under 2^31, and Java's
+  // own array-size API requires int regardless).
+  static long U_NUMxI (int[] m) {
     long v = 0;
 
     for (int i = 0; i < m.length; i++) {
-      v += m[i] << (m.length - 1 - i);
+      v |= ((long) m[i]) << (m.length - 1 - i);
     }
 
-    return (int) v;
+    return v;
   }
 
-  static int S_NUMxI (int[] m) {
+  static long S_NUMxI (int[] m) {
     long v = 0;
     int v_sign = 1;
 
     if (m[0] < 1) {
-      v += m[0] << (m.length - 1);
+      v |= ((long) m[0]) << (m.length - 1);
     }
     else {
-      v += (m[0] - 1) << (m.length - 1);
+      v |= ((long) (m[0] - 1)) << (m.length - 1);
       v_sign = -1;
     }
 
     for (int i = 1; i < m.length; i++) {
-      v += m[i] << (m.length - 1 - i);
+      v |= ((long) m[i]) << (m.length - 1 - i);
     }
 
     v *= v_sign;
 
-    return (int) v;
+    return v;
   }
 
   static int getNthBit (Byte valByte, int posBit) {

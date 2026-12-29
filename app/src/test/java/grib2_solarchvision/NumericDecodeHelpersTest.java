@@ -121,6 +121,34 @@ class NumericDecodeHelpersTest {
     assertEquals(-13, Grib2NumericCodec.S_NUMxI(new int[]{1, 1, 1, 0, 1}));
   }
 
+  @Test
+  // Same shape as uNumX8_largeMessageLength_needsHighBytes above, for
+  // the same reason: U_NUMxI/S_NUMxI had the identical int-shift-before-
+  // widening bug (see Grib2NumericCodec's own comment on U_NUMxI for the
+  // full explanation and the fix), except here m.length - not a fixed
+  // octet count - is what can reach or exceed 32, since this is the
+  // general-purpose bit-array assembler Section 5's own complex-packing
+  // path calls with an arbitrary width. 2^40 - 1, verified independently
+  // (Python: (1 << 40) - 1 = 1099511627775), not worked out by hand.
+  void uNumXI_wideBitArray_needsLongAssembly () {
+    int[] bits = new int[40];
+    java.util.Arrays.fill(bits, 1);
+    assertEquals(1099511627775L, Grib2NumericCodec.U_NUMxI(bits));
+  }
+
+  @Test
+  // Same wide-field case as above, with the sign bit included - pins
+  // down both the shift fix and the int->long return-type widening
+  // together (an int return would have silently truncated this back
+  // down to 32 bits even with the shift itself fixed).
+  void sNumXI_wideBitArray_needsLongAssembly () {
+    int[] bits = new int[40];
+    java.util.Arrays.fill(bits, 1);
+    assertEquals(-549755813887L, Grib2NumericCodec.S_NUMxI(bits)); // sign bit set, 2^39 - 1 magnitude
+    bits[0] = 0;
+    assertEquals(549755813887L, Grib2NumericCodec.S_NUMxI(bits)); // same magnitude, sign bit clear
+  }
+
   // ================= getNthBit =================
 
   @Test
