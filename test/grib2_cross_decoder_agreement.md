@@ -25,7 +25,7 @@ precision. This is the "exact match" claim.
 is a different quantity: a value none of eccodes, GDAL or wgrib2 compute
 by default for an arbitrary point (they report nearest-point or raw
 pixel values, not an on-demand bilinear interpolation). It is instead
-cross-checked against grib2class v2.3.1's own, separately-implemented
+cross-checked against grib2class v2.4.0's own, separately-implemented
 `ringSamples()` bilinear interpolation, built from the same 4
 cross-decoder-verified corners.
 
@@ -45,7 +45,7 @@ fourth, useful cross-check, never a substitute for the first three.
 | eccodes | 2.50.1 (`eccodeslib` 2.50.0.34) via pip in this investigation; **2.46.0** via conda-forge, pinned in CI | ECMWF | independent reference decoder |
 | GDAL | 3.8.4 (apt) in this investigation; **3.13.1** via conda-forge, pinned in CI | OSGeo | independent reference decoder (NOAA degrib heritage, not ECMWF's) |
 | wgrib2 | not obtainable in the sandbox this investigation ran in; **3.8.0** via conda-forge, pinned in CI | NOAA/NCEP | independent reference decoder - confirmed agreeing in CI's first run, 2026-12-13 (see "CI confirmation" below) |
-| grib2class | **2.3.1**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
+| grib2class | **2.4.0**, exact match of this repo's own sibling project's current npm release | this project's own JS port | non-independent 4th check (ring0 interpolation + ring1 corners) |
 | netCDF-Java | **5.11.0** (`edu.ucar:cdm-core`/`edu.ucar:grib`, resolved from Unidata's own Nexus) | Unidata | independent reference decoder - ring1 corners and (for HRDPS/HRRR/GDPS/GFS/RAP) ring0, CI-confirmed 2026-12-14 for all 7 domains (see "netCDF-Java" below) |
 
 Pins differ slightly between what was hand-run once in this
@@ -385,6 +385,76 @@ uses: all 6 `use_grib2class` domains' ring0 + all 4 ring1 corners
 wind-verification stations' raw `(u, v)` reads plus
 `windDerive.deriveWindSpeedDirection()` output (Toronto Pearson,
 Montreal Trudeau, Vancouver YVR, Calgary YYC).
+
+## Pin bump: grib2class 2.3.1 -> 2.4.0 (2026-12-28)
+
+grib2class 2.4.0 makes two functional changes to `grib2class.js`, both
+decode-precision fixes rather than new features: `DataValues` (and the
+raw simple/complex-packing unpack buffers feeding it) move from
+`Float32Array` to `Float64Array`, so the final physical value is no
+longer rounded to float32's ~7 significant digits before being handed
+back; and `uNumXI`/`sNumXI` - the general-purpose MSB-first bit-array
+assemblers Section 5 uses for packed values, group widths/lengths/
+references, and the spatial-differencing first-values/overall-minimum
+fields - now assemble via `BigInt` instead of `<<`, the same fix
+`uNumX8` already had, because JS's `<<` silently masks its shift to 32
+bits and a wide enough packed field (nothing in GRIB2 itself caps it at
+32) would otherwise wrap into the wrong value instead of extending past
+it.
+
+**Unlike every prior bump in this section, this one is not a no-op for
+this project's own cross-check** - it was confirmed, not just reasoned
+about, by running the exact same inline Node drivers
+`cross_decoder_agreement.py`/`cross_decoder_wind_agreement.py` use,
+side by side against `npm pack`-extracted `grib2class@2.3.1` and
+`grib2class@2.4.0`:
+
+- All 6 `use_grib2class` domains' ring0 + all 4 ring1 corners (HRDPS,
+  HRRR, GDPS, GFS, RAP, IFS): 5 of 6 domains changed in their low-order
+  digits (RAP alone came back byte-identical); the largest absolute
+  difference across every domain and point was `1.53e-5`, against
+  `grib2_cross_decoder_expected.json`'s own tightest `value_tolerance`
+  for any of these domains (IFS's `0.0002`) - two orders of magnitude
+  of headroom, and far more against the others' `0.01` and the
+  `cross_tool_value_tolerance` of `0.05`.
+- All 4 real wind-verification stations' raw `(u, v)` reads plus
+  `windDerive.deriveWindSpeedDirection()` output (Toronto Pearson,
+  Montreal Trudeau, Vancouver YVR, Calgary YYC): the largest absolute
+  difference across every station and metric was `9.83e-7`, against
+  `grib2_wind_derivation_expected.json`'s tightest tolerance
+  (`u_v_tolerance_ms`, `0.001`) - three orders of magnitude of
+  headroom, and far more against `speed_tolerance_ms` (`0.05`) and
+  `direction_tolerance_deg` (`0.5`).
+
+This is exactly the expected shape of the Float64Array change: it
+removes float32 rounding/truncation noise from every value it touches,
+so almost everything shifts by a tiny amount in its last few digits
+without changing which decoded value is being reported. The `uNumXI`/
+`sNumXI` BigInt fix contributes none of this measured difference - none
+of the 6 domains above come close to the 32-bit width it guards against
+(the widest bit-width this project's own decode ever reaches is
+REFS-CONUS at 22 bits, and REFS-CONUS is not one of the `use_grib2class`
+domains to begin with) - so it is dead code from this suite's point of
+view, the same "nothing in the diff capable of changing an existing
+numeric expectation" reasoning as the bumps before it, just for that one
+half of this release.
+
+**`GLWU` - the one domain where grib2class's own test suite found this
+exact Float64Array change exposes a genuine, separate, pre-existing bug
+in Template 3's spatial-differencing reconstruction (the running
+cumulative sum overflows to tens of millions for that file's ~8M-point
+grid, well past physically plausible wave heights either way) - is not
+used anywhere in this project's own cross-check.** It is absent from
+both `DOMAINS` (`cross_decoder_agreement.py`) and `STATIONS`
+(`cross_decoder_wind_agreement.py`), so that bug, real as it is, has no
+way to reach this project's own expectations through this pin.
+
+Confirmed directly, not just reasoned about: `npm pack` of
+`grib2class@2.3.1` and `grib2class@2.4.0` from the registry, diffed file
+by file - only `grib2class.js`, its pre-built `dist/grib2class.browser*.js`
+bundles, and `package.json`'s own version field differ; `ringSamples.js`,
+`jpeg2000decoder.js`, `ccsdsDecoder.js`, `windDerive.js`, `info.js`,
+`nf0.js`, `logger.js` and `vendor/jpeg2000/jpx.js` are byte-identical.
 
 ## Position: floor(ix, iy) corner
 
