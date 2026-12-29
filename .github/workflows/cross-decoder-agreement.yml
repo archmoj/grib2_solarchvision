@@ -162,6 +162,7 @@ jobs:
             libgdal-grib \
             libgdal-jp2openjpeg \
             python-eccodes=2.46.0 \
+            jasper=4.2.9 \
             wgrib2=3.8.0
 
       - name: Set up Node
