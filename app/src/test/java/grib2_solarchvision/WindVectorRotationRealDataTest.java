@@ -130,21 +130,24 @@ class WindVectorRotationRealDataTest {
   private static void loadGridMetadata (App app, GRIB2CLASS grid) {
     app.gridTypeOfProjection = grid.TypeOfProjection;
 
-    app.gridLa1 = grid.La1;
-    app.gridLo1 = grid.Lo1;
-    app.gridLa2 = grid.La2;
-    app.gridLo2 = grid.Lo2;
+    // GRIB2CLASS decodes these in double now (see GRIB2CLASS/
+    // Grib2NumericCodec's own comments), but App's own grid* fields stay
+    // float - same explicit narrowing App.java's own glue code does.
+    app.gridLa1 = (float) grid.La1;
+    app.gridLo1 = (float) grid.Lo1;
+    app.gridLa2 = (float) grid.La2;
+    app.gridLo2 = (float) grid.Lo2;
 
-    app.gridLaD = grid.LaD;
-    app.gridLoV = grid.LoV;
-    app.gridDx = grid.Dx;
-    app.gridDy = grid.Dy;
+    app.gridLaD = (float) grid.LaD;
+    app.gridLoV = (float) grid.LoV;
+    app.gridDx = (float) grid.Dx;
+    app.gridDy = (float) grid.Dy;
 
-    app.gridFirstLatIn = grid.FirstLatIn;
-    app.gridSecondLatIn = grid.SecondLatIn;
-    app.gridSouthLat = grid.SouthLat;
-    app.gridSouthLon = grid.SouthLon;
-    app.gridRotation = grid.Rotation;
+    app.gridFirstLatIn = (float) grid.FirstLatIn;
+    app.gridSecondLatIn = (float) grid.SecondLatIn;
+    app.gridSouthLat = (float) grid.SouthLat;
+    app.gridSouthLon = (float) grid.SouthLon;
+    app.gridRotation = (float) grid.Rotation;
 
     app.gridPCF = grid.PCF;
 
@@ -184,10 +187,17 @@ class WindVectorRotationRealDataTest {
     int nx = ugrd.Nx;
     int ny = ugrd.Ny;
     int n = nx * ny;
-    float[] uValues = ugrd.DataValues[0];
-    float[] vValues = vgrd.DataValues[0];
-    float[] windValues = wind.DataValues[0];
-    float[] dirValues = wdir.DataValues[0];
+    // GRIB2CLASS decodes these in double now (see GRIB2CLASS/
+    // Grib2NumericCodec's own comments); kept as double[] here rather
+    // than narrowed up front, with a (float) cast only at the one call
+    // site below that genuinely needs float (App's own
+    // gridRelativeToEarthRelativeWind()) - every other use below
+    // (windValues[i]/dirValues[i] in the error comparisons) works
+    // unchanged against double.
+    double[] uValues = ugrd.DataValues[0];
+    double[] vValues = vgrd.DataValues[0];
+    double[] windValues = wind.DataValues[0];
+    double[] dirValues = wdir.DataValues[0];
 
     double speedErrSum = 0;
     double speedErrMax = 0;
@@ -199,7 +209,7 @@ class WindVectorRotationRealDataTest {
       int ix = i % nx;
       int iy = i / nx;
 
-      float[] earthWind = app.gridRelativeToEarthRelativeWind(ix, iy, uValues[i], vValues[i]);
+      float[] earthWind = app.gridRelativeToEarthRelativeWind(ix, iy, (float) uValues[i], (float) vValues[i]);
       float u = earthWind[0];
       float v = earthWind[1];
 

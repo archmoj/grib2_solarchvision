@@ -80,10 +80,10 @@ class Grib2DecodeTest {
         // wrong" - it desyncs the whole bitstream, so checking only point 0
         // could in principle still pass by coincidence. Checking all 496
         // guards against that.
-        float[] decoded = grid.DataValues[0];
+        double[] decoded = grid.DataValues[0];
         for (int i = 0; i < decoded.length; i++) {
-            float expected = (float) (i % 50);
-            assertEquals(expected, decoded[i], 0.001f, "Mismatch at grid point " + i);
+            double expected = i % 50;
+            assertEquals(expected, decoded[i], 0.001, "Mismatch at grid point " + i);
         }
     }
 
@@ -99,11 +99,11 @@ class Grib2DecodeTest {
         grid.fileBytes = fileBytes;
         grid.readGrib2Members(1);
 
-        float[] decoded = grid.DataValues[0];
-        assertEquals(48f, decoded[48], 0.001f);
-        assertEquals(49f, decoded[49], 0.001f);
-        assertEquals(0f, decoded[50], 0.001f);
-        assertEquals(1f, decoded[51], 0.001f);
+        double[] decoded = grid.DataValues[0];
+        assertEquals(48, decoded[48], 0.001);
+        assertEquals(49, decoded[49], 0.001);
+        assertEquals(0, decoded[50], 0.001);
+        assertEquals(1, decoded[51], 0.001);
     }
 
     // Mercator (Grid Definition Template 3.10) end-to-end byte-parsing
@@ -162,14 +162,19 @@ class Grib2DecodeTest {
         // And that the real parsed fields feed correctly into
         // Grib2Projection's getLonLat/getIxIy end to end - not just that
         // the raw fields are right.
+        // Grib2Projection stays float (it's App-facing, not part of the
+        // decode path GRIB2CLASS itself calls - see GRIB2CLASS/
+        // Grib2NumericCodec's own comments on why only the decode path
+        // moved to double), so GRIB2CLASS's now-double fields need an
+        // explicit narrowing cast here, same as App.java's own glue code.
         Grib2Projection.GridConfig config = new Grib2Projection.GridConfig(
           grid.TypeOfProjection,
-          grid.La1, grid.Lo1, grid.La2, grid.Lo2,
+          (float) grid.La1, (float) grid.Lo1, (float) grid.La2, (float) grid.Lo2,
           grid.Nx, grid.Ny,
-          grid.SouthLon, grid.SouthLat, grid.Rotation,
-          grid.LaD, grid.LoV, grid.Dx, grid.Dy,
+          (float) grid.SouthLon, (float) grid.SouthLat, (float) grid.Rotation,
+          (float) grid.LaD, (float) grid.LoV, (float) grid.Dx, (float) grid.Dy,
           grid.ScanX, grid.ScanY, grid.PCF,
-          grid.FirstLatIn, grid.SecondLatIn
+          (float) grid.FirstLatIn, (float) grid.SecondLatIn
         );
 
         // Correction (this was wrong in an earlier revision of this test,

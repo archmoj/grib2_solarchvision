@@ -152,21 +152,33 @@ final class Grib2NumericCodec {
   }
 
   // Decodes GRIB2's ReferenceValue (Section 5), stored as a raw IEEE-754
-  // single-precision float packed into 32 individual '0'/'1' characters.
-  // Processing's own pow(float, float) is just (float) Math.pow(...)
-  // under the hood, which is exactly what's used here.
-  static float IEEE32 (String s) {
-    float v_sign = (float) Math.pow(-1, Integer.parseInt(s.substring(0, 1), 2));
+  // single-precision float packed into 32 individual '0'/'1' characters -
+  // i.e. the bit pattern itself only ever encodes a 32-bit value, so this
+  // cannot recover precision the file never had. What double buys here is
+  // a more faithful RECONSTRUCTION of that same 32-bit value: the sign/
+  // exponent/fraction math below (23 summed terms of q * 2^-(i+1), each
+  // its own Math.pow call) now accumulates in double precision instead of
+  // float, so this reconstruction's own rounding error - previously on
+  // the same order as the 32-bit value's own precision - drops well below
+  // it, and every caller downstream of ReferenceValue/the two
+  // ComplexPacking_*MissingValueSubstitute fields (decodeValue's "+ RR"
+  // term, scaling, projection/ring math built on top of decoded values)
+  // keeps that extra margin instead of re-truncating to float at each
+  // step. Used to match Processing's own pow(float, float), which was
+  // just (float) Math.pow(...) under the hood - no longer relevant now
+  // that this class has no Processing dependency.
+  static double IEEE32 (String s) {
+    double v_sign = Math.pow(-1, Integer.parseInt(s.substring(0, 1), 2));
 
-    float v_exponent = Integer.parseInt(s.substring(1, 9), 2) - 127;
+    double v_exponent = Integer.parseInt(s.substring(1, 9), 2) - 127;
 
-    float v_fraction = 0;
+    double v_fraction = 0;
     for (int i = 0; i < 23; i++) {
       int q = Integer.parseInt(s.substring(9 + i, 10 + i), 2);
-      v_fraction += q * (float) Math.pow(2, -(i + 1));
+      v_fraction += q * Math.pow(2, -(i + 1));
     }
     v_fraction += 1;
 
-    return v_sign * v_fraction * (float) Math.pow(2, v_exponent);
+    return v_sign * v_fraction * Math.pow(2, v_exponent);
   }
 }

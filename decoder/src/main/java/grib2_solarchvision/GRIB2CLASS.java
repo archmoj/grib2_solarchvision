@@ -19,7 +19,7 @@ import static grib2_solarchvision.Grib2Format.*;
 class GRIB2CLASS {
     String ParameterNameAndUnit;
     String[] DataTitles;
-    float[][] DataValues = new float[0][0];
+    double[][] DataValues = new double[0][0];
     boolean DataAllocated = false;
 
     int DisciplineOfProcessedData = 0;
@@ -58,7 +58,14 @@ class GRIB2CLASS {
     // so every one of this class's own existing "= FLOAT_undefined"
     // assignments below needed no further change, just a home for the
     // identifier that doesn't require an enclosing App instance.
-    static final float FLOAT_undefined = 2000000000f;
+    // Still named FLOAT_undefined, not DOUBLE_undefined, to match App's
+    // own same-named/same-valued constant at the one boundary that reads
+    // this (App.java's glue code narrows DataValues back to float - see
+    // its own comment there) - renaming here would just be a cosmetic
+    // mismatch across that boundary for no real benefit, since 2 billion
+    // is exactly representable in both float and double (divisible by
+    // 128, well inside double's or even float's exact-integer range).
+    static final double FLOAT_undefined = 2000000000d;
     int IdentificationOfSubCentre = 0;
     int MasterTablesVersionNumber = 0;
     int LocalTablesVersionNumber = 0;
@@ -80,23 +87,23 @@ class GRIB2CLASS {
 
     int ResolutionAndComponentFlags = 0;
 
-    float La1 = -90;
-    float Lo1 = -180;
-    float La2 = 90;
-    float Lo2 = 180;
+    double La1 = -90;
+    double Lo1 = -180;
+    double La2 = 90;
+    double Lo2 = 180;
 
-    float LaD = 0;
-    float LoV = 0;
-    float Dx = 1;
-    float Dy = 1;
+    double LaD = 0;
+    double LoV = 0;
+    double Dx = 1;
+    double Dy = 1;
 
-    float Orientation = 0; // Mercator (Template 3.10) only - see its own parse branch
+    double Orientation = 0; // Mercator (Template 3.10) only - see its own parse branch
 
-    float FirstLatIn = 0;
-    float SecondLatIn = 0;
-    float SouthLat = 0;
-    float SouthLon = 0;
-    float Rotation = 0;
+    double FirstLatIn = 0;
+    double SecondLatIn = 0;
+    double SouthLat = 0;
+    double SouthLon = 0;
+    double Rotation = 0;
 
     int PCF = 0;
 
@@ -114,7 +121,7 @@ class GRIB2CLASS {
     int IndicatorOfUnitOfTimeRange = 0;
     int ForecastTimeInDefinedUnits = 0;
 
-    float ForecastConvertedTime;
+    double ForecastConvertedTime;
 
     int TypeOfFirstFixedSurface = 0;
     int NumberOfDataPoints = 0;
@@ -132,7 +139,7 @@ class GRIB2CLASS {
     int PerturbationNumber = -1;
     int[] DataPerturbationNumbers;
 
-    float ReferenceValue;
+    double ReferenceValue;
     int BinaryScaleFactor;
     int DecimalScaleFactor;
     int NumberOfBitsUsedForEachPackedValue;
@@ -333,8 +340,8 @@ class GRIB2CLASS {
 
       int ComplexPacking_GroupSplittingMethodUsed = 0;
       int ComplexPacking_MissingValueManagementUsed = 0;
-      float ComplexPacking_PrimaryMissingValueSubstitute = 0;
-      float ComplexPacking_SecondaryMissingValueSubstitute = 0;
+      double ComplexPacking_PrimaryMissingValueSubstitute = 0;
+      double ComplexPacking_SecondaryMissingValueSubstitute = 0;
       int ComplexPacking_NumberOfGroupsOfDataValues = 0;
       int ComplexPacking_ReferenceForGroupWidths = 0;
       int ComplexPacking_NumberOfBitsUsedForGroupWidths = 0;
@@ -3208,15 +3215,15 @@ class GRIB2CLASS {
           }
           _println(ParameterNameAndUnit);
 
-          float DayPortion = 0;
+          double DayPortion = 0;
 
           _print("Indicator of unit of time range:\t");
           this.IndicatorOfUnitOfTimeRange = SectionNumbers[18];
           switch (this.IndicatorOfUnitOfTimeRange) {
-            case 0: _println("Minute"); DayPortion = 1.0f / 60.0f; break;
+            case 0: _println("Minute"); DayPortion = 1.0 / 60.0; break;
             case 1: _println("Hour"); DayPortion = 1; break;
             case 2: _println("Day"); DayPortion = 24; break;
-            case 3: _println("Month"); DayPortion = 30.5f * 24; break;
+            case 3: _println("Month"); DayPortion = 30.5 * 24; break;
             case 4: _println("Year"); DayPortion = 365 * 24; break;
             case 5: _println("Decade (10 years)"); DayPortion = 10 * 365 * 24; break;
             case 6: _println("Normal (30 years)"); DayPortion = 30 * 365 * 24;break;
@@ -3224,7 +3231,7 @@ class GRIB2CLASS {
             case 10: _println("3 hours"); DayPortion = 3; break;
             case 11: _println("6 hours"); DayPortion = 6; break;
             case 12: _println("12 hours"); DayPortion = 12; break;
-            case 13: _println("Second"); DayPortion = 1.0f / 3600.0f; break;
+            case 13: _println("Second"); DayPortion = 1.0 / 3600.0; break;
             case 255: _println("Missing"); DayPortion = 0; break;
             default: _println(this.IndicatorOfUnitOfTimeRange); break;
           }
@@ -3542,7 +3549,7 @@ class GRIB2CLASS {
 
         //////////////////////////////////////////////////
         if (this.DataAllocated == false) {
-          this.DataValues = new float[numberOfMembers][this.Nx * this.Ny];
+          this.DataValues = new double[numberOfMembers][this.Nx * this.Ny];
           DataTitles = new String[numberOfMembers];
           DataPerturbationNumbers = new int[numberOfMembers];
           java.util.Arrays.fill(DataPerturbationNumbers, -1); // 0 is a real (control-member) value, so don't use it as "unset"
@@ -3662,11 +3669,11 @@ class GRIB2CLASS {
             nPointer = Bitmap_beginPointer;
             int b = 0;
 
-            float[] data = new float[0];
+            double[] data = new double[0];
 
             if (this.DataRepresentationTemplateNumber == 0) { // Grid point data - simple packing
 
-              data = new float[this.NumberOfDataPoints];
+              data = new double[this.NumberOfDataPoints];
 
               for (int i = 0; i < this.NumberOfDataPoints; i++) {
                 int[] m = new int[this.NumberOfBitsUsedForEachPackedValue];
@@ -3847,7 +3854,7 @@ class GRIB2CLASS {
                 _println("Error: Size mismatch!");
               }
 
-              data = new float[total];
+              data = new double[total];
 
               int count = 0;
 
@@ -3907,7 +3914,7 @@ class GRIB2CLASS {
               // Mode  192 -x, +y, adjacent x, adjacent rows same dir
               // change -x to +x ie east to west -> west to east
             } else if ((this.ScanningMode == 128) || (this.ScanningMode == 192)) {
-              float tmp;
+              double tmp;
               int mid = (int) this.Nx / 2;
               //System.out.println( "this.Nx =" +this.Nx +" mid ="+ mid );
               for (int index = 0; index < data.length; index += this.Nx) {
@@ -3922,7 +3929,7 @@ class GRIB2CLASS {
             }
             else {
               // scanMode == 16, 80, 144, 208 adjacent rows scan opposite dir
-              float tmp;
+              double tmp;
               int mid = (int) this.Nx / 2;
               //System.out.println( "this.Nx =" +this.Nx +" mid ="+ mid );
               for (int index = 0; index < data.length; index += this.Nx) {
@@ -3953,9 +3960,9 @@ class GRIB2CLASS {
             _println("data.length", data.length);
             _println("Nx X Ny", this.Nx, this.Ny, this.Nx * this.Ny);
 
-            float BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
-            float DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
-            float RR = this.ReferenceValue;
+            double BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
+            double DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
+            double RR = this.ReferenceValue;
 
             if (Bitmap_Indicator == 0) { // A bit map applies to this product
 
@@ -4041,9 +4048,9 @@ class GRIB2CLASS {
             _println("g2j.data.length", g2j.data.length);
             _println("Nx X Ny", this.Nx, this.Ny, this.Nx * this.Ny);
 
-            float BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
-            float DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
-            float RR = this.ReferenceValue;
+            double BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
+            double DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
+            double RR = this.ReferenceValue;
 
             if (Bitmap_Indicator == 0) { // A bit map applies to this product
 
@@ -4075,9 +4082,9 @@ class GRIB2CLASS {
 
             byte[] data = ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
 
-            float BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
-            float DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
-            float RR = this.ReferenceValue;
+            double BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
+            double DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
+            double RR = this.ReferenceValue;
 
             for (int q = 0; q < this.Nx * this.Ny; q++) {
               int pos = q * 3; // RGB
@@ -4110,9 +4117,9 @@ class GRIB2CLASS {
               CCSDS_CompressionOptionsMask
             );
 
-            float BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
-            float DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
-            float RR = this.ReferenceValue;
+            double BB = Grib2DataDecode.binaryScale(this.BinaryScaleFactor);
+            double DD = Grib2DataDecode.decimalScale(this.DecimalScaleFactor);
+            double RR = this.ReferenceValue;
 
             if (Bitmap_Indicator == 0) { // A bit map applies to this product
 

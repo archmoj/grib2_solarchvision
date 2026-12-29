@@ -144,26 +144,26 @@ class Grib2BitmapTest {
     // every "if (Bitmap_Indicator == 0) ... else { i += 1; ... }" call
     // site): 5 grid points, 2 masked (land), 3 unmasked (real decoded
     // values consumed from packedValues in grid order).
-    float[] packedValues = {10f, 20f, 30f};
-    int[] flags           = {1,    0,   1,   1,   0};
-    float undefined = -9999f;
+    double[] packedValues = {10, 20, 30};
+    int[] flags           = {1,  0,  1,  1,  0};
+    double undefined = -9999;
 
-    float[] result = Grib2Bitmap.applyBitmap(packedValues, flags, 5, undefined);
+    double[] result = Grib2Bitmap.applyBitmap(packedValues, flags, 5, undefined);
 
-    assertArrayEquals(new float[]{10f, undefined, 20f, 30f, undefined}, result, 0.0f);
+    assertArrayEquals(new double[]{10, undefined, 20, 30, undefined}, result, 0.0);
   }
 
   @Test
   void applyBitmap_allMasked_everyPointIsUndefined () {
-    float[] result = Grib2Bitmap.applyBitmap(new float[0], new int[]{0, 0, 0}, 3, -9999f);
-    assertArrayEquals(new float[]{-9999f, -9999f, -9999f}, result, 0.0f);
+    double[] result = Grib2Bitmap.applyBitmap(new double[0], new int[]{0, 0, 0}, 3, -9999);
+    assertArrayEquals(new double[]{-9999, -9999, -9999}, result, 0.0);
   }
 
   @Test
   void applyBitmap_noneMasked_everyPointTakenInOrder () {
-    float[] packedValues = {1.5f, 2.5f, 3.5f};
-    float[] result = Grib2Bitmap.applyBitmap(packedValues, new int[]{1, 1, 1}, 3, -9999f);
-    assertArrayEquals(packedValues, result, 0.0f);
+    double[] packedValues = {1.5, 2.5, 3.5};
+    double[] result = Grib2Bitmap.applyBitmap(packedValues, new int[]{1, 1, 1}, 3, -9999);
+    assertArrayEquals(packedValues, result, 0.0);
   }
 
   @Test
@@ -171,8 +171,8 @@ class Grib2BitmapTest {
     // Real shape of the REFS-AK padding case: unpackFlags hands back 8
     // flags for 1 real grid point; applyBitmap must read only flags[0].
     int[] flags = Grib2Bitmap.unpackFlags(section6(Grib2Bitmap.BITMAP_SPECIFIED_IN_THIS_SECTION, 0b10000000));
-    float[] result = Grib2Bitmap.applyBitmap(new float[]{42f}, flags, 1, -9999f);
-    assertArrayEquals(new float[]{42f}, result, 0.0f);
+    double[] result = Grib2Bitmap.applyBitmap(new double[]{42}, flags, 1, -9999);
+    assertArrayEquals(new double[]{42}, result, 0.0);
   }
 
   // ---- real grid corners, every real bitmap-bearing domain --------------
@@ -243,7 +243,7 @@ class Grib2BitmapTest {
   // Processing/Guava/Unidata, unavailable in the dependency-free offline
   // test build - see test/run_pure_tests_offline.sh's header comment), so
   // its literal value is reproduced here instead.
-  private static final float APP_UNDEFINED = 2_000_000_000f;
+  private static final double APP_UNDEFINED = 2_000_000_000;
 
   @Test
   void applyBitmap_realCorners_returnUndefinedExactlyWhereEccodesSaysMasked () {
@@ -261,11 +261,11 @@ class Grib2BitmapTest {
       int[] allFlagsInByte = Grib2Bitmap.unpackFlags(section6(Grib2Bitmap.BITMAP_SPECIFIED_IN_THIS_SECTION, rawByte));
       int[] singlePointFlag = {allFlagsInByte[bitInByte]};
 
-      float realDecodedValueIfUnmasked = 7.5f; // stand-in for whatever Grib2DataDecode.decodeValue would have produced
-      float[] result = Grib2Bitmap.applyBitmap(new float[]{realDecodedValueIfUnmasked}, singlePointFlag, 1, APP_UNDEFINED);
+      double realDecodedValueIfUnmasked = 7.5; // stand-in for whatever Grib2DataDecode.decodeValue would have produced
+      double[] result = Grib2Bitmap.applyBitmap(new double[]{realDecodedValueIfUnmasked}, singlePointFlag, 1, APP_UNDEFINED);
 
-      float expected = (expectedFlag == 0) ? APP_UNDEFINED : realDecodedValueIfUnmasked;
-      assertEquals(expected, result[0], 0.0f, domain + " " + corner + ": applyBitmap output for this real corner");
+      double expected = (expectedFlag == 0) ? APP_UNDEFINED : realDecodedValueIfUnmasked;
+      assertEquals(expected, result[0], 0.0, domain + " " + corner + ": applyBitmap output for this real corner");
     }
   }
 
@@ -279,24 +279,24 @@ class Grib2BitmapTest {
     // PNG template 41, CCSDS template 42) - all 4 follow the identical
     // "if (NullBitmapFlags[q] == 0) { ... FLOAT_undefined } else { i +=
     // 1; ... decodeValue(...) }" structure, differing only in how the
-    // packed values upstream of that structure were decoded (int/float
-    // from JPEG2000, unsigned byte from a PNG raster, long from a CCSDS
+    // packed values upstream of that structure were decoded (int from
+    // JPEG2000, unsigned byte from a PNG raster, long from a CCSDS
     // bit-stream). Since applyBitmap only ever sees the already-decoded
-    // float[] regardless of source, the same flags pattern must mask the
+    // double[] regardless of source, the same flags pattern must mask the
     // exact same grid positions no matter which decoder produced the
     // values - this is what makes extracting ONE applyBitmap, rather than
     // 4 separate copies, correct in the first place.
     int[] flags = {1, 0, 1, 0, 1}; // 3 real points, 2 masked, same pattern for every decoder below
 
-    float[] fromJpeg2000 = {10.1f, 20.2f, 30.3f}; // Grib2JpegDecoder-style int->decodeValue(float) output
-    float[] fromPng      = {10.1f, 20.2f, 30.3f}; // unsigned-byte raster ->decodeValue(float) output
-    float[] fromCcsds    = {10.1f, 20.2f, 30.3f}; // LibAec bit-stream ->decodeValue(long) output, already widened to float
-    float[] fromPlain    = {10.1f, 20.2f, 30.3f}; // simple/complex packing ->decodeValue(float) output
+    double[] fromJpeg2000 = {10.1, 20.2, 30.3}; // Grib2JpegDecoder-style int->decodeValue(double) output
+    double[] fromPng      = {10.1, 20.2, 30.3}; // unsigned-byte raster ->decodeValue(double) output
+    double[] fromCcsds    = {10.1, 20.2, 30.3}; // LibAec bit-stream ->decodeValue(long) output, already widened to double
+    double[] fromPlain    = {10.1, 20.2, 30.3}; // simple/complex packing ->decodeValue(double) output
 
-    float[] expected = {10.1f, APP_UNDEFINED, 20.2f, APP_UNDEFINED, 30.3f};
+    double[] expected = {10.1, APP_UNDEFINED, 20.2, APP_UNDEFINED, 30.3};
 
-    for (float[] packedValues : new float[][]{fromJpeg2000, fromPng, fromCcsds, fromPlain}) {
-      assertArrayEquals(expected, Grib2Bitmap.applyBitmap(packedValues, flags, 5, APP_UNDEFINED), 0.0f);
+    for (double[] packedValues : new double[][]{fromJpeg2000, fromPng, fromCcsds, fromPlain}) {
+      assertArrayEquals(expected, Grib2Bitmap.applyBitmap(packedValues, flags, 5, APP_UNDEFINED), 0.0);
     }
   }
 }

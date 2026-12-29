@@ -139,27 +139,29 @@ class Grib2RealDataDecodeTest {
 
   // Global min/max/mean, computed the same way for every domain below -
   // min/max are exact single values (tight tolerance is fine); mean sums
-  // over hundreds of thousands to millions of float32s, where summation
+  // over hundreds of thousands to millions of values, where summation
   // order alone (this loop vs eccodes/numpy's own) can in principle shift
   // the last couple of decimal digits, hence the slightly looser
-  // tolerance there. Accumulates in double specifically to avoid adding
-  // float32 rounding noise of its own on top of whatever (if any) the
-  // code under test has - confirmed this matches eccodes' own mean()
-  // bit-for-bit for all 6 domains below (see the ground truth doc).
-  private static void assertGlobalStats (float[] decoded, float expectedMin, float expectedMax, float expectedMean) {
-    float min = Float.POSITIVE_INFINITY;
-    float max = Float.NEGATIVE_INFINITY;
+  // tolerance there. decoded is double now (GRIB2CLASS's own decode math
+  // moved off float - see GRIB2CLASS/Grib2NumericCodec's own comments),
+  // so this no longer needs its own separate double accumulator to avoid
+  // adding float32 rounding noise on top of the code under test's own -
+  // confirmed this still matches eccodes' own mean() bit-for-bit for all
+  // 6 domains below (see the ground truth doc).
+  private static void assertGlobalStats (double[] decoded, double expectedMin, double expectedMax, double expectedMean) {
+    double min = Double.POSITIVE_INFINITY;
+    double max = Double.NEGATIVE_INFINITY;
     double sum = 0;
-    for (float v : decoded) {
+    for (double v : decoded) {
       if (v < min) min = v;
       if (v > max) max = v;
       sum += v;
     }
-    float mean = (float) (sum / decoded.length);
+    double mean = sum / decoded.length;
 
-    assertEquals(expectedMin, min, 0.01f, "min");
-    assertEquals(expectedMax, max, 0.01f, "max");
-    assertEquals(expectedMean, mean, 0.1f, "mean");
+    assertEquals(expectedMin, min, 0.01, "min");
+    assertEquals(expectedMax, max, 0.01, "max");
+    assertEquals(expectedMean, mean, 0.1, "mean");
   }
 
   // ---- Template 5.40 (JPEG 2000): GDPS, drybulb (2t) @ surface, 2400x1201 ----
@@ -170,7 +172,7 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(2400, grid.Nx);
     assertEquals(1201, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(2882400, decoded.length);
 
     assertEquals(245.83843f, decoded[0], 0.01f);
@@ -196,7 +198,7 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(451, grid.Nx);
     assertEquals(337, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(151987, decoded.length);
 
     assertEquals(297.42416f, decoded[0], 0.01f);
@@ -222,7 +224,7 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(1140, grid.Nx);
     assertEquals(1045, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(1191300, decoded.length);
 
     assertEquals(0.0f, decoded[0], 0.01f);
@@ -248,7 +250,7 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(1038240, decoded.length);
 
     assertEquals(252.21532f, decoded[0], 0.01f);
@@ -276,10 +278,10 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(1799, grid.Nx);
     assertEquals(1059, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(1905141, decoded.length);
 
-    float[] sorted = decoded.clone();
+    double[] sorted = decoded.clone();
     Arrays.sort(sorted);
     assertEquals(244.75249f, sorted[0], 0.01f);
     assertEquals(261.56499f, sorted[95257], 0.01f);
@@ -302,10 +304,10 @@ class Grib2RealDataDecodeTest {
 
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
-    float[] decoded = grid.DataValues[0];
+    double[] decoded = grid.DataValues[0];
     assertEquals(1038240, decoded.length);
 
-    float[] sorted = decoded.clone();
+    double[] sorted = decoded.clone();
     Arrays.sort(sorted);
     assertEquals(224.72492f, sorted[0], 0.01f);
     assertEquals(245.45492f, sorted[51912], 0.01f);

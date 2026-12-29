@@ -160,11 +160,14 @@ class Grib2WindDerivationCrossCheckTest {
   }
 
   private static void loadGridMetadata (App app, GRIB2CLASS grid) {
+    // GRIB2CLASS decodes these in double now (see GRIB2CLASS/
+    // Grib2NumericCodec's own comments), but App's own grid* fields stay
+    // float - same explicit narrowing App.java's own glue code does.
     app.gridTypeOfProjection = grid.TypeOfProjection;
-    app.gridLa1 = grid.La1; app.gridLo1 = grid.Lo1; app.gridLa2 = grid.La2; app.gridLo2 = grid.Lo2;
-    app.gridLaD = grid.LaD; app.gridLoV = grid.LoV; app.gridDx = grid.Dx; app.gridDy = grid.Dy;
-    app.gridFirstLatIn = grid.FirstLatIn; app.gridSecondLatIn = grid.SecondLatIn;
-    app.gridSouthLat = grid.SouthLat; app.gridSouthLon = grid.SouthLon; app.gridRotation = grid.Rotation;
+    app.gridLa1 = (float) grid.La1; app.gridLo1 = (float) grid.Lo1; app.gridLa2 = (float) grid.La2; app.gridLo2 = (float) grid.Lo2;
+    app.gridLaD = (float) grid.LaD; app.gridLoV = (float) grid.LoV; app.gridDx = (float) grid.Dx; app.gridDy = (float) grid.Dy;
+    app.gridFirstLatIn = (float) grid.FirstLatIn; app.gridSecondLatIn = (float) grid.SecondLatIn;
+    app.gridSouthLat = (float) grid.SouthLat; app.gridSouthLon = (float) grid.SouthLon; app.gridRotation = (float) grid.Rotation;
     app.gridPCF = grid.PCF; app.gridResolutionAndComponentFlags = grid.ResolutionAndComponentFlags;
     app.gridScanX = grid.ScanX; app.gridScanY = grid.ScanY; app.gridNx = grid.Nx; app.gridNy = grid.Ny;
   }
@@ -196,8 +199,8 @@ class Grib2WindDerivationCrossCheckTest {
       int ix0 = STATION_IX0[i];
       int iy0 = STATION_IY0[i];
       int q = iy0 * ugrd.Nx + ix0;
-      float u = ugrd.DataValues[0][q];
-      float v = vgrd.DataValues[0][q];
+      float u = (float) ugrd.DataValues[0][q];
+      float v = (float) vgrd.DataValues[0][q];
 
       float[] earth = app.gridRelativeToEarthRelativeWind(ix0, iy0, u, v);
       float speed = (float) Math.sqrt(earth[0] * earth[0] + earth[1] * earth[1]);

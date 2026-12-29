@@ -14,28 +14,23 @@ final class Grib2DataDecode {
   // 2^binaryScaleFactor. binaryScaleFactor is a signed octet per the GRIB2
   // spec and is commonly negative (fractional BB) for finely-quantized
   // fields.
-  static float binaryScale (int binaryScaleFactor) {
-    return (float) Math.pow(2, binaryScaleFactor);
+  static double binaryScale (int binaryScaleFactor) {
+    return Math.pow(2, binaryScaleFactor);
   }
 
   // 10^decimalScaleFactor. Also commonly negative.
-  static float decimalScale (int decimalScaleFactor) {
-    return (float) Math.pow(10, decimalScaleFactor);
+  static double decimalScale (int decimalScaleFactor) {
+    return Math.pow(10, decimalScaleFactor);
   }
 
   // The GRIB2 Data Representation Template 5.0 simple-packing formula:
-  // Y = (X * 2^E + R) / 10^D. The long overload covers the PNG/CCSDS call
-  // sites (int/long packed values, which widen to long implicitly); the
-  // float overload is needed separately because the plain (non-JPEG2000)
-  // decode path's own "data" array is float[] - float to long is a
-  // narrowing conversion in Java, so it does not implicitly widen the
-  // other way, and passing it through the long overload would be a
-  // compile error.
-  static float decodeValue (long rawValue, float BB, float DD, float RR) {
-    return ((rawValue * BB) + RR) / DD;
-  }
-
-  static float decodeValue (float rawValue, float BB, float DD, float RR) {
+  // Y = (X * 2^E + R) / 10^D. One double-based overload now covers every
+  // call site's "rawValue" shape (long from the plain/CCSDS packed-bit
+  // paths, int from the PNG byte-triplet path) - unlike the former
+  // separate long/float overloads, both int and long widen to double in a
+  // single implicit step, so there's no narrowing-conversion mismatch to
+  // route around with a second overload.
+  static double decodeValue (double rawValue, double BB, double DD, double RR) {
     return ((rawValue * BB) + RR) / DD;
   }
 }

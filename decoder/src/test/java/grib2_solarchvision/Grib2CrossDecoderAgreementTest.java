@@ -287,14 +287,18 @@ class Grib2CrossDecoderAgreementTest {
   // its projection math in isolation against parameters a human already
   // copied out of eccodes by hand.
   private static Grib2Projection.GridConfig gridConfigOf (GRIB2CLASS grid) {
+    // Grib2Projection stays float (App-facing, not part of the decode
+    // path GRIB2CLASS itself calls), so GRIB2CLASS's now-double fields
+    // need an explicit narrowing cast here, same as App.java's own glue
+    // code and Grib2DecodeTest's own gridConfigOf-equivalent.
     return new Grib2Projection.GridConfig(
       grid.TypeOfProjection,
-      grid.La1, grid.Lo1, grid.La2, grid.Lo2,
+      (float) grid.La1, (float) grid.Lo1, (float) grid.La2, (float) grid.Lo2,
       grid.Nx, grid.Ny,
-      grid.SouthLon, grid.SouthLat, grid.Rotation,
-      grid.LaD, grid.LoV, grid.Dx, grid.Dy,
+      (float) grid.SouthLon, (float) grid.SouthLat, (float) grid.Rotation,
+      (float) grid.LaD, (float) grid.LoV, (float) grid.Dx, (float) grid.Dy,
       grid.ScanX, grid.ScanY, grid.PCF,
-      grid.FirstLatIn, grid.SecondLatIn
+      (float) grid.FirstLatIn, (float) grid.SecondLatIn
     );
   }
 
@@ -356,7 +360,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("HRDPS", "project", RING1_POINTS[i], "lon", lon);
       recordRow("HRDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("HRDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
@@ -398,7 +402,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("HRRR", "project", RING1_POINTS[i], "lon", lon);
       recordRow("HRRR", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("HRRR", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
@@ -448,7 +452,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("GDPS", "project", RING1_POINTS[i], "lon", lon);
       recordRow("GDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("GDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
@@ -490,7 +494,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("GFS", "project", RING1_POINTS[i], "lon", lon);
       recordRow("GFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("GFS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
@@ -532,7 +536,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      decodedCelsius[i] = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("RAP", "project", RING1_POINTS[i], "lon", lon);
       recordRow("RAP", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("RAP", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
@@ -582,7 +586,7 @@ class Grib2CrossDecoderAgreementTest {
       float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
-      float decodedCelsius = grid.DataValues[0][iy * grid.Nx + ix] - 273.15f;
+      float decodedCelsius = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("IFS", "project", RING1_POINTS[i], "lon", lon);
       recordRow("IFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("IFS", "project", RING1_POINTS[i], "value", decodedCelsius);
@@ -627,7 +631,7 @@ class Grib2CrossDecoderAgreementTest {
       // "unknown" for this originating centre's own local table) is a
       // precipitation amount, read here exactly as decoded, same units
       // eccodes/GDAL/wgrib2/netCDF-Java agree on.
-      float decodedValue = grid.DataValues[0][iy * grid.Nx + ix];
+      float decodedValue = (float) grid.DataValues[0][iy * grid.Nx + ix];
       recordRow("RDPA", "project", RING1_POINTS[i], "lon", lon);
       recordRow("RDPA", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
       recordRow("RDPA", "project", RING1_POINTS[i], "value", decodedValue);

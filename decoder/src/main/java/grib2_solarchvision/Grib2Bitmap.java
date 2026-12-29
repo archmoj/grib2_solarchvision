@@ -56,8 +56,8 @@ final class Grib2Bitmap {
   // points' decoded values, in grid order): a masked point (flags[q] ==
   // 0) becomes undefinedValue; an unmasked point consumes the next entry
   // of packedValues, in order.
-  static float[] applyBitmap (float[] packedValues, int[] flags, int numberOfGridPoints, float undefinedValue) {
-    float[] result = new float[numberOfGridPoints];
+  static double[] applyBitmap (double[] packedValues, int[] flags, int numberOfGridPoints, double undefinedValue) {
+    double[] result = new double[numberOfGridPoints];
     int i = -1;
     for (int q = 0; q < numberOfGridPoints; q++) {
       if (flags[q] == 0) {

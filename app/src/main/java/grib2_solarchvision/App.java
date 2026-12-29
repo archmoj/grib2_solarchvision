@@ -5669,21 +5669,27 @@ public class App extends PApplet {
 
                     gridTypeOfProjection = myGrid.TypeOfProjection;
 
-                    gridLa1 = myGrid.La1;
-                    gridLo1 = myGrid.Lo1;
-                    gridLa2 = myGrid.La2;
-                    gridLo2 = myGrid.Lo2;
+                    // GRIB2CLASS decodes these in double now (more accurate
+                    // intermediate math - see GRIB2CLASS/Grib2NumericCodec's
+                    // own comments), but App's own grid* fields stay float
+                    // (Processing/PApplet still needs float throughout the
+                    // rendering/GUI side), so each one is narrowed explicitly
+                    // right here at the boundary, same as allDataValues below.
+                    gridLa1 = (float) myGrid.La1;
+                    gridLo1 = (float) myGrid.Lo1;
+                    gridLa2 = (float) myGrid.La2;
+                    gridLo2 = (float) myGrid.Lo2;
 
-                    gridLaD = myGrid.LaD;
-                    gridLoV = myGrid.LoV;
-                    gridDx = myGrid.Dx;
-                    gridDy = myGrid.Dy;
+                    gridLaD = (float) myGrid.LaD;
+                    gridLoV = (float) myGrid.LoV;
+                    gridDx = (float) myGrid.Dx;
+                    gridDy = (float) myGrid.Dy;
 
-                    gridFirstLatIn = myGrid.FirstLatIn;
-                    gridSecondLatIn = myGrid.SecondLatIn;
-                    gridSouthLat = myGrid.SouthLat;
-                    gridSouthLon = myGrid.SouthLon;
-                    gridRotation = myGrid.Rotation;
+                    gridFirstLatIn = (float) myGrid.FirstLatIn;
+                    gridSecondLatIn = (float) myGrid.SecondLatIn;
+                    gridSouthLat = (float) myGrid.SouthLat;
+                    gridSouthLon = (float) myGrid.SouthLon;
+                    gridRotation = (float) myGrid.Rotation;
 
                     gridPCF = myGrid.PCF;
 
@@ -5714,10 +5720,10 @@ public class App extends PApplet {
                       gridHour                  [timeID][layerID][levelID][memberID] = myGrid.Hour;
                       gridMinute               [timeID][layerID][levelID][memberID] = myGrid.Minute;
                       gridSecond               [timeID][layerID][levelID][memberID] = myGrid.Second;
-                      gridForecastConvertedTime[timeID][layerID][levelID][memberID] = myGrid.ForecastConvertedTime;
+                      gridForecastConvertedTime[timeID][layerID][levelID][memberID] = (float) myGrid.ForecastConvertedTime;
 
                       for (int q = 0; q < gridNx * gridNy; q++) {
-                        allDataValues[timeID][layerID][levelID][memberID][q] = myGrid.DataValues[memberID][q];
+                        allDataValues[timeID][layerID][levelID][memberID][q] = (float) myGrid.DataValues[memberID][q];
                       }
 
                       allDataTitles[timeID][layerID][levelID][memberID] = myGrid.DataTitles[memberID];
