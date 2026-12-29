@@ -15,6 +15,7 @@ you can try without installing anything.
 # Table of contents
 
 -   [Why this exists](#why-this-exists)
+-   [This project and grib2class](#this-project-and-grib2class)
 -   [Copyright and license](#copyright-and-license)
 -   [Installation](#installation)
     -   [Clone using SSH](#clone-using-ssh)
@@ -61,6 +62,48 @@ available, is what makes a real-time, global-scale, highest-resolution
 solar-climatic study possible at all - with as little of the original
 forecast's own resolution and detail thrown away along the way as the
 format allows.
+
+# This project and grib2class
+
+[`grib2class`](https://github.com/archmoj/grib2class) is this
+project's own GRIB2 decoder ported to plain JavaScript, with a
+[live browser demo](https://archmoj.github.io/grib2class/) - but the
+two projects answer different questions, not the same one at different
+speeds.
+
+**Ask this project a question that spans time, ensemble member, and
+level all at once, and it'll overlay the answer for you.** Pick a
+range on any of those three axes - say, every 6-hourly step across a
+3-day forecast, all 21 GEPS ensemble members, and three pressure
+levels - and the GUI blends them into a single image rather than
+making you flip through one frame at a time: a statistical spread
+instead of a snapshot. That's the heart of what this project is for -
+a full, continuously-running study tool across 11+ forecast models
+(plus wave, precipitation-analysis, seasonal, and river domains) that
+also derives its own layers no GRIB2 message carries in the first
+place: sun position, cloud-modulated solar radiation and the
+Direct/Diffuse *Effect* metric, wind speed/direction/power, evaluated
+at every grid point rather than a single weather-station bulletin.
+Fetch, decode, derive, render, and export run as one scripted,
+unattended pipeline ([`auto=`](#scripting-with-auto)), the same way on
+a schedule as on a desktop - which is also how the
+[daily render videos](#daily-render-videos) and automated exports get
+made without anyone sitting at a keyboard.
+
+**`grib2class` is the decoder by itself, made to run anywhere
+JavaScript does** - a browser tab, a Node script, a web page with
+nothing installed. It doesn't carry this project's ensemble/level/time
+overlays, solar derivation, or automated pipeline; what it adds back is
+reach - no desktop app, no Java runtime, just `npm install grib2class`
+or a `<script>` tag, plus a hover feature of its own (9 representative
+values across a small ensemble-like neighborhood, ported from
+`solarchvision_bim`'s own normal-distribution helper) that gives a
+taste of the same ensemble thinking in a much lighter package.
+
+**Both get checked against the same independent decoders** - eccodes,
+GDAL, wgrib2, and netCDF-Java (see [Testing](#testing) below) - so
+picking one over the other is a question of what you're building, not
+which one to trust.
 
 # Copyright and license
 
