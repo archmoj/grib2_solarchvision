@@ -4611,9 +4611,14 @@ public class App extends PApplet {
   // true east/north. Read per message (gridResolutionAndComponentFlags),
   // never assumed from the domain name - empirical checks against SpotWX
   // and NAEFS showed the domain name is not a reliable predictor of this.
+  //
+  // See Grib2WindDerive, a separate, dependency-free decoder-module file
+  // that actually implements this now (2026-12) - same pattern as
+  // asin_ang/atan2_ang below delegating to Grib2Geodesy. Kept as a
+  // same-named/same-signature instance method so every existing call
+  // site is unchanged.
   boolean windVectorsAreGridRelative () {
-    String flagBits = binary(gridResolutionAndComponentFlags, 8);
-    return flagBits.substring(4, 5).equals("1");
+    return Grib2WindDerive.windVectorsAreGridRelative(binary(gridResolutionAndComponentFlags, 8));
   }
 
   // Rotates a wind vector from grid-relative (u along the grid's local
@@ -4622,36 +4627,16 @@ public class App extends PApplet {
   // point (ix, iy). Only meaningful - and only ever called - when
   // windVectorsAreGridRelative() is true for the message these came from.
   //
-  // Rather than deriving a separate analytic rotation-angle formula per
-  // projection, this reuses the grid's own getLonLat(ix,iy) transform: it
-  // takes one step in the +iy direction and measures the true compass
-  // bearing of that step with bearingBetween. That bearing is exactly the
-  // angle between the grid's local north (+y) axis and true north at
-  // this point, for any conformal projection this decoder supports, and
-  // naturally comes out at ~0 on a plain (unrotated) lat-lon grid.
-  //
-  // step is one full grid cell, not a sub-cell nudge: all of this
-  // method's math runs in Java `float`, and a much smaller step (this
-  // used to be 0.01) subtracts two nearly-identical lon/lat values with
-  // only `float`'s ~7 significant digits, losing most of the delta's
-  // precision to cancellation at km-scale grid spacings. Sweeping step
-  // against real HRDPS UGRD/VGRD data checked against CMC's own WDIR
-  // (WindVectorRotationRealDataTest's fixtures) showed mean direction
-  // error falling from 27 degrees at step=0.0001 to 0.14 degrees by
-  // step=1.0, then flat out to step=10 - so 1.0 sits well inside a wide,
-  // safe plateau. Wind speed is rotation-invariant either way.
+  // See Grib2WindDerive, a separate, dependency-free decoder-module file
+  // that actually implements this now (2026-12), including the full
+  // rationale for measuring a bearing instead of an analytic
+  // per-projection rotation formula, and for step=1.0 instead of a
+  // smaller sub-cell nudge (float-precision cancellation at km-scale
+  // grid spacings - see WindVectorRotationRealDataTest). Kept as a
+  // same-named/same-signature instance method so every existing call
+  // site is unchanged.
   float[] gridRelativeToEarthRelativeWind (float ix, float iy, float u_grid, float v_grid) {
-    float step = 1.0f;
-    float[] P0 = getLonLat(ix, iy);
-    float[] P1 = getLonLat(ix, iy + step);
-
-    float theta = bearingBetween(P0[0], P0[1], P1[0], P1[1]);
-
-    float u_earth =  u_grid * cos_ang(theta) + v_grid * sin_ang(theta);
-    float v_earth = -u_grid * sin_ang(theta) + v_grid * cos_ang(theta);
-
-    float[] result = {u_earth, v_earth};
-    return result;
+    return Grib2WindDerive.gridRelativeToEarthRelativeWind(currentGridConfig(), ix, iy, u_grid, v_grid);
   }
 
   float[] getIxIy (float lon, float lat) {

@@ -1,0 +1,111 @@
+package grib2_solarchvision;
+
+// Pure wind-vector derivation math, extracted out of App.java (2026-12)
+// so it's independently unit-testable rather than only covered by slow,
+// real-file cross-check tests (Grib2WindDerivationCrossCheckTest,
+// WindVectorRotationRealDataTest). This is grib2_solarchvision's own
+// decoder-module counterpart of grib2class's windDerive.js - same three
+// operations (windVectorsAreGridRelative / gridRelativeToEarthRelativeWind
+// / deriveWindSpeedDirection), same formulas, same meteorological
+// "blowing FROM" direction convention - see that file's own header
+// comment for the shared rationale.
+//
+// The parameter shapes differ from windDerive.js on purpose rather than
+// by accident: grib2class.js hands these functions its own decoded
+// "grid" object (with a getLonLat(ix,iy) method and a Flag_BitNumbers
+// string already attached). This project's own App.java never retains a
+// live GRIB2CLASS instance by the time wind is post-processed - only the
+// scalar fields it already copied out of one (gridLa1, gridResolution
+// AndComponentFlags, ...) - so this mirrors the shape Grib2Projection/
+// Grib2Geodesy/Grib2MathUtil already use instead: raw scalars and a
+// Grib2Projection.GridConfig, not a GRIB2CLASS reference. A caller that
+// does hold a GRIB2CLASS instance (GRIB2CLASS itself already computes
+// the same Flag_BitNumbers string windDerive.js reads) can pass
+// grid.Flag_BitNumbers straight through.
+//
+// Kept at float, not the double precision GRIB2CLASS's own decode-path
+// fields now use (see Grib2NumericCodec/Grib2DataDecode's header
+// comments): like Grib2Projection/Grib2Geodesy/Grib2MathUtil/
+// Grib2RingSelection, this has zero GRIB2CLASS callers and is purely an
+// App-facing rendering/derivation concern, not part of the decode path
+// itself.
+final class Grib2WindDerive {
+
+  private Grib2WindDerive () {}
+
+  // True when Section 3's "Resolution and component flags" byte says u/v
+  // are resolved relative to the grid's own x/y axes, not true east/
+  // north. flagBits is that byte's 8-character binary string - App's own
+  // binary(gridResolutionAndComponentFlags, 8), or GRIB2CLASS's own
+  // Flag_BitNumbers field; both are the same string. Read per message,
+  // never assumed from the domain name - empirical checks against
+  // SpotWX and NAEFS showed the domain name is not a reliable predictor
+  // of this.
+  static boolean windVectorsAreGridRelative (String flagBits) {
+    return flagBits.substring(4, 5).equals("1");
+  }
+
+  // Rotates a wind vector from grid-relative (u along the grid's local
+  // "increasing x" axis, v along its local "increasing y" axis) to
+  // earth-relative (u along true east, v along true north), at grid
+  // point (ix, iy). Only meaningful - and only ever called - when
+  // windVectorsAreGridRelative() is true for the message these came
+  // from.
+  //
+  // Rather than deriving a separate analytic rotation-angle formula per
+  // projection, this reuses the grid's own getLonLat(ix,iy) transform:
+  // it takes one step in the +iy direction and measures the true
+  // compass bearing of that step with Grib2Geodesy.bearingBetween. That
+  // bearing is exactly the angle between the grid's local north (+y)
+  // axis and true north at this point, for any conformal projection
+  // this decoder supports, and naturally comes out at ~0 on a plain
+  // (unrotated) lat-lon grid.
+  //
+  // step is one full grid cell, not grib2class.js's 0.01 sub-cell
+  // nudge: this runs in Java `float`, and a much smaller step subtracts
+  // two nearly-identical lon/lat values with only `float`'s ~7
+  // significant digits, losing most of the delta's precision to
+  // cancellation at km-scale grid spacings. Sweeping step against real
+  // HRDPS UGRD/VGRD data checked against CMC's own WDIR
+  // (WindVectorRotationRealDataTest's fixtures) showed mean direction
+  // error falling from 27 degrees at step=0.0001 to 0.14 degrees by
+  // step=1.0, then flat out to step=10 - so 1.0 sits well inside a
+  // wide, safe plateau. Wind speed is rotation-invariant either way.
+  static float[] gridRelativeToEarthRelativeWind (Grib2Projection.GridConfig gridConfig, float ix, float iy, float uGrid, float vGrid) {
+    float step = 1.0f;
+    float[] p0 = Grib2Projection.getLonLat(ix, iy, gridConfig);
+    float[] p1 = Grib2Projection.getLonLat(ix, iy + step, gridConfig);
+
+    float theta = Grib2Geodesy.bearingBetween(p0[0], p0[1], p1[0], p1[1]);
+
+    float uEarth =  uGrid * Grib2Geodesy.cosAng(theta) + vGrid * Grib2Geodesy.sinAng(theta);
+    float vEarth = -uGrid * Grib2Geodesy.sinAng(theta) + vGrid * Grib2Geodesy.cosAng(theta);
+
+    return new float[] { uEarth, vEarth };
+  }
+
+  // Returns {speed, direction}: speed in the input's own units (m/s for
+  // GRIB2 wind), direction in degrees 0-360 (meteorological convention -
+  // the direction the wind is blowing FROM). Rotates grid-relative
+  // components to earth-relative first when flagBits says they need it.
+  //
+  // Mirrors grib2class's windDerive.js deriveWindSpeedDirection()
+  // exactly. App.java's own post-processing loop does not currently
+  // call this - it inlines the same three lines itself against its own
+  // WIND_SPEED/WIND_DIR fields - but this is provided so the decoder
+  // module exposes the same API surface grib2class.js does, with its
+  // own direct unit coverage of the "blowing from" convention
+  // independent of App's loop (see Grib2WindDeriveTest).
+  static float[] deriveWindSpeedDirection (Grib2Projection.GridConfig gridConfig, String flagBits, float ix, float iy, float u, float v) {
+    if (windVectorsAreGridRelative(flagBits)) {
+      float[] earthWind = gridRelativeToEarthRelativeWind(gridConfig, ix, iy, u, v);
+      u = earthWind[0];
+      v = earthWind[1];
+    }
+
+    float speed = (float) Math.sqrt((double) u * u + (double) v * v);
+    float direction = (Grib2Geodesy.atan2Ang(-u, -v) + 360) % 360;
+
+    return new float[] { speed, direction };
+  }
+}
