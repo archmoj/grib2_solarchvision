@@ -4,40 +4,30 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * App.java's U_NUMx2/S_NUMx2/U_NUMx4/S_NUMx4/U_NUMx8/U_NUMxI/S_NUMxI/
- * getNthBit/IntToBinary32/IEEE32/wantsRing1/wantsRing2/ringPointCount/
- * sin_ang/cos_ang/tan_ang/asin_ang/acos_ang/atan_ang/atan2_ang/
- * dist_lon_lat/destinationPoint/bearingBetween/formatYYYYMMDDHH/
- * validTimeString/xmlEscape are now thin wrappers delegating to
- * Grib2NumericCodec/Grib2RingSelection/Grib2Geodesy/Grib2TimeFormat/
- * Grib2XmlUtil (see each one's own "- see GribXxx" comment in App.java).
- * NumericDecodeHelpersTest, RingSelectionTest, Grib2GeodesyTest,
- * Grib2TimeFormatTest, Grib2DataDecodeTest and Grib2XmlUtilTest test the
- * real logic directly against those classes (and can run fully offline -
- * see test/run_pure_tests_offline.sh); this file is the separate, narrow
- * guard that App's wrappers haven't drifted from what they delegate to -
- * e.g. someone editing one copy of a formula without the other. Needs a
- * real App instance (GribTestSupport), so unlike the tests above, this
- * one is Gradle-only, not part of the offline fallback.
+ * App.java's wantsRing1/wantsRing2/ringPointCount/sin_ang/cos_ang/
+ * tan_ang/asin_ang/acos_ang/atan_ang/atan2_ang/dist_lon_lat/
+ * destinationPoint/bearingBetween/formatYYYYMMDDHH/validTimeString/
+ * xmlEscape are thin wrappers delegating to Grib2RingSelection/
+ * Grib2Geodesy/Grib2TimeFormat/Grib2XmlUtil (see each one's own
+ * "- see GribXxx" comment in App.java).
+ * RingSelectionTest, Grib2GeodesyTest, Grib2TimeFormatTest and
+ * Grib2XmlUtilTest test the real logic directly against those classes
+ * (and can run fully offline - see test/run_pure_tests_offline.sh);
+ * this file is the separate, narrow guard that App's wrappers haven't
+ * drifted from what they delegate to - e.g. someone editing one copy of
+ * a formula without the other. Needs a real App instance
+ * (GribTestSupport), so unlike the tests above, this one is
+ * Gradle-only, not part of the offline fallback.
+ *
+ * U_NUMx2/S_NUMx2/U_NUMx4/S_NUMx4/U_NUMx8/U_NUMxI/S_NUMxI/getNthBit/
+ * IntToBinary32/IEEE32 used to have the same kind of App-level wrapper,
+ * guarded here the same way - removed along with those wrappers once
+ * GRIB2CLASS (their only caller) moved to the decoder module and
+ * started calling Grib2NumericCodec directly via a static import
+ * instead. NumericDecodeHelpersTest still tests Grib2NumericCodec
+ * itself directly, now from decoder/src/test.
  */
 class AppDelegatesToCodecTest {
-
-  @Test
-  void numericHelpers_delegateToGrib2NumericCodec () {
-    App app = GribTestSupport.newApp();
-
-    assertEquals(Grib2NumericCodec.U_NUMx2(1, 44), app.U_NUMx2(1, 44));
-    assertEquals(Grib2NumericCodec.S_NUMx2(129, 44), app.S_NUMx2(129, 44));
-    assertEquals(Grib2NumericCodec.U_NUMx4(0, 1, 0, 0), app.U_NUMx4(0, 1, 0, 0));
-    assertEquals(Grib2NumericCodec.S_NUMx4(128, 1, 0, 0), app.S_NUMx4(128, 1, 0, 0));
-    assertEquals(Grib2NumericCodec.U_NUMx8(0, 0, 0, 0, 0, 0, 6, 131), app.U_NUMx8(0, 0, 0, 0, 0, 0, 6, 131));
-    assertEquals(Grib2NumericCodec.U_NUMxI(new int[]{1, 0, 1}), app.U_NUMxI(new int[]{1, 0, 1}));
-    assertEquals(Grib2NumericCodec.S_NUMxI(new int[]{1, 0, 1}), app.S_NUMxI(new int[]{1, 0, 1}));
-    assertEquals(Grib2NumericCodec.getNthBit((byte) 0xA5, 3), app.getNthBit((byte) 0xA5, 3));
-    assertEquals(Grib2NumericCodec.IntToBinary32(5), app.IntToBinary32(5));
-    assertEquals(Grib2NumericCodec.IEEE32("00111111100000000000000000000000"),
-                 app.IEEE32("00111111100000000000000000000000"), 1e-6f);
-  }
 
   @Test
   void ringSelection_delegatesToGrib2RingSelection () {

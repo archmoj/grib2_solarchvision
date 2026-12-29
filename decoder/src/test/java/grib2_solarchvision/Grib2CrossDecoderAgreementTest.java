@@ -269,9 +269,8 @@ class Grib2CrossDecoderAgreementTest {
     System.out.println("Wrote " + EXTRACTED_ROWS.size() + " extracted rows to " + outFile);
   }
 
-  private static App.GRIB2CLASS decodeSingleMessage (String domainName) throws IOException {
-    App app = GribTestSupport.newApp();
-    App.GRIB2CLASS grid = app.new GRIB2CLASS();
+  private static GRIB2CLASS decodeSingleMessage (String domainName) throws IOException {
+    GRIB2CLASS grid = new GRIB2CLASS();
     grid.fileBytes = Files.readAllBytes(realSamplePath(domainName));
     grid.readGrib2Members(1);
     return grid;
@@ -287,7 +286,7 @@ class Grib2CrossDecoderAgreementTest {
   // fields out) for comparison against independent decoders, not just
   // its projection math in isolation against parameters a human already
   // copied out of eccodes by hand.
-  private static Grib2Projection.GridConfig gridConfigOf (App.GRIB2CLASS grid) {
+  private static Grib2Projection.GridConfig gridConfigOf (GRIB2CLASS grid) {
     return new Grib2Projection.GridConfig(
       grid.TypeOfProjection,
       grid.La1, grid.Lo1, grid.La2, grid.Lo2,
@@ -325,7 +324,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void hrdps_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("HRDPS");
+    GRIB2CLASS grid = decodeSingleMessage("HRDPS");
     assertEquals(2540, grid.Nx);
     assertEquals(1290, grid.Ny);
 
@@ -375,7 +374,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void hrrr_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("HRRR");
+    GRIB2CLASS grid = decodeSingleMessage("HRRR");
     assertEquals(1799, grid.Nx);
     assertEquals(1059, grid.Ny);
 
@@ -425,7 +424,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void gdps_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("GDPS");
+    GRIB2CLASS grid = decodeSingleMessage("GDPS");
     assertEquals(2400, grid.Nx);
     assertEquals(1201, grid.Ny);
 
@@ -467,7 +466,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void gfs_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("GFS");
+    GRIB2CLASS grid = decodeSingleMessage("GFS");
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
 
@@ -509,7 +508,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void rap_extractsRing1CornersAndRing0ForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("RAP");
+    GRIB2CLASS grid = decodeSingleMessage("RAP");
     assertEquals(451, grid.Nx);
     assertEquals(337, grid.Ny);
 
@@ -557,7 +556,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void ifs_extractsRing1CornersForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("IFS");
+    GRIB2CLASS grid = decodeSingleMessage("IFS");
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
 
@@ -602,7 +601,7 @@ class Grib2CrossDecoderAgreementTest {
 
   @Test
   void rdpa_extractsRing1CornersForProjectAndNetcdfJava () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage("RDPA");
+    GRIB2CLASS grid = decodeSingleMessage("RDPA");
     assertEquals(1140, grid.Nx);
     assertEquals(1045, grid.Ny);
 

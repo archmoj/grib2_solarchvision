@@ -151,15 +151,15 @@ class Grib2WindDerivationCrossCheckTest {
     System.out.println("Wrote " + EXTRACTED_ROWS.size() + " extracted wind rows to " + outFile);
   }
 
-  private static App.GRIB2CLASS decode (String fixtureName) throws IOException {
+  private static GRIB2CLASS decode (String fixtureName) throws IOException {
     App app = GribTestSupport.newApp();
-    App.GRIB2CLASS grid = app.new GRIB2CLASS();
+    GRIB2CLASS grid = new GRIB2CLASS();
     grid.fileBytes = Files.readAllBytes(realSamplePath(fixtureName));
     grid.readGrib2Members(1);
     return grid;
   }
 
-  private static void loadGridMetadata (App app, App.GRIB2CLASS grid) {
+  private static void loadGridMetadata (App app, GRIB2CLASS grid) {
     app.gridTypeOfProjection = grid.TypeOfProjection;
     app.gridLa1 = grid.La1; app.gridLo1 = grid.Lo1; app.gridLa2 = grid.La2; app.gridLo2 = grid.Lo2;
     app.gridLaD = grid.LaD; app.gridLoV = grid.LoV; app.gridDx = grid.Dx; app.gridDy = grid.Dy;
@@ -179,8 +179,8 @@ class Grib2WindDerivationCrossCheckTest {
   @Test
   void hrdps_derivesWindSpeedDirectionForProjectAndNetcdfJava () throws IOException {
     App app = GribTestSupport.newApp();
-    App.GRIB2CLASS ugrd = decode("HRDPS-wind-verify-UGRD");
-    App.GRIB2CLASS vgrd = decode("HRDPS-wind-verify-VGRD");
+    GRIB2CLASS ugrd = decode("HRDPS-wind-verify-UGRD");
+    GRIB2CLASS vgrd = decode("HRDPS-wind-verify-VGRD");
     assertEquals(2540, ugrd.Nx);
     assertEquals(1290, ugrd.Ny);
     loadGridMetadata(app, ugrd);

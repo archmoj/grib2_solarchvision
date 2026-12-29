@@ -80,30 +80,33 @@ import java.util.Arrays;
  * future test confirming grid *orientation* (not just decoded values) for
  * these two would close that gap for real.
  *
- * A KNOWN RISK WITH THESE 4, FLAGGED RATHER THAN SILENTLY ASSUMED AWAY:
- * GRIB2CLASS.readGrib2Members()'s Template 5.40/5.41/5.42 branch writes
- * the compressed bitstream to a temp file (saveBytes()) and reads it back
- * (loadBytes()/ImageIO.read()) rather than decoding in memory. Those are
- * inherited PApplet methods, and this project's own test/README.md
- * documents (from a real, reproduced crash) that PApplet's loadStrings()
- * throws "Files must be loaded inside setup() or after it has been
- * called." when invoked on a bare `new App()` built outside
- * PApplet.main()'s real sketch lifecycle - exactly the construction
- * GribTestSupport.newApp() uses, for the same reason every other test in
- * this file needs it. saveBytes()/loadBytes() are siblings of
- * loadStrings() in PApplet's own file-I/O surface and may be gated by
- * that same lifecycle check - unconfirmed either way from here, since
- * the environment this test was written in has no working
- * Gradle/Processing toolchain to run it against (see
- * test/fallback-junit/README.md). If testGdpsJpeg2000/testRap/testRdpa/
- * testIfs fail with that RuntimeException rather than an assertion
- * failure, that is this gap - not a decode bug - and the fix belongs in
- * GRIB2CLASS itself (an absolute-path-only save/load helper that
- * doesn't go through PApplet's sketch-relative resolution), not in this
- * test. decodesHrrrComplexPackingAgainstEccodes/decodesGfsComplexPackingAgainstEccodes
- * don't touch saveBytes()/loadBytes() at all (Template 5.3's own branch
- * is pure in-memory bit manipulation on fileBytes, same as the existing
- * Template 5.0 fixture test), so those two are not at risk from this.
+ * A RISK THAT USED TO APPLY HERE, NOW CLOSED BY THE GRIB2CLASS
+ * EXTRACTION: GRIB2CLASS.readGrib2Members()'s Template 5.40/5.41/5.42
+ * branch writes the compressed bitstream to a temp file and reads it
+ * back before handing it to Grib2JpegDecoder/ImageIO, rather than
+ * decoding in memory. While GRIB2CLASS was still nested inside App
+ * (which extends PApplet), that save/load went through Processing's
+ * own saveBytes()/loadBytes() - and this project's own
+ * test/README.md documented, from a real reproduced crash, that
+ * PApplet's sibling loadStrings() throws "Files must be loaded inside
+ * setup() or after it has been called." when invoked on a bare
+ * `new App()` built outside PApplet.main()'s real sketch lifecycle -
+ * exactly the construction GribTestSupport.newApp() used. Whether
+ * saveBytes()/loadBytes() were also gated by that same lifecycle
+ * check was flagged as unconfirmed rather than assumed away, since
+ * the environment this test was first written in had no working
+ * Gradle/Processing toolchain to check it against.
+ *
+ * Now confirmed moot, not just assumed so: GRIB2CLASS.java's own
+ * saveBytesToFile()/loadBytesFromFile() are plain java.nio.file calls,
+ * with no PApplet/Processing involvement and no sketch lifecycle to
+ * be gated by - and this class no longer even constructs an App to
+ * get a GRIB2CLASS (new GRIB2CLASS() directly, now that GRIB2CLASS is
+ * a standalone top-level class in the decoder module). decodesGdps
+ * Jpeg2000AgainstEccodes/decodesRapJpeg2000AgainstEccodes/
+ * decodesRdpaPngAgainstEccodes/decodesIfsCcsdsAgainstEccodes all pass
+ * on a real Gradle run, through the exact save/load-to-disk round
+ * trip this risk was about.
  */
 class Grib2RealDataDecodeTest {
 
@@ -127,9 +130,8 @@ class Grib2RealDataDecodeTest {
     );
   }
 
-  private static App.GRIB2CLASS decodeSingleMessage(byte[] fileBytes) {
-    App app = GribTestSupport.newApp();
-    App.GRIB2CLASS grid = app.new GRIB2CLASS();
+  private static GRIB2CLASS decodeSingleMessage(byte[] fileBytes) {
+    GRIB2CLASS grid = new GRIB2CLASS();
     grid.fileBytes = fileBytes;
     grid.readGrib2Members(1);
     return grid;
@@ -164,7 +166,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesGdpsJpeg2000AgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("GDPS"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("GDPS"));
 
     assertEquals(2400, grid.Nx);
     assertEquals(1201, grid.Ny);
@@ -190,7 +192,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesRapJpeg2000AgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("RAP"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("RAP"));
 
     assertEquals(451, grid.Nx);
     assertEquals(337, grid.Ny);
@@ -216,7 +218,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesRdpaPngAgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("RDPA"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("RDPA"));
 
     assertEquals(1140, grid.Nx);
     assertEquals(1045, grid.Ny);
@@ -242,7 +244,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesIfsCcsdsAgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("IFS"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("IFS"));
 
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);
@@ -270,7 +272,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesHrrrComplexPackingAgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("HRRR"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("HRRR"));
 
     assertEquals(1799, grid.Nx);
     assertEquals(1059, grid.Ny);
@@ -296,7 +298,7 @@ class Grib2RealDataDecodeTest {
 
   @Test
   void decodesGfsComplexPackingAgainstEccodes () throws IOException {
-    App.GRIB2CLASS grid = decodeSingleMessage(loadRealSample("GFS"));
+    GRIB2CLASS grid = decodeSingleMessage(loadRealSample("GFS"));
 
     assertEquals(1440, grid.Nx);
     assertEquals(721, grid.Ny);

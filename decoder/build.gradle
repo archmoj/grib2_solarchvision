@@ -1,0 +1,143 @@
+/*
+ * decoder - grib2_solarchvision's own GRIB2 decode core, extracted out
+ * of the app module so it has no dependency on Processing, Guava,
+ * slf4j, or any of app's fetch/render/export/GUI code. This is the
+ * Java-side counterpart to grib2class.js's dependency-free decode core
+ * - the "GRIB2CLASS and its already-dependency-free helpers" half of
+ * what used to all live inside app's own App.java.
+ *
+ * Deliberately 'java-library', not 'application' - this module has no
+ * main class and isn't meant to be run on its own; app depends on it.
+ */
+
+plugins {
+    id 'java-library'
+
+    // Coverage reporting - same setup as app/build.gradle, so this
+    // module's own tests get the same jacoco treatment independently
+    // of app's.
+    id 'jacoco'
+}
+
+repositories {
+    mavenCentral()
+
+    maven { url 'https://artifacts.unidata.ucar.edu/repository/unidata-all/' }
+}
+
+dependencies {
+    testImplementation libs.junit.jupiter
+
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Grib2CrossDecoderAgreementTest only - Unidata's own netCDF-Java,
+    // used as a fifth genuinely independent GRIB2 decoder. Moved here
+    // from app/build.gradle along with the test itself - see that
+    // file's own comment (now here) for why cdm-core/grib/libaec-jna/
+    // libaec-native are all needed together.
+    testImplementation 'edu.ucar:cdm-core:5.11.0'
+    testImplementation 'edu.ucar:grib:5.11.0'
+    testImplementation 'edu.ucar:libaec-jna:5.11.0'
+    testImplementation 'edu.ucar.unidata:libaec-native:1.1.7.0'
+
+    // GRIB2CLASS's Template 5.40 (JPEG 2000) decode path - see
+    // libs/README.md for how this jar was trimmed out of UCAR's old
+    // grib-4.3.jar, and why it has to stay off the same classpath as
+    // edu.ucar:grib's own (differently-versioned) ucar.nc2.grib.grib2.*
+    // classes above. Plain testImplementation/implementation sharing
+    // one classpath is safe here specifically because this jar was
+    // trimmed down to just the JJ2000 codec (ucar.jpeg.**) - it no
+    // longer ships the colliding ucar.nc2.grib.grib2.* classes at all.
+    implementation files('libs/jj2000-grib2-decoder.jar')
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+jacocoTestReport {
+    dependsOn tasks.named('test')
+
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = true
+    }
+}
+
+tasks.register('jacocoCoverageSummary') {
+    dependsOn tasks.named('jacocoTestReport')
+
+    def csvFileProvider = layout.buildDirectory.file('reports/jacoco/test/jacocoTestReport.csv')
+    def htmlIndexProvider = layout.buildDirectory.file('reports/jacoco/test/html/index.html')
+
+    doLast {
+        def csvFile = csvFileProvider.get().asFile
+        if (!csvFile.exists()) {
+            println "==> jacocoCoverageSummary: no coverage.csv found at ${csvFile} - skipping"
+            return
+        }
+
+        def lines = csvFile.readLines()
+        if (lines.size() <= 1) {
+            println "==> jacocoCoverageSummary: coverage.csv has no class rows - skipping"
+            return
+        }
+
+        long instrMissed = 0, instrCovered = 0
+        long branchMissed = 0, branchCovered = 0
+        long lineMissed = 0, lineCovered = 0
+
+        lines.drop(1).each { line ->
+            def cols = line.split(',')
+            instrMissed   += cols[3] as long
+            instrCovered  += cols[4] as long
+            branchMissed  += cols[5] as long
+            branchCovered += cols[6] as long
+            lineMissed    += cols[7] as long
+            lineCovered   += cols[8] as long
+        }
+
+        def pct = { covered, missed ->
+            long total = covered + missed
+            return total == 0 ? "n/a" : String.format("%5.1f%% (%d/%d)", 100.0 * covered / total, covered, total)
+        }
+
+        println "==> Coverage summary:"
+        println "      Instructions: ${pct(instrCovered, instrMissed)}"
+        println "      Branches:     ${pct(branchCovered, branchMissed)}"
+        println "      Lines:        ${pct(lineCovered, lineMissed)}"
+        def htmlIndex = htmlIndexProvider.get().asFile
+        println "==> Full report: ${htmlIndex}"
+    }
+}
+
+tasks.named('jacocoTestReport') {
+    finalizedBy tasks.named('jacocoCoverageSummary')
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+
+    finalizedBy tasks.named('jacocoTestReport')
+
+    testLogging {
+        events "passed", "skipped", "failed"
+        exceptionFormat = "full"
+    }
+
+    afterSuite { desc, result ->
+        if (!desc.parent) {
+            println "${result.resultType}: ${result.testCount} tests completed, " +
+                    "${result.successfulTestCount} passed, " +
+                    "${result.failedTestCount} failed, " +
+                    "${result.skippedTestCount} skipped"
+        }
+    }
+}

@@ -32,30 +32,40 @@ jobs:
     - name: Build and Run Gradle Tests
       run: ./gradlew build
 
-    # ./gradlew build already runs `test`, which app/build.gradle's own
+    # ./gradlew build already runs `test`, which each module's own
     # testLogging/afterSuite hook prints a pass/fail summary for straight
     # to the console - but that's easy to miss in a long build log. This
-    # surfaces the JaCoCo coverage app/build.gradle's jacocoTestReport
-    # task generates (same report jacocoCoverageSummary prints a quick
-    # version of locally - see test/README.md's "Coverage" section) as a
-    # proper PR-visible summary table, mirroring solarchvision_bim's own
-    # ci.yml "Publish coverage summary" step (same CSV format, same awk
-    # approach - JaCoCo's CSV columns are identical whether the report
-    # comes from this project's Gradle plugin or bim's jacococli.jar).
-    # Always runs, even if tests failed above, so a failing PR still shows
-    # what was (and wasn't) covered.
+    # surfaces the JaCoCo coverage app/build.gradle's AND decoder/build.
+    # gradle's own jacocoTestReport tasks generate (same reports
+    # jacocoCoverageSummary prints a quick version of locally - see
+    # test/README.md's "Coverage" section) as a proper PR-visible summary
+    # table, mirroring solarchvision_bim's own ci.yml "Publish coverage
+    # summary" step (same CSV format, same awk approach - JaCoCo's CSV
+    # columns are identical whether the report comes from this project's
+    # Gradle plugin or bim's jacococli.jar). Both modules' CSVs are summed
+    # into one combined table (FNR==1, not NR==1, skips each file's own
+    # header row rather than only the first file's) since the decoder/app
+    # split (moving GRIB2CLASS and its already-dependency-free siblings
+    # into their own module) means neither module's coverage alone is the
+    # whole picture anymore. Always runs, even if tests failed above, so
+    # a failing PR still shows what was (and wasn't) covered.
     - name: Publish coverage summary
       if: always()
       run: |
-        CSV=app/build/reports/jacoco/test/jacocoTestReport.csv
-        if [ -f "$CSV" ]; then
+        CSVS=""
+        for CSV in app/build/reports/jacoco/test/jacocoTestReport.csv decoder/build/reports/jacoco/test/jacocoTestReport.csv; do
+          if [ -f "$CSV" ]; then
+            CSVS="$CSVS $CSV"
+          fi
+        done
+        if [ -n "$CSVS" ]; then
           {
             echo "### Coverage"
             echo
             echo "| Metric | Coverage |"
             echo "| --- | --- |"
             awk -F, '
-              NR == 1 { next }
+              FNR == 1 { next }
               {
                 instr_missed += $4; instr_covered += $5;
                 branch_missed += $6; branch_covered += $7;
@@ -66,12 +76,12 @@ jobs:
                 printf "| Branches | %.1f%% (%d/%d) |\n", 100*branch_covered/(branch_covered+branch_missed), branch_covered, branch_covered+branch_missed;
                 printf "| Lines | %.1f%% (%d/%d) |\n", 100*line_covered/(line_covered+line_missed), line_covered, line_covered+line_missed;
               }
-            ' "$CSV"
+            ' $CSVS
             echo
             echo "Full HTML/XML report: see the \`coverage-report\` artifact on this run."
           } >> "$GITHUB_STEP_SUMMARY"
         else
-          echo "No jacocoTestReport.csv found at $CSV - coverage generation may have failed; see the Build and Run Gradle Tests step above." >> "$GITHUB_STEP_SUMMARY"
+          echo "No jacocoTestReport.csv found under app/ or decoder/ - coverage generation may have failed; see the Build and Run Gradle Tests step above." >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: Upload coverage report
@@ -83,6 +93,9 @@ jobs:
           app/build/reports/jacoco/test/html
           app/build/reports/jacoco/test/jacocoTestReport.xml
           app/build/reports/jacoco/test/jacocoTestReport.csv
+          decoder/build/reports/jacoco/test/html
+          decoder/build/reports/jacoco/test/jacocoTestReport.xml
+          decoder/build/reports/jacoco/test/jacocoTestReport.csv
         if-no-files-found: warn
         retention-days: 2
 

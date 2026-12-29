@@ -60,12 +60,11 @@ class Grib2DecodeTest {
         byte[] fileBytes = loadFixture("simple-packing-ramp-496pts.grib2");
         assertEquals(1667, fileBytes.length, "Fixture file size changed - regenerate expected values if this is intentional");
 
-        // readGrib2Members() reads DATA_numMembers (a static App field) to size
-        // this.DataValues before decoding; this fixture is a single
-        // deterministic (non-ensemble) message. See GribTestSupport for why
-        // all four DATA_num* statics need setting before "new App()".
-        App app = GribTestSupport.newApp();
-        App.GRIB2CLASS grid = app.new GRIB2CLASS();
+        // readGrib2Members(n) now takes the member count as a plain
+        // argument - GRIB2CLASS no longer reads it off a static App
+        // field, since it isn't nested inside App anymore. This fixture
+        // is a single deterministic (non-ensemble) message.
+        GRIB2CLASS grid = new GRIB2CLASS();
         grid.fileBytes = fileBytes;
 
         grid.readGrib2Members(1);
@@ -96,8 +95,7 @@ class Grib2DecodeTest {
         // boundary a one-byte bitstream desync would visibly scramble.
         byte[] fileBytes = loadFixture("simple-packing-ramp-496pts.grib2");
 
-        App app = GribTestSupport.newApp();
-        App.GRIB2CLASS grid = app.new GRIB2CLASS();
+        GRIB2CLASS grid = new GRIB2CLASS();
         grid.fileBytes = fileBytes;
         grid.readGrib2Members(1);
 
@@ -138,8 +136,7 @@ class Grib2DecodeTest {
     void decodesMercatorGridSection3FieldsAgainstEccodes() throws IOException {
         byte[] fileBytes = loadFixture("synthetic_mercator.grib2");
 
-        App app = GribTestSupport.newApp();
-        App.GRIB2CLASS grid = app.new GRIB2CLASS();
+        GRIB2CLASS grid = new GRIB2CLASS();
         grid.fileBytes = fileBytes;
         grid.readGrib2Members(1);
 

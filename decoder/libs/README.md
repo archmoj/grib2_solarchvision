@@ -1,4 +1,4 @@
-# `app/libs/` - vendored jars not available (or not wanted whole) from Maven
+# `decoder/libs/` - vendored jars not available (or not wanted whole) from Maven
 
 ## `jj2000-grib2-decoder.jar`
 
@@ -7,7 +7,9 @@ old `grib-4.3.jar` (Common Data Model (CDM) GRIB library, version
 `4.3.20110729.2124`, built 2011-07-29 by `caron`), in two successive
 trims - first down to just the `ucar/jpeg/**` package tree (247 classes,
 including `ucar.jpeg.jj2000.j2k.decoder.Grib2JpegDecoder`, the one class
-`App.java` actually imports from it), then further to the 202 classes
+`GRIB2CLASS` actually imports from it - `App.java` itself no longer
+does, since `GRIB2CLASS` moved out of `App.java` into this module),
+then further to the 202 classes
 actually reachable from that class's own `decode()` method (see "Second
 trim" below). The jar currently in this directory is the second,
 202-class trim.
@@ -19,7 +21,8 @@ this project ever used (confirmed by grepping `app/src/main/java/` for
 `^import ucar\.` - `Grib2JpegDecoder` is the only hit). Worse, those
 unused classes collided with the `edu.ucar:grib`/`edu.ucar:cdm-core`
 modules added later for `Grib2CrossDecoderAgreementTest.java`'s own
-netCDF-Java cross-check (Unidata's netCDF-Java): both jars define
+netCDF-Java cross-check (Unidata's netCDF-Java; that test now lives
+in this module too, same reason): both jars define
 classes in the same `ucar.nc2.grib.grib2` package, and a classloader
 can't let two jars each supply a different version of one class name on
 the same classpath - see `git log` / `test/grib2_cross_decoder_agreement.md`
@@ -36,7 +39,7 @@ profile data files, etc.) - a plain `jar xf grib-4.3.jar ucar/jpeg` plus
 
 ### Second trim: decode-only (202 classes)
 
-`App.java`'s only call into this jar is `Grib2JpegDecoder.decode(byte[])`
+`GRIB2CLASS`'s only call into this jar is `Grib2JpegDecoder.decode(byte[])`
 - a decoder, never an encoder. Disassembling that method
 (`javap -c -p`) shows it wraps the input `byte[]` in a
 `java.io.ByteArrayInputStream`, then a `ucar.jpeg.jj2000.j2k.util.
@@ -97,10 +100,13 @@ rm -f ucar/jpeg/jj2000/j2k/io/BEBufferedRandomAccessFile.class \
 jar cf jj2000-grib2-decoder.jar -C . ucar
 ```
 
-Because of both trims, `App.java`'s own
-`import ucar.jpeg.jj2000.j2k.decoder.Grib2JpegDecoder;` needed no change
-- the fully-qualified class name, and the class itself, are unchanged;
-only which jar supplies it (and how much else rides along) changed.
+Because of both trims, the
+`import ucar.jpeg.jj2000.j2k.decoder.Grib2JpegDecoder;` statement (now
+in `GRIB2CLASS.java`, this project's own GRIB2 decode core - see
+decoder/src/main/java/grib2_solarchvision/GRIB2CLASS.java) needed no
+change - the fully-qualified class name, and the class itself, are
+unchanged; only which jar supplies it (and how much else rides
+along) changed.
 
 ### License
 

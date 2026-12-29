@@ -110,8 +110,8 @@ class WindVectorRotationRealDataTest {
     );
   }
 
-  private static App.GRIB2CLASS decodeSingleMessage (App app, String fixtureName) throws IOException {
-    App.GRIB2CLASS grid = app.new GRIB2CLASS();
+  private static GRIB2CLASS decodeSingleMessage (App app, String fixtureName) throws IOException {
+    GRIB2CLASS grid = new GRIB2CLASS();
     grid.fileBytes = loadRealSample(fixtureName);
     grid.readGrib2Members(1);
     return grid;
@@ -127,7 +127,7 @@ class WindVectorRotationRealDataTest {
   // not a GRIB2CLASS instance directly - see Grib2CrossDecoderAgreementTest's
   // own gridConfigOf() for the equivalent mapping onto a bare GridConfig
   // instead of App's own fields.
-  private static void loadGridMetadata (App app, App.GRIB2CLASS grid) {
+  private static void loadGridMetadata (App app, GRIB2CLASS grid) {
     app.gridTypeOfProjection = grid.TypeOfProjection;
 
     app.gridLa1 = grid.La1;
@@ -161,10 +161,10 @@ class WindVectorRotationRealDataTest {
   void deriveWindSpeedDirection_matchesCmcOwnHrdpsWindWdirAcrossFullRealGrid () throws IOException {
     App app = GribTestSupport.newApp();
 
-    App.GRIB2CLASS ugrd = decodeSingleMessage(app, "HRDPS-wind-verify-UGRD");
-    App.GRIB2CLASS vgrd = decodeSingleMessage(app, "HRDPS-wind-verify-VGRD");
-    App.GRIB2CLASS wind = decodeSingleMessage(app, "HRDPS-wind-verify-WIND");
-    App.GRIB2CLASS wdir = decodeSingleMessage(app, "HRDPS-wind-verify-WDIR");
+    GRIB2CLASS ugrd = decodeSingleMessage(app, "HRDPS-wind-verify-UGRD");
+    GRIB2CLASS vgrd = decodeSingleMessage(app, "HRDPS-wind-verify-VGRD");
+    GRIB2CLASS wind = decodeSingleMessage(app, "HRDPS-wind-verify-WIND");
+    GRIB2CLASS wdir = decodeSingleMessage(app, "HRDPS-wind-verify-WDIR");
 
     // Guard the comparison's own meaningfulness: all 4 messages must be
     // the same grid shape before comparing point-by-point by raw index.

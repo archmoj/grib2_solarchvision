@@ -11,4 +11,5 @@ plugins {
 }
 
 rootProject.name = 'grib2_solarchvision'
+include('decoder')
 include('app')

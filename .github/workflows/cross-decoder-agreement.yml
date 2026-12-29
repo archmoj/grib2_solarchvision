@@ -29,10 +29,15 @@ name: Cross-Decoder Agreement
 # merge doesn't weaken the actual independence (netCDF-Java still
 # decodes through its own, separate API; only the expected literals and
 # the already-verified ix0/iy0 are shared). It's a normal part of the
-# default `test` source set (see app/libs/README.md for why that's safe
-# - the JPEG 2000 codec jar App.java needs was trimmed down to just the
-# classes it actually uses, so it no longer collides with Unidata's
-# netCDF-Java modules on the same classpath).
+# default `test` source set (see decoder/libs/README.md for why that's
+# safe - the JPEG 2000 codec jar GRIB2CLASS needs was trimmed down to
+# just the classes it actually uses, so it no longer collides with
+# Unidata's netCDF-Java modules on the same classpath). GRIB2CLASS and
+# this test both live in the decoder module now (extracted out of
+# App.java/the app module so the GRIB2 decode core could be reused
+# without pulling in Processing/the GUI), so this test's own report is
+# under decoder/build/..., not app/build/... - see the "Upload Java
+# test report" step below.
 #
 # Kept as its own workflow, separate from ci-cd.yml, because installing a
 # pinned conda/micromamba environment plus Node plus npm packages adds
@@ -291,7 +296,14 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: cross-decoder-java-test-report
-          path: app/build/reports/tests/test
+          # Grib2CrossDecoderAgreementTest's own report is under decoder/
+          # (that test lives in the decoder module); Grib2WindDerivation
+          # CrossCheckTest's is still under app/ (it stayed in the app
+          # module - it needs App's own wind-rotation methods). Both run
+          # above, so both are worth uploading here.
+          path: |
+            app/build/reports/tests/test
+            decoder/build/reports/tests/test
           retention-days: 14
 
       - name: Upload cross-decoder extraction CSVs
