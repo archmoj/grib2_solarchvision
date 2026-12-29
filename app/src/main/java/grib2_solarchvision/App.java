@@ -1967,8 +1967,6 @@ public class App extends PApplet {
                   strokeWeight(1);
                   stroke(0);
 
-                  int PAL_TYPE = 1;
-
                   for (int Px = 0; Px < DATA_Viewport_Width; Px += stp / 2) {
                     for (int Py = 0; Py < DATA_Viewport_Height;  Py += stp / 2) {
                       float x = (Px - DATA_Viewport_Width / 2 - DATA_Viewport_CenX) / DATA_Viewport_Zoom + DATA_Viewport_Width / 2;
@@ -1990,7 +1988,7 @@ public class App extends PApplet {
 
                           float _u = 0.5f + 0.5f * 0.75f * _val;
 
-                          float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+                          float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
                           //fill(COL[1], COL[2], COL[3], COL[0]);
                           //fill(COL[1], COL[2], COL[3], 127);
@@ -2012,8 +2010,6 @@ public class App extends PApplet {
               {
                 strokeWeight(1);
                 stroke(127);
-
-                int PAL_TYPE = 1;
 
                 for (int Px = 0; Px < DATA_Viewport_Width; Px += stp) {
                   for (int Py = 0; Py < DATA_Viewport_Height;  Py += stp) {
@@ -2061,7 +2057,7 @@ public class App extends PApplet {
 
                           float _u = 0.5f + 0.5f * 0.75f * _val;
 
-                          float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+                          float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
                           //fill(COL[1], COL[2], COL[3], COL[0]);
                           fill(COL[1], COL[2], COL[3], 255 / PApplet.parseFloat(num_overlay));
@@ -4465,7 +4461,7 @@ public class App extends PApplet {
 
       float _u = AdjustValue(_val);
 
-      float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+      float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
       tmpGraphics.strokeWeight(0);
       tmpGraphics.stroke(COL[1], COL[2], COL[3], COL[0]);
@@ -4529,7 +4525,6 @@ public class App extends PApplet {
 
   int Impact_TYPE = Impact_PASSIVE;
 
-  int PAL_TYPE = 1;
   int PAL_DIR = 1;
 
   float PAL_Multiplier = 1;
@@ -4573,7 +4568,7 @@ public class App extends PApplet {
       if (is_undefined_FLOAT(_val) == false) {
         float _u = AdjustValue(_val);
 
-        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
         if (!isLake && (COL[1] > 254) && (COL[2] > 254) && (COL[3] > 254)) COL[0] = 0;
 
@@ -4632,7 +4627,7 @@ public class App extends PApplet {
       if (is_undefined_FLOAT(_val) == false) {
         float _u = AdjustValue(_val);
 
-        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
         if (!isLake && (COL[1] > 254) && (COL[2] > 254) && (COL[3] > 254)) COL[0] = 0;
 
@@ -4667,7 +4662,7 @@ public class App extends PApplet {
       if (is_undefined_FLOAT(_val) == false) {
         float _u = AdjustValue(_val);
 
-        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(PAL_TYPE, _u);
+        float[] COL = SOLARCHVISION_GET_COLOR_STYLE(_u);
 
         graphic.fill(COL[1], COL[2], COL[3], COL[0]);
         graphic.noStroke();
@@ -4905,290 +4900,6 @@ public class App extends PApplet {
 
   float FLOAT_r_Earth_km = 6367.470f;
 
-  int STUDY_O_scale = 127;
-
-  float[] SOLARCHVISION_WBGRW (float _variable) {
-    _variable *= 600.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-
-    if (_variable < 0) {
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255;
-    } else if (_variable < 100) {
-      v = ((_variable) * 2.55f);
-      COL[1] = (255 - v);
-      COL[2] = (255 - v);
-      COL[3] = 255;
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = 0;
-      COL[2] = v;
-      COL[3] = 255;
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = v;
-      COL[2] = 255;
-      COL[3] = 0;
-    } else if (_variable < 500) {
-      v = ((_variable - 400) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else if (_variable < 600) {
-      v = ((_variable - 500) * 2.55f);
-      COL[1] = 255;
-      COL[2] = v;
-      COL[3] = v;
-    } else {
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_BGR (float _variable) {
-    _variable *= 400.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-
-    if (_variable < 0) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 255;
-    } else if (_variable < 100) {
-      v = ((_variable) * 2.55f);
-      COL[1] = 0;
-      COL[2] = v;
-      COL[3] = 255;
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = v;
-      COL[2] = 255;
-      COL[3] = 0;
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else {
-      COL[1] = 255;
-      COL[2] = 0;
-      COL[3] = 0;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_DBGR (float _variable) {
-    _variable *= 500.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < 0) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < 100) {
-      v = ((_variable) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = v;
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = 0;
-      COL[2] = v;
-      COL[3] = 255;
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = v;
-      COL[2] = 255;
-      COL[3] = 0;
-    } else if (_variable < 500) {
-      v = ((_variable - 400) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else {
-      COL[1] = 255;
-      COL[2] = 0;
-      COL[3] = 0;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_DWBGR (float _variable) {
-    _variable *= 600.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < 0) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < 100) {
-      v = ((_variable) * 2.55f);
-      COL[1] = v;
-      COL[2] = v;
-      COL[3] = v;
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = (255 - v);
-      COL[2] = (255 - v);
-      COL[3] = 255;
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = 0;
-      COL[2] = v;
-      COL[3] = 255;
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 500) {
-      v = ((_variable - 400) * 2.55f);
-      COL[1] = v;
-      COL[2] = 255;
-      COL[3] = 0;
-    } else if (_variable < 600) {
-      v = ((_variable - 500) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else {
-      COL[1] = 255;
-      COL[2] = 0;
-      COL[3] = 0;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_DWYR (float _variable) {
-    _variable *= 400.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < 0) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < 100) {
-      v = ((_variable) * 2.55f);
-      COL[1] = v;
-      COL[2] = v;
-      COL[3] = v;
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = 255 - 0.5f * v;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else {
-      COL[1] = 127;
-      COL[2] = 0;
-      COL[3] = 0;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_VDWBGR (float _variable) {
-    _variable *= 700.0f;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < 0) {
-      COL[1] = 255;
-      COL[2] = 0;
-      COL[3] = 255;
-    } else if (_variable < 100) {
-      v = ((_variable - 0) * 2.55f);
-      COL[1] = (255 - v);
-      COL[2] = 0;
-      COL[3] = (255 - v);
-    } else if (_variable < 200) {
-      v = ((_variable - 100) * 2.55f);
-      COL[1] = v;
-      COL[2] = v;
-      COL[3] = v;
-    } else if (_variable < 300) {
-      v = ((_variable - 200) * 2.55f);
-      COL[1] = (255 - v);
-      COL[2] = (255 - v);
-      COL[3] = 255;
-    } else if (_variable < 400) {
-      v = ((_variable - 300) * 2.55f);
-      COL[1] = 0;
-      COL[2] = v;
-      COL[3] = 255;
-    } else if (_variable < 500) {
-      v = ((_variable - 400) * 2.55f);
-      COL[1] = 0;
-      COL[2] = 255;
-      COL[3] = (255 - v);
-    } else if (_variable < 600) {
-      v = ((_variable - 500) * 2.55f);
-      COL[1] = v;
-      COL[2] = 255;
-      COL[3] = 0;
-    } else if (_variable < 700) {
-      v = ((_variable - 600) * 2.55f);
-      COL[1] = 255;
-      COL[2] = (255 - v);
-      COL[3] = 0;
-    } else {
-      COL[1] = 255;
-      COL[2] = 0;
-      COL[3] = 0;
-    }
-
-    return COL;
-  }
-
   float[] SOLARCHVISION_DRYWCBD (float _variable) {
     _variable *= 1.5f;
 
@@ -5239,253 +4950,32 @@ public class App extends PApplet {
     return COL;
   }
 
-  float[] SOLARCHVISION_DBCW (float _variable) {
-    _variable = 1 - _variable;
-    _variable *= -3;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < -3) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -2) {
-      v = (-(_variable + 2) * 255);
-      COL[1] = 255 - v;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -1) {
-      v = (-(_variable + 1) * 255);
-      COL[1] = 255;
-      COL[2] = 255 - v;
-      COL[3] = 0;
-    } else if (_variable < 0) {
-      v = (-_variable * 255);
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255 - v;
-    } else {
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255;
-    }
-
-    float r, g, b;
-    r = COL[3];
-    g = COL[2];
-    b = COL[1];
-    COL[1] = r;
-    COL[2] = g;
-    COL[3] = b;
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_GET_COLOR_STYLE (int COLOR_STYLE_Active, float j) {
+  // Was a dispatcher over 20 named palettes (SOLARCHVISION_BGR,
+  // SOLARCHVISION_WBGRW, SOLARCHVISION_VDWBGR, etc.), selected by a
+  // COLOR_STYLE_Active/PAL_TYPE argument - but PAL_TYPE was hardcoded to
+  // 1 at every one of its 3 declarations/call sites project-wide (none
+  // of setAdjustParameters' own per-layer branches ever touched it), so
+  // only the COLOR_STYLE_Active == 1 branch (this one, built on
+  // SOLARCHVISION_DRYWCBD) was ever reachable. Removed the dead
+  // branches, the 9 palette functions only those branches called
+  // (SOLARCHVISION_BGR/WBGRW/DBGR/DWBGR/DWYR/VDWBGR/DBCW/DRYW, plus
+  // SOLARCHVISION_WYRD which wasn't even wired into the dispatcher),
+  // STUDY_O_scale (only read from two of those dead branches), and the
+  // now-pointless COLOR_STYLE_Active parameter itself, rather than leave
+  // a single-branch if-statement whose "selector" could never select
+  // anything else.
+  float[] SOLARCHVISION_GET_COLOR_STYLE (float j) {
     float[] c = {
       255, 0, 0, 0
     };
 
-    if (COLOR_STYLE_Active == 0) {
-      c[0] = 255;
-      c[1] = 0;
-      c[2] = 0;
-      c[3] = 0;
-    } else if (COLOR_STYLE_Active == 19) {
-      float[] COL = SOLARCHVISION_DWYR(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 18) {
-      float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
-      c[0] = 255;
-      c[1] = COL[3];
-      c[2] = COL[2];
-      c[3] = COL[1];
-    } else if (COLOR_STYLE_Active == 17) {
-      float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
-      c[0] = 255;
-      c[1] = 255 - COL[3];
-      c[2] = 255 - COL[2];
-      c[3] = 255 - COL[1];
-    } else if (COLOR_STYLE_Active == 16) {
-      float[] COL = SOLARCHVISION_DBCW(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 15) {
-      float[] COL = SOLARCHVISION_DRYW(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 14) {
-      float[] COL = SOLARCHVISION_DBGR(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 13) {
-      float[] COL = SOLARCHVISION_DWBGR(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 12) {
-      float[] COL = SOLARCHVISION_BGR(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 11) {
-      float[] COL = SOLARCHVISION_BGR(j);
-      c[0] = 127;
-      c[1] = 255 - 0.5f * COL[1];
-      c[2] = 255 - 0.5f * COL[2];
-      c[3] = 255 - 0.5f * COL[3];
-    } else if (COLOR_STYLE_Active == 10) {
-      float[] COL = SOLARCHVISION_BGR(j);
-      c[0] = 255;
-      c[1] = 255 - COL[1];
-      c[2] = 255 - COL[2];
-      c[3] = 255 - COL[3];
-    } else if (COLOR_STYLE_Active == 9) {
-      float[] COL = SOLARCHVISION_WBGRW(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 8) {
-      float[] COL = SOLARCHVISION_BGR(j);
-      c[0] = 255;
-      c[1] = 255 - COL[1];
-      c[2] = 255 - COL[2];
-      c[3] = 255 - COL[3];
-    } else if (COLOR_STYLE_Active == 7) {
-      float[] COL = SOLARCHVISION_WBGRW(j);
-      c[0] = 255;
-      c[1] = 255 - COL[1];
-      c[2] = 255 - COL[2];
-      c[3] = 255 - COL[3];
-    } else if (COLOR_STYLE_Active == 6) {
-      float[] COL = SOLARCHVISION_BGR(j);
-      c[0] = 255;
-      c[1] = COL[3];
-      c[2] = COL[2];
-      c[3] = COL[1];
-    } else if (COLOR_STYLE_Active == 4) {
-      float[] COL = SOLARCHVISION_VDWBGR(j);
-      c[0] = STUDY_O_scale;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 3) {
-      float[] COL = SOLARCHVISION_VDWBGR(j);
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 2) {
-      float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
-      c[0] = STUDY_O_scale;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 1) {
-      float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
-      c[0] = 255;
-      c[1] = COL[1];
-      c[2] = COL[2];
-      c[3] = COL[3];
-    } else if (COLOR_STYLE_Active == 5) {
-      c[0] = 255;
-      c[1] = 0;
-      c[2] = 0;
-      c[3] = 0;
-    } else if (COLOR_STYLE_Active == -1) {
-      float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
-      c[0] = 255;
-      c[1] = 255 - COL[3];
-      c[2] = 255 - COL[2];
-      c[3] = 255 - COL[1];
-    }
+    float[] COL = SOLARCHVISION_DRYWCBD(2.0f * (j - 0.5f));
+    c[0] = 255;
+    c[1] = COL[1];
+    c[2] = COL[2];
+    c[3] = COL[3];
 
     return c;
-  }
-
-  float[] SOLARCHVISION_DRYW (float _variable) {
-    _variable = 1 - _variable;
-    _variable *= -3;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < -3) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -2) {
-      v = (-(_variable + 2) * 255);
-      COL[1] = 255 - v;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -1) {
-      v = (-(_variable + 1) * 255);
-      COL[1] = 255;
-      COL[2] = 255 - v;
-      COL[3] = 0;
-    } else if (_variable < 0) {
-      v = (-_variable * 255);
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255 - v;
-    } else {
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255;
-    }
-
-    return COL;
-  }
-
-  float[] SOLARCHVISION_WYRD (float _variable) {
-    _variable *= -3;
-
-    float v;
-    float[] COL = {
-      255, 0, 0, 0
-    };
-    if (_variable < -3) {
-      COL[1] = 0;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -2) {
-      v = (-(_variable + 2) * 255);
-      COL[1] = 255 - v;
-      COL[2] = 0;
-      COL[3] = 0;
-    } else if (_variable < -1) {
-      v = (-(_variable + 1) * 255);
-      COL[1] = 255;
-      COL[2] = 255 - v;
-      COL[3] = 0;
-    } else if (_variable < 0) {
-      v = (-_variable * 255);
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255 - v;
-    } else {
-      COL[1] = 255;
-      COL[2] = 255;
-      COL[3] = 255;
-    }
-
-    return COL;
   }
 
   float EquationOfTime (float DateAngle) {
