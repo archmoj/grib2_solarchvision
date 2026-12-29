@@ -7,31 +7,23 @@ package grib2_solarchvision;
  * files use (https://codes.ecmwf.int/grib/format/grib2/templates/5/42).
  *
  * This is a line-by-line Java port of grib2_solarchvision's own JS
- * sibling project's ccsdsDecoder.js (grib2class, added in 2.3.0) -
- * itself an original, from-scratch implementation of CCSDS 121.0-B-3 (an
- * adaptive Golomb-Rice entropy coder with an optional predictive
- * preprocessor), cross-checked while being written against libaec (the C
- * reference implementation eccodes links against; the primary structural
- * reference for the block/RSI loop and the postprocessor's inverse-
- * folding arithmetic below) and shyrmapp/aec (a from-scratch pure-Go
- * port). See ccsdsDecoder.js's own header comment for the full
- * derivation notes this port doesn't repeat.
+ * sibling project's ccsdsDecoder.js (grib2class) - itself a from-scratch
+ * implementation of CCSDS 121.0-B-3, cross-checked while being written
+ * against libaec (the C reference implementation eccodes links against)
+ * and shyrmapp/aec (a pure-Go port). See ccsdsDecoder.js's own header
+ * comment for the full derivation notes this port doesn't repeat.
  *
  * Replaces this project's previous dependency on edu.ucar:libaec-jna /
  * edu.ucar.unidata:libaec-native (a JNA binding to the native libaec C
- * library) for App.java's own Template 5.42 decode - see app/build.gradle
- * and test/grib2_cross_decoder_agreement.md's own "CCSDS decoder ported
- * to pure Java" entry for why. Unlike that native path (which serializes
- * decoded samples back into a packed byte buffer the way libaec's own C
- * API does, then has App.java re-parse that buffer with a ByteBuffer),
- * this returns plain long samples directly - there is no byte-
- * serialization step to go through or back out of, the same
- * simplification ccsdsDecoder.js's own FLAG_3BYTE/FLAG_MSB note makes.
+ * library) for App.java's own Template 5.42 decode. Unlike that native
+ * path (which serializes decoded samples back into a packed byte buffer
+ * the way libaec's own C API does, then has App.java re-parse that buffer
+ * with a ByteBuffer), this returns plain long samples directly - no
+ * byte-serialization step to go through or back out of.
  *
  * Deliberately has no Processing/Guava/Unidata/JNA imports - nothing
  * beyond java.lang - same reasoning as Grib2NumericCodec.java's own
- * header comment: this is pure, self-contained logic that shouldn't need
- * App.java's whole dependency graph just to compile or test.
+ * header comment.
  */
 final class CcsdsDecoder {
 
@@ -51,12 +43,10 @@ final class CcsdsDecoder {
 
   // Second-extension option lookup table (CCSDS 121.0-B-3's low-entropy
   // "second extension" codes jointly encode PAIRS of samples as a single
-  // triangular-number-indexed unary code). Ported 1:1 from libaec's
-  // create_se_table() in decode.c, same as ccsdsDecoder.js's own
-  // buildSecondExtensionTable(): table[2k] holds the row index i and
-  // table[2k+1] holds that row's starting cumulative index, for the
-  // triangular arrangement of (i, j) pairs with 0 <= j <= i <= 12. Built
-  // once at class-load, not per decode call.
+  // triangular-number-indexed unary code). Ported from libaec's
+  // create_se_table(): table[2k] holds the row index i and table[2k+1]
+  // holds that row's starting cumulative index, for (i, j) pairs with
+  // 0 <= j <= i <= 12. Built once at class-load, not per decode call.
   private static final int SE_TABLE_SIZE = 90;
   private static final int[] SE_TABLE = buildSecondExtensionTable(SE_TABLE_SIZE);
 
@@ -76,10 +66,9 @@ final class CcsdsDecoder {
 
   // MSB-first bit reader over the Section 7 payload bytes, same as
   // ccsdsDecoder.js's own BitReader. Always has the whole compressed
-  // payload in memory already (no streaming, no bounded-buffer
-  // fast/slow-path split like libaec's own dual BUFFERSPACE()-gated code
-  // paths), so a plain bit-at-a-time cursor is simplest and fast enough
-  // at the sample counts GRIB2 fields use (single-digit millions).
+  // payload in memory already, so a plain bit-at-a-time cursor is
+  // simplest and fast enough at GRIB2's sample counts (single-digit
+  // millions).
   private static final class BitReader {
     private final byte[] bytes;
     private final int byteLength;
@@ -111,13 +100,9 @@ final class CcsdsDecoder {
     }
 
     // Reads an n-bit unsigned integer, MSB first. n is always <= 32 here
-    // (bits-per-sample or a Rice parameter k, both well within that
-    // bound). Returned as a long (not int) purely so the n=32 case can't
-    // be misread as a negative int by a caller that forgets to widen it;
-    // ccsdsDecoder.js's own `value * 2 + bit` double-arithmetic trick
-    // (needed there to dodge JS's 32-bit bitwise-operator wraparound) has
-    // no Java equivalent to port - long's 64 bits make `(value << 1) |
-    // bit` exact outright.
+    // (bits-per-sample or a Rice parameter k). Returned as a long (not
+    // int) so the n=32 case can't be misread as a negative int by a
+    // caller that forgets to widen it.
     long readBits (int n) {
       long value = 0;
       for (int i = 0; i < n; i++) {
@@ -220,8 +205,7 @@ final class CcsdsDecoder {
 
     // Range of a sample's predictive-residual ("theta"-folded) code,
     // used only by the preprocessor's inverse mapping below. Mirrors
-    // libaec's own xmin/xmax setup exactly; plain long shifts, no
-    // Math.pow-style wraparound guard needed (see readBits() above).
+    // libaec's own xmin/xmax setup exactly.
     long xmax, xmin;
     if (signed) {
       xmax = (1L << (bitsPerSample - 1)) - 1;
@@ -248,16 +232,12 @@ final class CcsdsDecoder {
       int rawPos = 0;
       int ref = preprocess ? 1 : 0; // only the RSI's first block carries a reference sample
 
-      // A GRIB2/CCSDS stream's final reference sample interval is often
-      // shorter than the nominal `rsi` blocks (numberOfDataPoints need
-      // not be a multiple of rsiSampleCount - true of the very IFS.grib2
-      // sample this was validated against: 1,038,240 points with
-      // rsi=128/blockSize=32 leaves a final, 61-block interval, not the
-      // full 128). Each block is still read as a whole unit once started
-      // (a block's own id+data can't be split), but no *new* block is
-      // started once enough raw samples are already queued to cover
-      // everything still needed in `output` - the encoder itself stops
-      // there too, so there's nothing further in the bitstream to read.
+      // A stream's final reference sample interval is often shorter than
+      // the nominal `rsi` blocks (numberOfDataPoints need not be a
+      // multiple of rsiSampleCount). Each block is still read as a whole
+      // unit once started, but no *new* block starts once enough raw
+      // samples are already queued to cover everything still needed -
+      // the encoder stops there too.
       while (rawPos < rsiSampleCount && (outPos + rawPos) < numberOfDataPoints) {
         int id = (int) reader.readBits(idLen);
 
@@ -274,12 +254,11 @@ final class CcsdsDecoder {
         }
         else if (id == 0) {
           // The low-entropy sub-selector bit comes BEFORE the reference
-          // sample on the wire - libaec's own m_id() dispatches id 0 to
-          // m_low_entropy(), which reads this bit first; m_low_entropy_ref()
-          // only reads the reference sample (via copysample()) afterward,
-          // then dispatches to m_se()/m_zero_block() based on it. See
-          // ccsdsDecoder.js's own comment here for why this ordering is
-          // easy to get backwards relative to split-sample's own.
+          // sample on the wire (unlike split-sample below, where the id
+          // itself IS the Rice parameter with nothing left to read first)
+          // - easy to get backwards, since libaec's m_id() reads this
+          // bit, then the reference sample, then dispatches to m_se()/
+          // m_zero_block() based on it.
           int lowEntropySubId = (int) reader.readBits(1);
           if (ref != 0) {
             rawBlock[rawPos++] = reader.readBits(bitsPerSample);
@@ -287,11 +266,8 @@ final class CcsdsDecoder {
           if (lowEntropySubId == 1) {
             // Second extension option: decode pairs of samples from one
             // fundamental-sequence code each, via SE_TABLE. `i` tracks
-            // position within this block's own blockSize-sample span
-            // purely to know the pairing parity and loop bound - actual
-            // writes go to rawBlock at rawPos, already advanced past the
-            // reference sample above when ref is set, exactly mirroring
-            // libaec's own m_se()/i-vs-rsip split.
+            // position within this block's span purely for pairing
+            // parity/loop bound.
             int i = ref;
             while (i < blockSize) {
               int m = reader.readUnary();
@@ -310,10 +286,9 @@ final class CcsdsDecoder {
           else {
             // Zero-block run-length option: one code can stand for
             // several whole blocks of all-zero residuals at once (a
-            // flat/constant region needs no per-sample coding at all).
-            // ROS signals "the rest of this RSI", capped to a 64-block
-            // chunk per CCSDS 121.0-B-3's own rule - ported verbatim
-            // from libaec's m_zero_block().
+            // flat/constant region needs no per-sample coding). ROS
+            // signals "the rest of this RSI", capped to a 64-block chunk
+            // per CCSDS 121.0-B-3.
             int zeroBlocks = reader.readUnary() + 1;
             if (zeroBlocks == ROS) {
               int blocksAlreadyDone = rawPos / blockSize;
@@ -357,14 +332,12 @@ final class CcsdsDecoder {
       }
 
       // Postprocessing: undoes CCSDS 121.0-B-3's predictive "theta"-folded
-      // mapping (ported from libaec's FLUSH() macro in decode.c,
-      // specialized to the pure sample-value case since there's no
-      // byte-serialization step here). Each raw code is a signed delta
-      // from the running prediction `data`, zig-zag coded as 2*delta
-      // (delta >= 0) or -2*delta-1 (delta < 0), except where that delta
-      // would carry `data` past the sample's own [xmin, xmax] range:
-      // there the standard "folds" the code back into range instead,
-      // which this reverses in the else branch of each loop below.
+      // mapping (ported from libaec's FLUSH() macro). Each raw code is a
+      // signed delta from the running prediction `data`, zig-zag coded as
+      // 2*delta (delta >= 0) or -2*delta-1 (delta < 0), except where that
+      // delta would carry `data` past the sample's own [xmin, xmax]
+      // range - there the standard "folds" the code back into range
+      // instead, reversed in the else branch of each loop below.
       if (!preprocess) {
         int directCount = Math.min(rsiSampleCount, numberOfDataPoints - outPos);
         for (int d = 0; d < directCount; d++) {
@@ -385,12 +358,11 @@ final class CcsdsDecoder {
         long data = lastOut;
 
         if (xmin == 0) {
-          // Unsigned range: CCSDS's fold point is the sample range's own
-          // midpoint (med = floor(xmax/2) + 1, i.e. the top bit of a
-          // valid sample) - libaec computes this fold via `data &
-          // med`/`mask ^ d` bit tricks that only work because xmax is
-          // exactly (2^bitsPerSample - 1); the direct `data >= med`
-          // comparisons below are the equivalent, clearer arithmetic.
+          // Unsigned range: CCSDS's fold point is the sample range's
+          // midpoint (med = floor(xmax/2) + 1, the top bit of a valid
+          // sample). libaec computes this via bit tricks; the direct
+          // `data >= med` comparisons below are equivalent, clearer
+          // arithmetic.
           long med = xmax / 2 + 1;
           for (int p = 1; p < rsiSampleCount && outPos < numberOfDataPoints; p++) {
             long rawCode = rawBlock[p];
@@ -428,11 +400,10 @@ final class CcsdsDecoder {
   }
 
   // What this decoder actually covers, discoverable at runtime - same
-  // "constant attached to the exported unit" idiom ccsdsDecoder.js's own
-  // SCOPE/SUPPORTED_FLAGS use for the identical purpose, and the same
-  // text (see that file for the canonical copy this is kept in sync
-  // with). Not a general-purpose CCSDS 121.0-B-3/AEC implementation: no
-  // encode path, no streaming API.
+  // idiom ccsdsDecoder.js's own SCOPE/SUPPORTED_FLAGS use, same text (see
+  // that file for the canonical copy this is kept in sync with). Not a
+  // general-purpose CCSDS 121.0-B-3/AEC implementation: no encode path,
+  // no streaming API.
   static final String SCOPE =
       "GRIB2 Data Representation Template 5.42 (CCSDS recommended lossless " +
       "compression) decode only - not a general-purpose CCSDS 121.0-B-3/AEC " +

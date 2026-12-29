@@ -326,10 +326,7 @@ public class App extends PApplet {
 
     { "GDPS", "GDPS", "CMC", "https://dd.weather.gc.ca/", "model_gdps/15km", "MSC_GDPS", "LatLon0.15", ".grib2", "25", "1", "1", "240" },
 
-    // Forecast length updated 54 -> 84 (2026-12-06): confirmed live on
-    // the MSC Datamart - today's 00Z RDPS run has forecast-hour folders
-    // 000 through 084, not capped at 54. The old 54 was stale relative
-    // to what CMC actually publishes now.
+    // RDPS's forecast-hour folders run 000 through 084 on MSC Datamart.
     { "RDPS", "RDPS", "CMC", "https://dd.weather.gc.ca/", "model_rdps/10km", "MSC_RDPS", "RLatLon0.09", ".grib2", "10", "1", "1", "84" },
 
     { "HRDPS", "HRDPS", "CMC", "https://dd.weather.gc.ca/", "model_hrdps/continental/2.5km", "MSC_HRDPS", "RLatLon0.0225", ".grib2", "2.5", "1", "1", "48" },
@@ -366,82 +363,66 @@ public class App extends PApplet {
     { "GFS", "GFS", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "gfs", "0p25", "pgrb2", "25", "1", "1", "384" },
 
     // NAM11 (awak3d/Alaska), NAM12 (conusnest.hiresf) and NAM32 (awip32)
-    // removed 2026-12-08: NOAA retired the entire NAM model (all
-    // domains, per NOAA Service Change Notice SCN26-47) effective
-    // 2026-11-03 1200 UTC, replaced by RRFS. Every NAM NOMADS URL this
-    // app could build 404s permanently now, not just transiently - this
-    // isn't an optional layer that degrades gracefully, so there's
-    // nothing left to point these 3 domain rows at. See SCN26-48 for
-    // the RRFS replacement if these are ever reinstated against it -
-    // RRFS/REFS have no equivalent grib-filter CGI (https-only full
-    // 3km-resolution files per forecast hour, confirmed live on
-    // NOMADS's own data-sets table, 2026-12-06), so that would need new
-    // download/subsetting logic, not a parameter swap in these rows.
+    // are gone: NOAA retired the entire NAM model (NOAA Service Change
+    // Notice SCN26-47) effective 2026-11-03 1200 UTC, replaced by RRFS.
+    // Every NAM NOMADS URL this app could build 404s permanently now, so
+    // there's nothing left to point these 3 domain rows at. RRFS/REFS
+    // (SCN26-48) have no equivalent grib-filter CGI - only https-only
+    // full 3km-resolution files per forecast hour - so reinstating these
+    // against RRFS would need new download/subsetting logic, not a
+    // parameter swap in these rows.
 
     { "RAP", "RAP", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "rap", "awp130pgrbf", "grib2", "13", "1", "1", "18" },
 
-    // Forecast length updated 15 -> 48 (2026-12-06): confirmed live on
-    // NOAA's NOMADS directory - today's 00Z HRRR run has hourly files
-    // f00 through f48, not capped at 15. The old 15 was stale relative
-    // to what NOAA actually publishes for this cycle (48 is HRRR's
-    // normal reach on 00/06/12/18Z; other cycles are shorter, but the
-    // app always hardcodes run=00Z here anyway - see xml-export.yml).
+    // HRRR's 00Z run has hourly files f00 through f48 on NOMADS (48 is
+    // HRRR's normal reach on 00/06/12/18Z; other cycles are shorter, but
+    // the app always hardcodes run=00Z here - see xml-export.yml).
     { "HRRR", "HRRR", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", "_2d.pl", "hrrr", "wrfsfcf", "grib2", "3", "1", "1", "48" },
 
     { "GLWU", "GLWU", "NOAA", "https://nomads.ncep.noaa.gov/cgi-bin/filter", ".pl", "glwu", "glwu.grlr_500m", "grib2", "0.5", "1", "1", "23"},
 
     // RRFS, NOAA's 2026-11-03 replacement for the retired NAM (see the
-    // comment above). No grib-filter CGI exists for this domain -
-    // confirmed live, 2026-12-08: NOMADS's own front page lists only
-    // an HTTPS link for RRFS ("RRFS 6 hours - https"), no "grib
-    // filter" link like GFS/HRRR/RAP each have. Every forecast hour is
-    // one large multi-message file (rrfs.tCCz.2dfld.3km.fFFF.conus.
-    // grib2 - 314 records at f004, confirmed live via its own NCO
-    // inventory .shtml) with a companion ":"-delimited text .idx index
-    // alongside it, same as every other NCEP grib2 product. Fetched
-    // the same way IFS is below (a per-hour index lookup, then one
-    // byte-range HTTP GET per layer) - see the RRFS branch in
-    // getGrib2Link()/getGrib2Filename() and the big per-layer fetch
-    // block further down. Hourly cycles, f000-f084 confirmed live
-    // (2026-12-07/08), 3km CONUS grid.
+    // comment above). No grib-filter CGI exists for this domain - NOMADS
+    // only publishes an HTTPS link for RRFS, no "grib filter" link like
+    // GFS/HRRR/RAP each have. Every forecast hour is one large
+    // multi-message file (rrfs.tCCz.2dfld.3km.fFFF.conus.grib2) with a
+    // companion ":"-delimited text .idx index alongside it, same as
+    // every other NCEP grib2 product. Fetched the same way IFS is below
+    // (a per-hour index lookup, then one byte-range HTTP GET per layer)
+    // - see the RRFS branch in getGrib2Link()/getGrib2Filename() and the
+    // big per-layer fetch block further down. Hourly cycles, f000-f084,
+    // 3km CONUS grid.
     { "RRFS", "RRFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.", "2dfld.3km", "conus", "", ".grib2", "3", "1", "1", "84" },
 
     // REFS, RRFS's ensemble companion (NOAA Service Change Notice
     // SCN26-48, same notice that introduced RRFS above) - replaces
     // HREF/SREF/HiresW. Five real ensemble members exist underneath,
     // but this app only fetches the "mean" product type (one of eight
-    // REFS publishes: mean/sprd/pmmn/lpmm/avrg/prob/eas/ffri) - the
-    // only one whose fields are plain scalar grids like every other
-    // domain here; the rest are spread/probability/exceedance
-    // products with no single-value-per-point meaning to render.
-    // DOMAIN_PROPERTY09 is "1" for exactly that reason (an
-    // already-aggregated field, not an undercount the way GEFS's "1"
-    // is - see the GEFS domain row's own comment).
+    // REFS publishes: mean/sprd/pmmn/lpmm/avrg/prob/eas/ffri) - the only
+    // one whose fields are plain scalar grids like every other domain
+    // here; the rest are spread/probability/exceedance products with no
+    // single-value-per-point meaning to render. DOMAIN_PROPERTY09 is "1"
+    // for exactly that reason (an already-aggregated field, not an
+    // undercount the way GEFS's "1" is - see the GEFS domain row's own
+    // comment).
     //
-    // Confirmed live, 2026-12-08:
+    // URL shape:
     //   https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.YYYYMMDD/HH/ensprod/
     //     (HH: 00/06/12/18, same cycles as RRFS) holds
-    //     refs.tHHz.mean.fFF.DOMAIN.grib2 (+ matching .grib2.idx),
-    //     FF 2-digit (01-60, hourly, confirmed by a live directory
-    //     listing - every "avrg"/"eas"/"ffri" file present f01
-    //     through f60 with no gaps; a handful of "mean" entries seen
-    //     directly confirm the same filename shape), DOMAIN one of
-    //     conus/ak/hi/pr. One extra "ensprod/" path segment that
-    //     RRFS's own URL doesn't have - see the new REFS branch in
-    //     getGrib2Link() below.
+    //     refs.tHHz.mean.fFF.DOMAIN.grib2 (+ matching .grib2.idx), FF
+    //     2-digit (01-60, hourly), DOMAIN one of conus/ak/hi/pr. One
+    //     extra "ensprod/" path segment that RRFS's own URL doesn't have
+    //     - see the new REFS branch in getGrib2Link() below.
     //
     // Fetched the same idx+byte-range way as RRFS (rrfsMatchLayerInIndex
     // is shared between them, including the two places it needs a
-    // REFS-specific override - see that method's own comments) - same
-    // NCEP ":"-delimited .idx format, confirmed live against a real
-    // "mean" f22 CONUS inventory. That inventory has a real, broad
+    // REFS-specific override - see that method's own comments). Its
     // field set (temp/dewpoint/wind/cloud cover/CAPE/HLCY/soil/precip)
-    // overlapping most of what RRFS already provides - but genuinely
-    // NO solar-radiation or albedo fields at all, unlike every other
-    // domain this app renders. Left as ordinary optional layers below
-    // rather than hidden, per discussion - they report "unavailable"
-    // through the usual pre-flight mechanism instead of silently
-    // never being offered.
+    // overlaps most of what RRFS already provides but has genuinely NO
+    // solar-radiation or albedo fields, unlike every other domain this
+    // app renders. Left as ordinary optional layers below rather than
+    // hidden - they report "unavailable" through the usual pre-flight
+    // mechanism instead of silently never being offered.
     { "REFS-CONUS", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "conus", "", ".grib2", "3", "1", "1", "60" },
     { "REFS-AK", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "ak", "", ".grib2", "3", "1", "1", "60" },
     { "REFS-HI", "REFS", "NOAA", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.", "mean", "hi", "", ".grib2", "3", "1", "1", "60" },
@@ -469,52 +450,42 @@ public class App extends PApplet {
     {"AICEP_Sfc", "", "", "", "", "", "", "", ""}, // accumuative
     {"ASNOW_Sfc", "", "", "", "", "", "", "", ""}, // accumuative
 
-    // Superseded the RPRATE/SPRATE/FPRATE/IPRATE rate fields that used to
-    // be here: those were NCEP's own official field abbreviations
-    // (confirmed against
-    // nco.ncep.noaa.gov/pmb/docs/grib2/grib2_doc/grib2_table4-2-0-1.shtml)
-    // but turned out not to be produced by any domain this project uses
-    // (checked against HRRR/NAM/SREF/NARRE's own published inventories).
-    // Switched to a 3-hour accumulation instead (matching this app's own
-    // 3h XML export/import step), after a live MSC Datamart directory
-    // listing (2026-12-06, 00Z run, forecast hour 3) confirmed real
-    // accumulated-by-type fields do exist:
+    // These are 3-hour accumulated-by-type fields (matching this app's
+    // own 3h XML export/import step):
     //   - GDPS/RDPS: Rain-Accum3h / FreezingRain-Accum3h /
-    //     IcePellets-Accum3h / Snow-Accum3h (confirmed live, this run)
+    //     IcePellets-Accum3h / Snow-Accum3h
     //   - HRDPS: WEARN-Accum1h / WEAFR-Accum1h / WEAPE-Accum1h /
-    //     WEASN-Accum1h (confirmed live, this run - HRDPS has no 3h
-    //     variant of these, only 1h or the full since-forecast-start
-    //     "-Accum", so it falls back to 1h, the finest available window)
+    //     WEASN-Accum1h (HRDPS has no 3h variant of these, only 1h or the
+    //     full since-forecast-start "-Accum", so it falls back to 1h,
+    //     the finest available window)
     // The default rows below ("ARAIN3H_Sfc" etc.) are placeholder tokens
-    // in this same family as the pre-existing ARAIN_Sfc/AFRAIN_Sfc/
+    // in the same family as the pre-existing ARAIN_Sfc/AFRAIN_Sfc/
     // AICEP_Sfc/ASNOW_Sfc rows above (LAYER_rain etc.'s own defaults) -
     // getGrib2Filename()'s GDPS/RDPS .replace() chain turns them into the
     // real "...-Accum3h_" names, and its CMC/HRDPS branch overrides F_L
     // outright to the real "WEARN-Accum1h_Sfc" etc. names, the same way
     // it already does for LAYER_rain/freezingrain/icepellets/snow.
     //
-    // NOAA side: no equivalent accumulated-by-type field was found for
-    // rain/freezing-rain/ice-pellets specifically on any NOAA domain, so
-    // those 3 rows are left as-is (will come back empty on NOAA, same as
-    // before) - consistent with this project's "per domain, not
-    // unified" acceptance of uneven coverage. Snow is the one exception:
-    // NOAA's WEASD ("Water Equivalent of Accumulated Snow Depth",
-    // 0|1|13) is real and confirmed, so the NOAA substitution block
-    // below wires it in for that one row.
+    // NOAA side: no equivalent accumulated-by-type field exists for
+    // rain/freezing-rain/ice-pellets on any NOAA domain, so those 3 rows
+    // are left as-is (will come back empty on NOAA) - consistent with
+    // this project's "per domain, not unified" acceptance of uneven
+    // coverage. Snow is the one exception: NOAA's WEASD ("Water
+    // Equivalent of Accumulated Snow Depth", 0|1|13) is real, so the
+    // NOAA substitution block below wires it in for that one row.
     {"ARAIN3H_Sfc", "", "", "", "", "", "", "", ""},
     {"ASNOW3H_Sfc", "", "", "", "", "", "", "", ""},
     {"AFRAIN3H_Sfc", "", "", "", "", "", "", "", ""},
     {"AICEP3H_Sfc", "", "", "", "", "", "", "", ""},
 
-    // VIS is NCEP's own real field (surface, meters) - confirmed present
-    // in actual GFS/HRRR inventories, so this one row should work for
-    // those 2 domains. CMC's raw GDPS/RDPS/HRDPS downloads (the
-    // model_gdps/model_rdps/model_hrdps product line this project
-    // actually pulls from) carry no plain Visibility field at all - CMC
-    // only publishes it as two separate fields, "Visibility through
-    // liquid fog" and "Visibility through ice fog", and only in their
-    // separate WEonG product, which isn't what's being downloaded here.
-    // So expect this populated for GFS/HRRR, missing for the other 5.
+    // VIS is NCEP's own real field (surface, meters), present in actual
+    // GFS/HRRR inventories, so this row works for those 2 domains. CMC's
+    // raw GDPS/RDPS/HRDPS downloads (the model_gdps/model_rdps/
+    // model_hrdps product line this project pulls from) carry no plain
+    // Visibility field - CMC only publishes "Visibility through liquid
+    // fog" and "Visibility through ice fog" separately, and only in
+    // their WEonG product, which isn't downloaded here. So expect this
+    // populated for GFS/HRRR, missing for the other 5.
     {"VIS_Sfc", "", "", "", "", "", "", "", ""},
 
     {"DSWRF_NTAtm", "", "", "", "", "", "", "", ""}, // accumuative
@@ -587,12 +558,10 @@ public class App extends PApplet {
     {"WDIR_AGL-10m", "WDIR_AGL-40m", "WDIR_AGL-80m", "WDIR_AGL-120m", "WDIR_ISBL_1000", "WDIR_ISBL_0850", "WDIR_ISBL_0700", "WDIR_ISBL_0500", "WDIR_ISBL_0250"},
 
     {"WVDIR_Sfc", "", "", "", "", "", "", "", ""},
-    // Fixed 2026-12-06: was "SWDIR_Sfc", which doesn't exist anywhere
-    // in GDWPS's live listing. GDWPS/WAVEWATCH III's swell fields use
-    // "first swell" (FSWEL) partition naming, confirmed by the real
-    // SWHFSWEL (height) and PWPFSWEL (period) rows below - the matching
-    // direction field is MWDFSWEL ("MSC_GDWPS_MWDFSWEL_Sfc_..."
-    // confirmed live), not SWDIR.
+    // GDWPS/WAVEWATCH III's swell fields use "first swell" (FSWEL)
+    // partition naming, matching the real SWHFSWEL (height) and
+    // PWPFSWEL (period) rows below - the matching direction field is
+    // MWDFSWEL ("MSC_GDWPS_MWDFSWEL_Sfc_..."), not SWDIR.
     {"MWDFSWEL_Sfc", "", "", "", "", "", "", "", ""},
     {"WVHGT_Sfc", "", "", "", "", "", "", "", ""},
     {"SWHFSWEL_Sfc", "", "", "", "", "", "", "", ""},
@@ -1467,21 +1436,19 @@ public class App extends PApplet {
     if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
       for (int i = 0; i < DATA_ParameterLevel.length; i++) {
         for (int j = 0; j < DATA_ParameterLevel[i].length; j++) {
-          // RAP doesn't publish PRMSL either, same as HRRR - confirmed
-          // live, 2026-12-06 ("PRMSL: Not present. The closest entry is
-          // ... MSLMA M, at mean sea level").
+          // RAP doesn't publish PRMSL either, same as HRRR ("PRMSL: Not
+          // present. The closest entry is ... MSLMA M, at mean sea
+          // level").
           if(DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRRR") ||
              DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RAP")) {
             if (DATA_ParameterLevel[i][j].equals("PRMSL_MSL")) { DATA_ParameterLevel[i][j] = "MSLMA_MSL"; }
           }
 
           // GLWU (NOAA's Great Lakes Wave model) doesn't use CMC's
-          // WAVEWATCH III "FSWEL"/"SSWEL" swell-partition naming at
-          // all - it uses the plain WMO/NCEP wave abbreviations
-          // instead, confirmed live against its own real inventory,
-          // 2026-12-06 ("glwu.grlr_500m.t00z.grib2": WVPER, SWELL,
-          // SWPER, SWDIR, PERPW all present at "surface" or
-          // "N in sequence", none of the CMC names present at all).
+          // WAVEWATCH III "FSWEL"/"SSWEL" swell-partition naming at all
+          // - it uses the plain WMO/NCEP wave abbreviations instead
+          // (WVPER, SWELL, SWPER, SWDIR, PERPW at "surface" or "N in
+          // sequence"; none of the CMC names appear at all).
           if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GLWU")) {
             if (DATA_ParameterLevel[i][j].equals("PPERWW_Sfc")) { DATA_ParameterLevel[i][j] = "WVPER_Sfc"; }
             if (DATA_ParameterLevel[i][j].equals("PWPER_Sfc")) { DATA_ParameterLevel[i][j] = "PERPW_Sfc"; }
@@ -2410,18 +2377,16 @@ public class App extends PApplet {
         String title = allDataTitles[Current_timeID][Current_layerID][Current_levelID][Current_memberID];
         if (title != null) {
           if (id.equals("NOAA")) {
-            // adjust long titles - but not every NOAA title is the
-            // long "&leftlon=..."-suffixed form getGrib2Filename()
-            // builds. A forecast-hour-0 accumulative layer's title
-            // comes from FileStamp() instead (a short stamp like
-            // "20261207_GFS00Z_UGRD_Fhr000"), a failed optional
-            // layer's is STRING_undefined ("N/A"), and SHOP's is the
-            // raw DATA_Filename - none of those contain "&left", so
-            // indexOf returned -1 and substring(0, -1) threw
-            // StringIndexOutOfBoundsException (confirmed live on GFS,
-            // 2026-12-07: "Range [0, -1) out of bounds for length
-            // 31", a FileStamp()-length title). Only truncate when
-            // the marker is actually present; otherwise the title is
+            // adjust long titles - but not every NOAA title is the long
+            // "&leftlon=..."-suffixed form getGrib2Filename() builds. A
+            // forecast-hour-0 accumulative layer's title comes from
+            // FileStamp() instead (a short stamp like
+            // "20261207_GFS00Z_UGRD_Fhr000"), a failed optional layer's
+            // is STRING_undefined ("N/A"), and SHOP's is the raw
+            // DATA_Filename - none of those contain "&left", so indexOf
+            // returned -1 and substring(0, -1) threw
+            // StringIndexOutOfBoundsException. Only truncate when the
+            // marker is actually present; otherwise the title is
             // already short and can be shown as-is.
             int leftMarker = title.indexOf("&left");
             if (leftMarker >= 0) {
@@ -2695,10 +2660,10 @@ public class App extends PApplet {
           nf(DATA_ModelRun, 2) + "/" + DATA_Filename;
       }
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS")) {
-        // Same idea as RRFS just above, with one extra "ensprod/"
-        // path segment that REFS's own directory layout has and
-        // RRFS's doesn't - confirmed live (see the REFS domain rows'
-        // comment): .../refs.<prod>/refs.YYYYMMDD/HH/ensprod/<DATA_Filename>
+        // Same idea as RRFS just above, with one extra "ensprod/" path
+        // segment that REFS's own directory layout has and RRFS's
+        // doesn't (see the REFS domain rows' comment):
+        // .../refs.<prod>/refs.YYYYMMDD/HH/ensprod/<DATA_Filename>
         l = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY03] +
           nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + nf(DATA_ModelDay, 2) + "/" +
           nf(DATA_ModelRun, 2) + "/ensprod/" + DATA_Filename;
@@ -2957,16 +2922,14 @@ public class App extends PApplet {
     long _offset = -1;
     long _length = -1;
 
-    // Shared with REFS (added 2026-12-08) - most of the var/level
-    // rules below already match REFS's real "mean"-product inventory
-    // field-for-field with no change at all (TMP/DPT @ 2m, UGRD/VGRD
-    // @ 10m, MSLET, CAPE @ surface, HLCY, VIS, TCDC/LCDC/MCDC/HCDC,
-    // the CRAIN/CFRZR/CICEP/CSNOW precip-type flags, HGT @ "cloud
-    // ceiling" - all confirmed live against a real f22 CONUS "mean"
-    // inventory). isREFS below exists only for the handful of rules
-    // where REFS genuinely differs from RRFS, not as a parallel
-    // table - everything else runs off the exact same RRFS-authored
-    // condition on purpose.
+    // Shared with REFS - most of the var/level rules below already
+    // match REFS's real "mean"-product inventory field-for-field with no
+    // change at all (TMP/DPT @ 2m, UGRD/VGRD @ 10m, MSLET, CAPE @
+    // surface, HLCY, VIS, TCDC/LCDC/MCDC/HCDC, the CRAIN/CFRZR/CICEP/
+    // CSNOW precip-type flags, HGT @ "cloud ceiling"). isREFS below
+    // exists only for the handful of rules where REFS genuinely differs
+    // from RRFS, not as a parallel table - everything else runs off the
+    // exact same RRFS-authored condition on purpose.
     boolean isREFS = DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS");
 
     if (indexLines != null) {
@@ -2985,8 +2948,7 @@ public class App extends PApplet {
         String level = fields[4];
         // Only consulted below to tell apart an instantaneous vs a
         // time-averaged record sharing the same VAR+LEVEL (RRFS
-        // publishes both for several flux/radiation fields, confirmed
-        // live, 2026-12-08).
+        // publishes both for several flux/radiation fields).
         String fcst = (fields.length > 5) ? fields[5] : "";
 
         boolean foundParam = false;
@@ -2998,26 +2960,23 @@ public class App extends PApplet {
         if ((layerID == LAYER_windU) && var.equals("UGRD") && level.equals("10 m above ground")) foundParam = true;
         if ((layerID == LAYER_windV) && var.equals("VGRD") && level.equals("10 m above ground")) foundParam = true;
         if ((layerID == LAYER_surfpressure) && var.equals("PRES") && level.equals("surface")) foundParam = true;
-        // RRFS publishes MSLET ("Eta model reduction"), not PRMSL/
-        // MSLMA - confirmed live, 2026-12-08 (its own inventory has no
-        // PRMSL/MSLMA row at all), same family NAM used to publish.
+        // RRFS publishes MSLET ("Eta model reduction"), not PRMSL/MSLMA
+        // - its own inventory has no PRMSL/MSLMA row at all.
         if ((layerID == LAYER_meanpressure) && var.equals("MSLET") && level.equals("mean sea level")) foundParam = true;
         if ((layerID == LAYER_visibility) && var.equals("VIS") && level.equals("surface")) foundParam = true;
         if ((layerID == LAYER_preciprate) && var.equals("PRATE") && level.equals("surface") && fcst.contains("fcst") && !fcst.contains("ave") && !fcst.contains("max")) foundParam = true;
         // Accumulated-since-run-start window (e.g. "0-4 hour acc" at
         // f004), matching this app's own accumuative-precipitation
-        // convention used on every other domain. Deliberately
-        // excluded for REFS (!isREFS): REFS's own APCP accumulation
-        // window is a rolling 1-hour one (e.g. "21-22 hour acc" at
-        // f22, confirmed live via its "mean" inventory), not
+        // convention used on every other domain. Deliberately excluded
+        // for REFS (!isREFS): REFS's own APCP accumulation window is a
+        // rolling 1-hour one (e.g. "21-22 hour acc" at f22), not
         // cumulative-since-run-start - so fcst.startsWith("0-") would
         // happen to match REFS too, but only coincidentally, at
-        // whichever early forecast hour's window happens to still
-        // start at "0-" (f01's "0-1 hour acc"), then silently stop
-        // matching every hour after that as the window rolls forward.
-        // That's a worse failure mode than just reporting the layer
-        // unavailable for REFS outright, so it's excluded here rather
-        // than left to trip over its own accumulation window mid-run.
+        // whichever early forecast hour's window happens to still start
+        // at "0-" (f01's "0-1 hour acc"), then silently stop matching
+        // every hour after as the window rolls forward. That's a worse
+        // failure mode than just reporting the layer unavailable for
+        // REFS outright, so it's excluded here instead.
         if ((layerID == LAYER_precipitation) && var.equals("APCP") && level.equals("surface") && fcst.startsWith("0-") && !isREFS) foundParam = true;
         if ((layerID == LAYER_depthsnow) && var.equals("SNOD") && level.equals("surface")) foundParam = true;
         // watersnow/snowaccum have no such fcst-window check to begin
@@ -3048,17 +3007,14 @@ public class App extends PApplet {
         if ((layerID == LAYER_ice) && var.equals("ICEC") && level.equals("surface")) foundParam = true;
         if ((layerID == LAYER_land) && var.equals("LAND") && level.equals("surface")) foundParam = true;
         // RRFS's land-surface-model soil layers don't match the
-        // "0-0.1 m below ground" string GFS/HRRR use (confirmed live,
-        // 2026-12-08: RRFS's own depths are 0/0.01/0.04/0.1/0.3/0.6/1/
-        // 1.6/3 m below ground, a different land model's scheme) -
-        // "0.1-0.1 m below ground" is this app's judgment-call closest
-        // equivalent to the ~10cm shallow layer used elsewhere. REFS's
-        // own "mean" inventory uses yet a third string for the same
-        // idea - "0-0 m below ground" - confirmed live via that same
-        // inventory; it's the ensemble system's own single soil layer,
-        // not RRFS's multi-level land-surface-model output passed
-        // through, so there's no reason to expect it to share RRFS's
-        // depth convention and it doesn't.
+        // "0-0.1 m below ground" string GFS/HRRR use (RRFS's own depths
+        // are 0/0.01/0.04/0.1/0.3/0.6/1/1.6/3 m below ground, a
+        // different land model's scheme) - "0.1-0.1 m below ground" is
+        // this app's judgment-call closest equivalent to the ~10cm
+        // shallow layer used elsewhere. REFS's own "mean" inventory uses
+        // yet a third string for the same idea - "0-0 m below ground" -
+        // since it's the ensemble system's own single soil layer, not
+        // RRFS's multi-level land-surface-model output passed through.
         if ((layerID == LAYER_soiltemperature) && var.equals("TSOIL") && level.equals(isREFS ? "0-0 m below ground" : "0.1-0.1 m below ground")) foundParam = true;
         if ((layerID == LAYER_soilmoisture) && var.equals("SOILW") && level.equals(isREFS ? "0-0 m below ground" : "0.1-0.1 m below ground")) foundParam = true;
         if ((layerID == LAYER_solardownshort) && var.equals("DSWRF") && level.equals("surface") && fcst.contains("ave")) foundParam = true;
@@ -3093,18 +3049,15 @@ public class App extends PApplet {
   // to stdout - a header line, then one line per optional layer x
   // level this domain's grid file requested, each line independently
   // valid JSON so it can be read either by eye or piped through `jq`
-  // one line at a time. Required (non-optional) layers are never
-  // probed or printed here, matching
-  // dropOptionalLayersUnavailableForThisDomain() - this report is
-  // about the layers that might be missing, not the ones the run
-  // would abort over anyway.
+  // one line at a time. Required (non-optional) layers are never probed
+  // or printed here, matching dropOptionalLayersUnavailableForThisDomain()
+  // - this report is about layers that might be missing, not ones the
+  // run would abort over anyway.
   //
   // Unlike that function, this one does NOT stop at the first level
-  // that succeeds for a given layer: it probes and reports every
-  // level separately, since the whole point here is per-level
-  // visibility rather than a single keep/drop decision. It also never
-  // mutates DATA_allLayers/DATA_optionalLayers/etc - this is a
-  // read-only report, run instead of a real fetch, not alongside one.
+  // that succeeds for a given layer: it probes and reports every level
+  // separately. It never mutates DATA_allLayers/DATA_optionalLayers/etc
+  // - read-only, run instead of a real fetch, not alongside one.
   //
   // Header line:
   //   {"domain":"RRFS","run":"2026120706","beginHour":0,"endHour":84,
@@ -3122,19 +3075,14 @@ public class App extends PApplet {
   // Each line below is printed via JSONObject.format(-1), not the bare
   // .toString() used elsewhere in this file - Processing's JSONObject
   // .toString() is pretty-printed (multi-line) by default, so the
-  // compact single-line-per-record shape asked for here comes from
-  // passing -1 specifically. Verified directly against
-  // org.processing:core 4.5.2's actual jar (this sandbox doesn't have
-  // 4.5.6, the version app/build.gradle pins, to test against) - flag
-  // this if the real CI build ever prints multi-line entries instead,
-  // since that would mean 4.5.6 changed format(-1)'s behavior.
+  // compact single-line-per-record shape here comes from passing -1
+  // specifically.
   //
-  // Exit code is 0 for a report that completed, whatever it found -
-  // an unavailable optional layer is routine, not a failure of this
-  // tool. Non-zero only if the probe itself couldn't run (a network/
-  // index-fetch error, usually), since that's the one outcome where
-  // the JSON above can't be trusted to reflect real layer
-  // availability at all.
+  // Exit code is 0 for a report that completed, whatever it found - an
+  // unavailable optional layer is routine, not a failure. Non-zero only
+  // if the probe itself couldn't run (a network/index-fetch error),
+  // since that's the one case the JSON above can't be trusted to
+  // reflect real layer availability.
   void printPreflightReport () {
     int exitCode = 0;
 
@@ -3219,10 +3167,10 @@ public class App extends PApplet {
                   String[] indexLines = prev_indexLines;
                   if (!prev_indexLink.equals(indexLink)) {
                     prev_indexLink = indexLink;
-                    // fetchTextLinesOverHttp(), not loadStrings() -
-                    // see that method's own comment: loadStrings()
-                    // throws on the bare, lifecycle-less App instance
-                    // this report runs on (confirmed live).
+                    // fetchTextLinesOverHttp(), not loadStrings() - see
+                    // that method's own comment: loadStrings() throws
+                    // on the bare, lifecycle-less App instance this
+                    // report runs on.
                     indexLines = fetchTextLinesOverHttp(indexLink);
                     prev_indexLines = indexLines;
                   }
@@ -3365,15 +3313,14 @@ public class App extends PApplet {
       }
 
       // The 3 top-of-atmosphere radiation rows default to level "NTAtm"
-      // (matches GDPS's and RDPS's real filenames, confirmed live on MSC
-      // Datamart, 2026-12-06: e.g.
+      // (matches GDPS's and RDPS's real filenames, e.g.
       // "..._DownwardShortwaveRadiationFlux-Accum_NTAtm_..." for GDPS/RDPS,
       // and "..._UpwardLongwaveRadiationFlux_NTAtm_..." for RDPS). HRDPS
       // uses a different level string for the same level, "NTAT" (no
-      // lowercase "tm") - also confirmed live the same day, e.g.
-      // "..._DSWRF_NTAT_...". HRDPS's filename branch below uses F_L
-      // directly (no .replace() chain), so without this override these 3
-      // rows would build a filename MSC Datamart never actually serves.
+      // lowercase "tm"), e.g. "..._DSWRF_NTAT_...". HRDPS's filename
+      // branch below uses F_L directly (no .replace() chain), so
+      // without this override these 3 rows would build a filename MSC
+      // Datamart never actually serves.
       if (l == LAYER_solarcomingshort) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRDPS")) {
           F_L = "DSWRF_NTAT";
@@ -3430,8 +3377,7 @@ public class App extends PApplet {
         }
         // HRDPS doesn't translate this row (its filename branch uses F_L
         // directly) and its real field is named "SOILW_", not "VSOILM_",
-        // at level "DBS-0-10cm" (hyphen, not "to") - confirmed live on
-        // MSC Datamart, 2026-12-06.
+        // at level "DBS-0-10cm" (hyphen, not "to").
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRDPS")) {
           F_L = "SOILW_DBS-0-10cm";
           DATA_ParameterLevel[l][h] = F_L;
@@ -3440,10 +3386,9 @@ public class App extends PApplet {
 
       if (l == LAYER_soiltemperature) {
         // GEPS's real TSOIL level is "DBLL_10cm" (matches the default
-        // row already, confirmed live 2026-12-06) - kept here anyway for
-        // symmetry/clarity with the soilmoisture block above. REPS's
-        // real level is "DBS-10cm" (hyphen, no leading "0-"), not
-        // "DBLL_10cm" - confirmed live the same day, e.g.
+        // row already) - kept here anyway for symmetry/clarity with the
+        // soilmoisture block above. REPS's real level is "DBS-10cm"
+        // (hyphen, no leading "0-"), not "DBLL_10cm", e.g.
         // "..._MSC_REPS_TSOIL_DBS-10cm_RLatLon0.09x0.09_PT006H.grib2".
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
           F_L = "TSOIL_DBLL_10cm";
@@ -3455,7 +3400,7 @@ public class App extends PApplet {
         }
         // HRDPS keeps the "TSOIL_" name but uses level "DBS-0-10cm"
         // (hyphen, not "to") rather than the GDPS/RDPS-style
-        // "DBS-0to10cm" - confirmed live on MSC Datamart, 2026-12-06.
+        // "DBS-0to10cm".
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRDPS")) {
           F_L = "TSOIL_DBS-0-10cm";
           DATA_ParameterLevel[l][h] = F_L;
@@ -3492,11 +3437,10 @@ public class App extends PApplet {
 
       if (l == LAYER_spchum) {
         // GEPS's SPFH is at level "TGL_2" (no trailing "m"), unlike
-        // TMP/RH's "TGL_2m" - confirmed live on MSC Datamart, 2026-12-06
-        // ("CMC_geps-raw_SPFH_TGL_2_latlon0p5x0p5_..."). DPT and DEPR
-        // (dewpoint/depression) don't appear anywhere in GEPS's own
-        // listing at all, confirmed absent the same day, so those 2
-        // overrides are left as-is - empty either way.
+        // TMP/RH's "TGL_2m" ("CMC_geps-raw_SPFH_TGL_2_latlon0p5x0p5_...").
+        // DPT and DEPR (dewpoint/depression) don't appear anywhere in
+        // GEPS's own listing at all, so those 2 overrides are left
+        // as-is - empty either way.
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
           F_L = "SPFH_TGL_2";
           DATA_ParameterLevel[l][h] = F_L;
@@ -3538,14 +3482,13 @@ public class App extends PApplet {
         }
       }
 
-      // REPS doesn't translate this row (uses F_L directly, like
-      // HRDPS) and its real level string is all-caps "SFC", not the
-      // shared default row's "Sfc" - confirmed live on MSC Datamart,
-      // 2026-12-06 ("..._MSC_REPS_PRES_SFC_RLatLon0.09x0.09_..."). A
-      // case mismatch like this would silently 404 since the server is
-      // case-sensitive. GEPS uses the same "_SFC_0" ensemble-style
-      // suffix as PRMSL/APCP/TCDC/CAPE below, confirmed live
-      // 2026-12-08 ("CMC_geps-raw_PRES_SFC_0_latlon0p5x0p5_...").
+      // REPS doesn't translate this row (uses F_L directly, like HRDPS)
+      // and its real level string is all-caps "SFC", not the shared
+      // default row's "Sfc" ("..._MSC_REPS_PRES_SFC_RLatLon0.09x0.09_...").
+      // A case mismatch like this would silently 404 since the server
+      // is case-sensitive. GEPS uses the same "_SFC_0" ensemble-style
+      // suffix as PRMSL/APCP/TCDC/CAPE below
+      // ("CMC_geps-raw_PRES_SFC_0_latlon0p5x0p5_...").
       if (l == LAYER_surfpressure) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS")) {
           F_L = "PRES_SFC";
@@ -3559,10 +3502,9 @@ public class App extends PApplet {
 
       // GEPS uses the same "_SFC_0" ensemble-style level suffix as
       // PRMSL/APCP/TCDC above for CAPE too, not the plain "Sfc" the
-      // shared default row uses - confirmed live on MSC Datamart,
-      // 2026-12-06 ("CMC_geps-raw_CAPE_SFC_0_latlon0p5x0p5_..."). HLCY
-      // wasn't found at all in GEPS's own listing, so it's left as-is
-      // (comes back empty either way, same as GDPS/RDPS).
+      // shared default row uses ("CMC_geps-raw_CAPE_SFC_0_latlon0p5x0p5_...").
+      // HLCY wasn't found at all in GEPS's own listing, so it's left
+      // as-is (comes back empty either way, same as GDPS/RDPS).
       if (l == LAYER_convpotenergy) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
           F_L = "CAPE_SFC_0";
@@ -3570,17 +3512,16 @@ public class App extends PApplet {
         }
       }
 
-      // Added 2026-12-08, confirmed live on MSC Datamart the same day.
       // Neither GEPS nor REPS translates these rows (both use F_L
       // directly, like HRDPS) - GEPS uses its usual "_SFC_0"
       // ensemble-style suffix, REPS uses plain all-caps "SFC"/"NTAT"
       // (REPS is case-sensitive; "NTAT", not the shared default row's
       // "NTAtm" - the same "NTAT not NTAtm" quirk HRDPS already needed
-      // its own override for). solardownshort/solardownlong are
-      // confirmed present on both GEPS and REPS; solaruplong is
-      // confirmed present on REPS only (GEPS doesn't publish any
-      // "_NTAtm"-level radiation field at all); depthsnow/
-      // surfsensibleheat/surflatentheat are confirmed present on both.
+      // its own override for). solardownshort/solardownlong are present
+      // on both GEPS and REPS; solaruplong is present on REPS only
+      // (GEPS doesn't publish any "_NTAtm"-level radiation field at
+      // all); depthsnow/surfsensibleheat/surflatentheat are present on
+      // both.
       if (l == LAYER_depthsnow) {
         if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) {
           F_L = "SNOD_SFC_0";
@@ -3654,13 +3595,11 @@ public class App extends PApplet {
         return_txt = nf(timeNow.get(Calendar.YEAR), 4) + nf(timeNow.get(Calendar.MONTH) + 1, 2) + nf(timeNow.get(Calendar.DATE), 2) + nf(timeNow.get(Calendar.HOUR_OF_DAY), 2) + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "_" + F_L + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY06] + "_000" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY07];
       }
       else if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("CanSIPS")) {
-        // Added 2026-12-08, confirmed live against a MSC Datamart
-        // directory listing of 202612's plain (non-probabilistic)
-        // fields: CanSIPS publishes PrecipRate_Sfc, Pressure_MSL and
-        // WaterTemp_Sfc, but this chain previously only translated
-        // "TMP_" - the default rows for preciprate/meanpressure/
-        // watertemperature ("PRATE_Sfc"/"PRMSL_MSL"/"WTMP_Sfc") would
-        // otherwise pass through unchanged and never match a real file.
+        // CanSIPS publishes PrecipRate_Sfc, Pressure_MSL and
+        // WaterTemp_Sfc - the default rows for preciprate/meanpressure/
+        // watertemperature ("PRATE_Sfc"/"PRMSL_MSL"/"WTMP_Sfc") must be
+        // translated below or they'd pass through unchanged and never
+        // match a real file.
         return_txt = nf(DATA_ModelYear, 4) + nf(DATA_ModelMonth, 2) + "_" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] + "_" +
           F_L
             // "WTMP_" must be replaced before "TMP_" below - "WTMP_"
@@ -3759,13 +3698,8 @@ public class App extends PApplet {
             .replace("DPT_", "DewPoint_")
             .replace("DEPR_", "DewPointDepression_")
             .replace("TMP_", "AirTemp_")
-            // Confirmed live on GDPS/RDPS, 2026-12-06.
             .replace("TSOIL_", "SoilTemp_")
             .replace("VSOILM_", "SoilVolumetricWaterContent_")
-            // Added 2026-12-08, confirmed live on GDPS and RDPS the
-            // same day (surfpressure/surfsensibleheat/surflatentheat/
-            // depthsnow were previously flagged as genuinely available
-            // but unreachable through this chain).
             .replace("PRES_", "Pressure_")
             .replace("SHTFL_", "SensibleHeatNetFlux_")
             .replace("LHTFL_", "LatentHeatNetFlux_")
@@ -3802,11 +3736,10 @@ public class App extends PApplet {
 
       if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REFS")) {
         // refs.tHHz.mean.fFF.DOMAIN.grib2 - PROPERTY04 carries the
-        // product type ("mean", see the REFS domain rows' comment)
-        // in the same slot RRFS uses for its own middle token.
-        // Forecast hour is 2-digit here (REFS's real reach is 60h),
-        // unlike RRFS's 3-digit "f084" - confirmed live against a
-        // real directory listing (f01 through f60, not f001...f060).
+        // product type ("mean", see the REFS domain rows' comment) in
+        // the same slot RRFS uses for its own middle token. Forecast
+        // hour is 2-digit here (REFS's real reach is 60h, f01 through
+        // f60), unlike RRFS's 3-digit "f084".
         return_txt = "refs.t" + nf(DATA_ModelRun, 2) + "z." +
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY04] + ".f" + nf(k, 2) + "." +
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY05] +
@@ -3831,18 +3764,14 @@ public class App extends PApplet {
 
       // LAYER_soilmoisture's row carries the CMC-side name "VSOILM_..."
       // (for GDPS/RDPS's .replace() chain) or the HRDPS-side "SOILW_..."
-      // override, but GFS's own real var is "SOILW" too, not "VSOILM" -
-      // confirmed live on GFS's pgrb2 inventory, 2026-12-06 ("0-0.1 m
-      // below ground | SOILW | Volumetric Soil Moisture Content"). HRRR
-      // doesn't publish any soil temperature/moisture field at all in
-      // its main surface product (confirmed absent the same day), so no
-      // override is added for it here - it stays empty either way.
-      // GEFS's pgrb2s product carries the same TSOIL/SOILW pair at the
-      // same 0-0.1 m below ground level as GFS - confirmed live on
-      // gep01, 2026-12-06 - so it needs this same var override too.
-      // (The former 3rd case here, NAM's own matching override, was
-      // removed 2026-12-08 along with the NAM11/NAM12/NAM32 domain
-      // rows themselves - NOAA retired NAM entirely on 2026-11-03.)
+      // override, but GFS's own real var is "SOILW" too, not "VSOILM"
+      // ("0-0.1 m below ground | SOILW | Volumetric Soil Moisture
+      // Content"). HRRR doesn't publish any soil temperature/moisture
+      // field at all in its main surface product, so no override is
+      // added for it here - it stays empty either way. GEFS's pgrb2s
+      // product carries the same TSOIL/SOILW pair at the same 0-0.1 m
+      // below ground level as GFS, so it needs this same var override
+      // too.
       if ((l == LAYER_soilmoisture) && (
         DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GFS") ||
         DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEFS")
@@ -3856,9 +3785,9 @@ public class App extends PApplet {
       if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GLWU")) {
         // The 3 swell fields (now SWELL/SWPER/SWDIR after the rename
         // above) aren't at "surface" on GLWU like the rest of its wave
-        // fields - they're at "1 in sequence" (the first/dominant
-        // swell partition), confirmed live, 2026-12-06, same as every
-        // other NCEP WAVEWATCH III wave product (gfswave, gwes, akw).
+        // fields - they're at "1 in sequence" (the first/dominant swell
+        // partition), same as every other NCEP WAVEWATCH III wave
+        // product (gfswave, gwes, akw).
         if ((l == LAYER_swellwavesheight) || (l == LAYER_swellwaveperiod) || (l == LAYER_swellwavedirtrue)) {
           return_txt += "&lev_1_in_sequence=on";
         }
@@ -3886,47 +3815,40 @@ public class App extends PApplet {
           return_txt += "&lev_cloud_top=on";
         }
         // GFS's TSOIL/SOILW are at "0-0.1 m below ground" for the
-        // shallowest layer, not "surface" - confirmed live, 2026-12-06.
+        // shallowest layer, not "surface".
         else if ((l == LAYER_soiltemperature) || (l == LAYER_soilmoisture)) {
           return_txt += "&lev_0-0.1_m_below_ground=on";
         }
         else if (l == LAYER_meanpressure) {
           return_txt += "&lev_mean_sea_level=on";
         }
-        // HLCY (storm relative helicity) was falling through to the
-        // generic "surface" default below, but it isn't published at
-        // the surface on NOAA domains - confirmed live on HRRR,
-        // 2026-12-06 ("row 134: 3000-0 m above ground, row 135:
-        // 1000-0 m above ground"); this wires in the standard 0-3km
-        // layer, the one commonly used for storm-relative helicity.
+        // HLCY (storm relative helicity) isn't published at "surface"
+        // on NOAA domains ("row 134: 3000-0 m above ground, row 135:
+        // 1000-0 m above ground" on HRRR); this wires in the standard
+        // 0-3km layer, the one commonly used for storm-relative
+        // helicity.
         else if (l == LAYER_surfhelicity) {
           return_txt += "&lev_3000-0_m_above_ground=on";
         }
-        // Added 2026-12-08: ULWRF/USWRF (solaruplong/solarupshort)
-        // were falling through to the generic "surface" default below,
-        // which does exist for both on GFS, but the CMC-style
-        // "_NTAtm" default row these 2 layers carry means "top of
-        // atmosphere" specifically, not surface - confirmed both are
-        // genuinely published at "top of atmosphere" too (NCEP's own
-        // canonical level string for this, per wgrib2's set_lev
-        // reference table), so without this case the layer would
-        // silently fetch the wrong (surface) field instead.
+        // ULWRF/USWRF (solaruplong/solarupshort): the CMC-style "_NTAtm"
+        // default row these 2 layers carry means "top of atmosphere"
+        // specifically, not surface - both are genuinely published at
+        // "top of atmosphere" too (NCEP's own canonical level string for
+        // this, per wgrib2's set_lev reference table), so without this
+        // case the layer would silently fetch the wrong (surface) field
+        // instead.
         else if ((l == LAYER_solaruplong) || (l == LAYER_solarupshort)) {
           return_txt += "&lev_top_of_atmosphere=on";
         }
-        // Added 2026-12-08: 4LFTX (surflifted, the best 4-layer lifted
-        // index) was falling through to the generic "surface" default
-        // below, which doesn't exist for it on RAP/HRRR - confirmed
-        // live on both, 4LFTX is only published there at "180-0 mb
-        // above ground", never at plain "surface". Scoped to RAP/HRRR
-        // specifically (not every NOAA domain) after it broke GFS,
-        // 2026-12-08: GFS's own 4LFTX is published at plain "surface"
-        // (confirmed live on both f000 and f003), so the unscoped
-        // version of this case was sending GFS's genuinely-published
-        // field to a level it doesn't have there, turning a
-        // previously-working fetch into a 404. Left to fall through
-        // to the generic "surface" default below for every other
-        // NOAA domain, GFS included.
+        // 4LFTX (surflifted, the best 4-layer lifted index) is only
+        // published at "180-0 mb above ground" on RAP/HRRR, never at
+        // plain "surface". Scoped to RAP/HRRR specifically, not every
+        // NOAA domain: GFS's own 4LFTX IS published at plain "surface",
+        // so an unscoped version of this case would send GFS's
+        // genuinely-published field to a level it doesn't have there,
+        // turning a working fetch into a 404. Left to fall through to
+        // the generic "surface" default below for every other NOAA
+        // domain, GFS included.
         else if ((l == LAYER_surflifted) && (
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("RAP") ||
           DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("HRRR")
@@ -4548,14 +4470,10 @@ public class App extends PApplet {
     // e.g. CMC's GDPS/RDPS/HRDPS/GEPS/REPS: gridLa2 >= gridLa1) row 0 is
     // the south pole, so it needs flipping to put north at the top of
     // the PNG - the unconditional flip below. For a north-first grid
-    // (La1 the north pole, e.g. GFS/GEFS/IFS - confirmed live for IFS,
-    // 2026-12-08: La1=90/La2=-90) row 0 is already the north pole, so
-    // flipping it puts Antarctica at the top instead. Same gridLa1/
-    // gridLa2 sign check already used (and proven, via a GEFS debug
-    // run) by screenYToGridIy further down - this function's own flip
-    // was never updated to match when that was fixed, so it silently
-    // rendered every north-first grid upside down, confirmed live on
-    // IFS's own soil-moisture output, 2026-12-08.
+    // (La1 the north pole, e.g. GFS/GEFS/IFS: La1=90/La2=-90) row 0 is
+    // already the north pole, so flipping it puts Antarctica at the top
+    // instead. Same gridLa1/gridLa2 sign check used by screenYToGridIy
+    // further down.
     boolean flipRows = (gridLa2 >= gridLa1);
 
     for (int i = 0; i < gridNx * gridNy; i++) {
@@ -4724,34 +4642,23 @@ public class App extends PApplet {
   // windVectorsAreGridRelative() is true for the message these came from.
   //
   // Rather than deriving a separate analytic rotation-angle formula per
-  // projection (rotated lat-lon, polar stereographic and Lambert
-  // conformal each have their own), this reuses the grid's own
-  // already-implemented, already-validated getLonLat(ix,iy) coordinate
-  // transform: it takes one step in the +iy direction and measures
-  // the true compass bearing of that step with bearingBetween (the same
-  // helper already validated against destinationPoint for the ring1/
-  // ring2 dist_angle feature). That bearing is exactly the angle between
-  // the grid's local north (+y) axis and true north at this point, for
-  // any of the conformal projections this decoder supports - so one
-  // generic formula covers all of them, and naturally comes out at ~0 on
-  // a plain (unrotated) lat-lon grid, where no correction is needed.
+  // projection, this reuses the grid's own getLonLat(ix,iy) transform: it
+  // takes one step in the +iy direction and measures the true compass
+  // bearing of that step with bearingBetween. That bearing is exactly the
+  // angle between the grid's local north (+y) axis and true north at
+  // this point, for any conformal projection this decoder supports, and
+  // naturally comes out at ~0 on a plain (unrotated) lat-lon grid.
   //
-  // step is one full grid cell, not a sub-cell nudge - this is a finite
-  // difference, and all of this method's math (getLonLat, bearingBetween,
-  // sin_ang/cos_ang) runs in Java `float`. A much smaller step (this used
-  // to be 0.01) subtracts two nearly-identical lon/lat values with only
-  // `float`'s ~7 significant decimal digits to do it with, which for any
-  // of this decoder's real grid spacings (km-scale or coarser) loses most
-  // of the delta's precision to cancellation - confirmed by sweeping step
-  // from 0.0001 to 10 against this method's own output on real HRDPS
-  // UGRD/VGRD data, checked against CMC's own WDIR (the same fixtures
-  // WindVectorRotationRealDataTest uses): mean derived direction error
-  // fell from 27 degrees at step=0.0001, to 1.56 degrees at the old 0.01,
-  // to 0.14 degrees by step=1.0 - then stayed flat (0.143-0.144 degrees)
-  // all the way out to step=10, so 1.0 sits in the middle of a wide, safe
-  // plateau rather than at a sensitive optimum. Wind speed (sqrt(u^2+v^2),
-  // rotation-invariant) is unaffected either way; only direction depends
-  // on theta.
+  // step is one full grid cell, not a sub-cell nudge: all of this
+  // method's math runs in Java `float`, and a much smaller step (this
+  // used to be 0.01) subtracts two nearly-identical lon/lat values with
+  // only `float`'s ~7 significant digits, losing most of the delta's
+  // precision to cancellation at km-scale grid spacings. Sweeping step
+  // against real HRDPS UGRD/VGRD data checked against CMC's own WDIR
+  // (WindVectorRotationRealDataTest's fixtures) showed mean direction
+  // error falling from 27 degrees at step=0.0001 to 0.14 degrees by
+  // step=1.0, then flat out to step=10 - so 1.0 sits well inside a wide,
+  // safe plateau. Wind speed is rotation-invariant either way.
   float[] gridRelativeToEarthRelativeWind (float ix, float iy, float u_grid, float v_grid) {
     float step = 1.0f;
     float[] P0 = getLonLat(ix, iy);
@@ -5310,13 +5217,12 @@ public class App extends PApplet {
                     String grib2Link = getGrib2Link();
 
                     // If this (layer, level) is optional and already
-                    // hit DATA_OptionalGiveup consecutive misses on
-                    // an earlier forecast hour this run, don't even
-                    // attempt the network call - go straight to the
-                    // "skip" handling below. Required layers are
-                    // never given up on (DATA_optionalLayers[layerID]
-                    // guards this), so they always try. Added
-                    // 2026-12-06.
+                    // hit DATA_OptionalGiveup consecutive misses on an
+                    // earlier forecast hour this run, don't even attempt
+                    // the network call - go straight to the "skip"
+                    // handling below. Required layers are never given up
+                    // on (DATA_optionalLayers[layerID] guards this), so
+                    // they always try.
                     boolean alreadyGivenUp = DATA_optionalLayers[layerID] &&
                       (DATA_consecutiveFailures[layerID][levelID] >= DATA_OptionalGiveup);
 
@@ -5458,16 +5364,14 @@ public class App extends PApplet {
                           else if (DATA_allLevels[levelID] == LEVEL_surface) {
                             if (levtype.equals("sfc")) foundLevel = true;
                           }
-                          // IFS's pressure-level ("pl") fields, added
-                          // 2026-12-06 - confirmed live against the
-                          // real index for today's 00z run: 14 real
-                          // levels exist (10/50/100/150/200/250/300/
-                          // 400/500/600/700/850/925/1000 mb), not the
-                          // literal numbers in these bucket names
-                          // (there is no 650 or 450 mb level), so this
-                          // mirrors the same 850/700/500/250 mb
-                          // substitution already used for GFS/HRRR's
-                          // own same-named buckets.
+                          // IFS's pressure-level ("pl") fields: only 14
+                          // real levels exist (10/50/100/150/200/250/
+                          // 300/400/500/600/700/850/925/1000 mb), not the
+                          // literal numbers in these bucket names (there
+                          // is no 650 or 450 mb level), so this mirrors
+                          // the same 850/700/500/250 mb substitution
+                          // already used for GFS/HRRR's own same-named
+                          // buckets.
                           else if (DATA_allLevels[levelID] == LEVEL_ISBL_1000) {
                             if (levtype.equals("pl") && levelist.equals("1000")) foundLevel = true;
                           }
@@ -5754,9 +5658,7 @@ public class App extends PApplet {
                         // fetch/decode below in "if (!fetchFailed)" means
                         // the exception readGrib2Members used to throw on
                         // null/empty bytes no longer happens on its own,
-                        // so this now throws explicitly instead - added
-                        // 2026-12-06, fixing what would otherwise be a
-                        // silent-failure regression from that change.
+                        // so this throws explicitly instead.
                         String msg = "REQUIRED LAYER FAILED: " + what + " - aborting after " +
                           max(1, DATA_OptionalAttempt) + " attempt(s).";
                         printError(msg);
@@ -7402,20 +7304,17 @@ public class App extends PApplet {
       }
 
       // GEPS/REPS (ensemble products) don't compute surface flux or
-      // TOA-radiation diagnostics at hour 0 (the raw ensemble IC,
-      // before any model integration has elapsed to average over) -
-      // confirmed absent live on both, 2026-12-08 (GEPS: 84-file
-      // PT000H directory, no SHTFL/LHTFL; REPS: 71-file PT000H
-      // directory, no SHTFL/LHTFL/ULWRF). All first appear at PT003H
-      // (also confirmed live). The deterministic domains (GDPS/RDPS/
-      // HRDPS) DO publish real hour-0 data for SHTFL/LHTFL (confirmed
-      // live the same day; GDPS's own ULWRF_NTAtm is hourly too, see
-      // the PT000H/PT001H/PT002H checks above), so this is scoped to
-      // GEPS/REPS only, not a blanket CMC rule - a blanket rule would
-      // zero-fill real data on those 3 domains instead of fetching
-      // it. solaruplong is REPS-only here since GEPS doesn't request
-      // it at all (GEPS publishes no TOA-level radiation field,
-      // period - see its own per-layer override block above).
+      // TOA-radiation diagnostics at hour 0 (the raw ensemble IC, before
+      // any model integration has elapsed to average over) - all first
+      // appear at PT003H. The deterministic domains (GDPS/RDPS/HRDPS) DO
+      // publish real hour-0 data for SHTFL/LHTFL (GDPS's own
+      // ULWRF_NTAtm is hourly too, see the PT000H/PT001H/PT002H checks
+      // above), so this is scoped to GEPS/REPS only, not a blanket CMC
+      // rule - a blanket rule would zero-fill real data on those 3
+      // domains instead of fetching it. solaruplong is REPS-only here
+      // since GEPS doesn't request it at all (GEPS publishes no
+      // TOA-level radiation field, period - see its own per-layer
+      // override block above).
       if ((DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("GEPS")) ||
           (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01].equals("REPS"))) {
         if ((DATA_allLayers[layerID] == LAYER_surfsensibleheat) ||
@@ -7431,20 +7330,17 @@ public class App extends PApplet {
       }
     }
 
-    // Same pattern as the CMC block above, now confirmed on NOAA too -
-    // added 2026-12-08 after GEFS's own required-layer crash on
-    // cloudcover at f000 prompted a wider check. GFS's full pgrb2
-    // product at f000 (the analysis hour, before any forecast
-    // integration has elapsed to average a flux over) is missing
-    // DSWRF, DLWRF, SHTFL, LHTFL and ULWRF entirely - confirmed live
-    // against NCO's own f000 inventory page, 2026-12-08 - the same
+    // Same pattern as the CMC block above, now on NOAA too. GFS's full
+    // pgrb2 product at f000 (the analysis hour, before any forecast
+    // integration has elapsed to average a flux over) is missing DSWRF,
+    // DLWRF, SHTFL, LHTFL and ULWRF entirely - the same
     // "averaged/accumulated field absent at analysis time" shape as
-    // APCP (the pre-existing precipitation layer) and the CMC/GEPS/
-    // REPS cases above. Not scoped to one domain: this is a property
-    // of the field category on NOAA's output in general, not a single
+    // APCP (the pre-existing precipitation layer) and the CMC/GEPS/REPS
+    // cases above. Not scoped to one domain: this is a property of the
+    // field category on NOAA's output in general, not a single
     // product's quirk (unlike cloudcover below, which stays unfixed -
-    // see GEFS.txt). solarupshort (USWRF) is included even though
-    // GEFS itself never requests it (no TOA USWRF there at all, see
+    // see GEFS.txt). solarupshort (USWRF) is included even though GEFS
+    // itself never requests it (no TOA USWRF there at all, see
     // GEFS.txt) - GFS/HRRR do request it and share the same f000 gap.
     if (DATA_allDomains[Current_domainID][DOMAIN_PROPERTY02].equals("NOAA")) {
       if ((DATA_allLayers[layerID] == LAYER_solardownshort) ||
@@ -7822,10 +7718,8 @@ public class App extends PApplet {
       final int GridDEF_Lambert_SouthPoleLongitude = 78;
 
       // Grid Definition Template 3.10 (Mercator) - same offset convention
-      // as the blocks above (offset === spec octet number), confirmed
-      // against the WMO GRIB2 manual's own template table and
-      // cross-checked against the pre-existing (if previously unused for
-      // actual field parsing) "case 10: GridDEF_ScanningMode = 60" below.
+      // as the blocks above (offset === spec octet number), per the WMO
+      // GRIB2 manual's own template table.
       final int GridDEF_Mercator_LatitudeOfFirstGridPoint = 39;
       final int GridDEF_Mercator_LongitudeOfFirstGridPoint = 43;
       final int GridDEF_Mercator_ResolutionAndComponentFlags = 47;
@@ -11784,46 +11678,32 @@ public class App extends PApplet {
   //             model_id="..." run_time="..." [member="..."]>value</sample>
   //   </body>
   //
-  // snapped only ever appears on a dist_ring="0" sample, and only
-  // when the requested station landed within GRID_SNAP_EPSILON_KM of
-  // an actual grid vertex - the common case is its absence, meaning
-  // that sample's value is one of three things: the bilinear
-  // interpolation of the 4 vertices surrounding the request (an ordinary
-  // physical field); for a categorical field, e.g. a precipitation-type
-  // code table, whichever single one of those same 4 vertices is
-  // actually closest, since a code number has no meaningful "in-between"
-  // to interpolate (see isCategoricalParameter/buildNearestRing0SampleXML);
-  // or for a circular/angular field, e.g. wind direction, the circular
-  // mean of those same 4 vertices rather than their raw arithmetic mean,
-  // since 0 and 360 are the same heading (see
-  // isCircularDirectionParameter/Grib2Geodesy.bilinearCircularMeanDeg).
-  // None of the three sets snapped - that attribute means something more
-  // specific (the station itself landed on a vertex), not "this ring0
-  // happens to equal one vertex's raw value". See exportRunSamplesXML.
+  // snapped appears only on a dist_ring="0" sample, only when the
+  // requested station landed within GRID_SNAP_EPSILON_KM of an actual
+  // grid vertex. Otherwise that sample's value is the bilinear
+  // interpolation of the 4 surrounding vertices (ordinary fields); for a
+  // categorical field, whichever of those 4 is closest, since a code
+  // number has no in-between to interpolate (see
+  // isCategoricalParameter/buildNearestRing0SampleXML); or for a
+  // circular/angular field like wind direction, the circular mean of
+  // those 4 rather than their arithmetic mean, since 0 and 360 are the
+  // same heading (see isCircularDirectionParameter/
+  // Grib2Geodesy.bilinearCircularMeanDeg). See exportRunSamplesXML.
   //
-  // dist_angle is the opposite: present only on dist_ring="1"/"2"
-  // samples (never ring0, whose distance is ~0 - no bearing is
-  // meaningful there). It's the TRUE compass bearing (0-360,
+  // dist_angle is present only on dist_ring="1"/"2" samples (never
+  // ring0, whose distance is ~0). It's the TRUE compass bearing (0-360,
   // clockwise from north) from the requested station to where that
-  // sample's grid vertex actually landed - not whatever bearing a
-  // ring2 point may have been originally constructed at, and ring1
-  // has no "requested" bearing at all (it's either cardinal
-  // grid-neighbors or interpolation corners, see exportRunSamplesXML).
-  // Computed purely from lon/lat, so it's correct regardless of the
-  // source grid's own projection (lat/lon, polar-stereographic,
-  // Lambert, ...). See bearingBetween.
+  // sample's grid vertex actually landed, computed purely from lon/lat
+  // so it's correct regardless of the source grid's own projection. See
+  // bearingBetween.
   //
   // windspd/winddir (param category 2, numbers 1/0) are always
-  // earth-relative (speed and direction relative to true north) by
-  // construction - this decoder rotates grid-relative windU/windV into
-  // earth-relative components itself (see windVectorsAreGridRelative,
-  // gridRelativeToEarthRelativeWind) before computing windspd/winddir
-  // from them, rather than exporting raw grid-relative components for a
-  // downstream consumer to rotate - the downstream side has no access to
-  // the source grid's own projection metadata needed to do that
-  // correctly. The rotation is applied per decoded message based on
-  // Section 3's own "resolution and component flags" bit, never assumed
-  // from the model/domain name.
+  // earth-relative by construction - this decoder rotates grid-relative
+  // windU/windV into earth-relative components itself (see
+  // windVectorsAreGridRelative, gridRelativeToEarthRelativeWind) before
+  // computing windspd/winddir, based per-message on Section 3's own
+  // "resolution and component flags" bit, never assumed from the
+  // model/domain name.
   // ============================================================
 
   float Sample_StationLon = 0;
@@ -12181,13 +12061,10 @@ public class App extends PApplet {
 
   // Exports one requested station's samples - across every time/layer/
   // level/member currently loaded for this domain/run - into its own
-  // self-contained XML file (one file per model-run *per location*;
-  // see the AUTO_XML caller, which loops this once per
-  // stationAndNearbyPoints+= entry). The station's own name/lat/lon become
-  // the XML root's own name="..."/latitude="..."/longitude="..."
-  // attributes, so unlike the old shared-file convention, a station's
-  // identity no longer has to be inferred from a ring0 sample's own
-  // lon/lat.
+  // self-contained XML file (one file per model-run *per location*; see
+  // the AUTO_XML caller, which loops this once per
+  // stationAndNearbyPoints+= entry). The station's own name/lat/lon
+  // become the XML root's name/latitude/longitude attributes.
   //
   // Point count is fixed and small regardless of the requested km:
   // ring0 (1 point) always - either a grid vertex's raw value, if the
@@ -12203,15 +12080,11 @@ public class App extends PApplet {
   // ring0+ring1 (5 points).
   //
   // The three decisions below live in Grib2RingSelection - a separate,
-  // dependency-free file (see its own doc comment) - specifically so
-  // they're unit-testable without needing App's/Processing's own
-  // dependency graph. These are same-named/same-signature wrappers so
-  // exportRunSamplesXML's call site (and anything else in this class)
-  // is unchanged - see AppDelegatesToCodecTest, which spot-checks that
-  // these agree with Grib2RingSelection directly. This mirrors
-  // solarchvision_bim's own convert_LocalToUTC extraction in spirit:
-  // same logic, same call site, just pulled out of the method that
-  // used to inline it (and, here, out of App itself).
+  // dependency-free file - specifically so they're unit-testable without
+  // needing App's/Processing's own dependency graph. These are
+  // same-named/same-signature wrappers so exportRunSamplesXML's call
+  // site is unchanged - see AppDelegatesToCodecTest, which spot-checks
+  // that these agree with Grib2RingSelection directly.
   boolean wantsRing1 (float stationKm) {
     return Grib2RingSelection.wantsRing1(stationKm);
   }

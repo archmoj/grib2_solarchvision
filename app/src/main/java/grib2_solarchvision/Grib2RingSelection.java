@@ -2,13 +2,9 @@ package grib2_solarchvision;
 
 /**
  * The KM semantics behind one stationAndNearbyPoints+=KM,LAT,LON[,NAME]
- * entry - pulled out of App.exportRunSamplesXML (see App.java's own
- * comment just above that method) into their own small file with **no
- * Processing/Guava/etc. imports**, same reasoning as Grib2NumericCodec's
- * own doc comment: these were already pure, but lived inside a file whose
- * whole dependency graph is needed just to compile it, which rules out an
- * offline/sandboxed test run even though these three functions need none
- * of that.
+ * entry - pulled out of App.exportRunSamplesXML into their own small
+ * file with **no Processing/Guava/etc. imports**, same reasoning as
+ * Grib2NumericCodec's own doc comment.
  *
  *   km == 0             -> ring0 only   (1 point)
  *   km == -1             -> ring0+ring1 (5 points), never ring2 - the one

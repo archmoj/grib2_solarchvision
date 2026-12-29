@@ -1,33 +1,25 @@
 package grib2_solarchvision;
 
 // Dependency-free (no Processing/Guava/Unidata imports - see
-// Grib2NumericCodec's own doc comment for why that matters).
-//
-// Pulled out of App.java's getLonLat(ix,iy) / getIxIy(lon,lat), the
-// forward/inverse coordinate transforms for all 5 map projections this
-// decoder supports (plain lat/lon, rotated lat/lon, Mercator, polar
-// stereographic, Lambert conformal - GRIB2 Template 3.0/3.1/3.10/3.20/
-// 3.30's own projection codes 0/1/10/20/30). These run for literally
-// every rendered pixel and
-// every XML point-sample lookup, but had zero direct test coverage before
-// this extraction - only ever exercised indirectly, and only for
-// whichever one projection type happened to be loaded in a given manual
-// run or CI smoke-test domain.
+// Grib2NumericCodec's own doc comment for why that matters). Pulled out
+// of App.java's getLonLat(ix,iy) / getIxIy(lon,lat), the forward/inverse
+// coordinate transforms for all 5 map projections this decoder supports
+// (plain lat/lon, rotated lat/lon, Mercator, polar stereographic, Lambert
+// conformal - GRIB2 Template 3.0/3.1/3.10/3.20/3.30's own projection
+// codes 0/1/10/20/30). These run for every rendered pixel and every XML
+// point-sample lookup.
 //
 // GridConfig bundles the ~18 grid-definition instance fields both
-// directions read (gridTypeOfProjection, gridLa1/Lo1/La2/Lo2, gridNx/Ny,
-// gridSouthLon/SouthLat/Rotation, gridLaD/LoV/Dx/Dy, gridScanX/ScanY/PCF,
-// gridFirstLatIn/SecondLatIn) - same names as App.java's own fields,
-// deliberately, so there's no ambiguity translating between them (see
-// App's own getLonLat/getIxIy delegating wrappers).
+// directions read - same field names as App.java's own, deliberately, so
+// there's no ambiguity translating between them (see App's own
+// getLonLat/getIxIy delegating wrappers).
 //
 // Each branch below is a mechanical, order-preserving translation of the
 // original App.java code: this.gridXxx -> config.gridXxx, the trig/math
-// helpers -> their Grib2Geodesy/Math equivalents (same translation
-// already used and verified for Grib2Geodesy and Grib2NumericCodec's
-// IEEE32), nothing reordered or simplified - floating point arithmetic
-// isn't associative, so even an algebraically-equivalent rewrite could
-// produce a different result in the last bit.
+// helpers -> their Grib2Geodesy/Math equivalents, nothing reordered or
+// simplified - floating point arithmetic isn't associative, so even an
+// algebraically-equivalent rewrite could produce a different result in
+// the last bit.
 final class Grib2Projection {
 
   private Grib2Projection () {}
@@ -166,14 +158,9 @@ final class Grib2Projection {
       lat = asin(z);
       lon = atan2(y, x);
 
-      // atan2 already returns a value in (-180,180], so this -180..180
-      // fold is a no-op here in practice, not new correction - it
-      // replaces an earlier version of this branch that instead folded
-      // into a window around lon1/lon2 (this grid's own native-ish
-      // range), which disagreed with every other projection's -180..180
-      // convention below. See mercator_getLonLat_matchesEccodesDecodedGeography_gridA
-      // in Grib2ProjectionTest.java for why -180..180 is this project's
-      // chosen convention.
+      // atan2 already returns a value in (-180,180], so this fold is a
+      // no-op in practice - kept for the -180..180 convention every other
+      // projection here uses.
       lon = (lon + 360) % 360;
       if (lon > 180) lon -= 360;
     }
@@ -183,33 +170,26 @@ final class Grib2Projection {
       // Spherical Mercator (Template 3.10), Orientation = 0 only (grid i
       // axis running due east-west - see GridConfig's own doc comment and
       // App.java's Mercator parse branch for the scope note). Ported
-      // mechanically from grib2class.js's own _toMercator, itself derived
-      // from the GRIB2 manual's Template 3.10 definition. Reuses the same
-      // isometric-latitude tan(45 + 0.5*lat) term Lambert Conformal's own
-      // rho calculations above use, and the GRIB2_SPHERE_RADIUS_KM sphere
-      // radius every other projection here already uses.
+      // mechanically from grib2class.js's own _toMercator.
       //
       // Deliberately does NOT use gridDx/gridDy or gridScanX/gridScanY,
       // unlike every other projection above - the per-step size is
       // instead derived from (gridLa1,gridLo1) and (gridLa2,gridLo2), the
-      // first and last grid points, the same way LATITUDE_LONGITUDE above
-      // already derives its own step from lon2-lon1/lat2-lat1, rather
-      // than from Dx/Dy plus a ScanX/ScanY-based sign flip (the
-      // convention POLAR_STEREOGRAPHIC/LAMBERT_CONFORMAL use). An earlier
-      // version of this branch did copy that ScanX/ScanY convention over
-      // by analogy - checked against REFS-HI's own real grid parameters
-      // (gridLa1=18.072699, gridLo1=198.474999, gridLa2=23.087799,
-      // gridLo2=206.13099, gridNx=321, gridNy=225, gridLaD=20,
-      // gridDx=gridDy=2.5km, gridScanX=1, gridScanY=0 - see
-      // mercator_getLonLat_realRefsHiGridParameters in
-      // Grib2ProjectionTest), that put point (160,112) at (-157.697,
-      // 15.508) - 5.09 degrees of LATITUDE off the real, independently-
-      // known answer near Hawaii (-157.696986, 20.600893). Deriving the
-      // step from gridLa2/gridLo2 directly instead - no ScanX/ScanY
-      // guesswork needed - reproduces that real value to ~2e-6 degrees,
-      // and still matches every eccodes-synthesized grid this was also
-      // checked against (mathematically equivalent to the old formula's
-      // un-flipped case, which is what those synthetic grids all used).
+      // first and last grid points, the way LATITUDE_LONGITUDE above
+      // derives its own step from lon2-lon1/lat2-lat1, rather than from
+      // Dx/Dy plus a ScanX/ScanY-based sign flip (the convention
+      // POLAR_STEREOGRAPHIC/LAMBERT_CONFORMAL use). That ScanX/ScanY
+      // convention was tried here too and found WRONG: checked against
+      // real REFS-HI grid parameters (gridLa1=18.072699,
+      // gridLo1=198.474999, gridLa2=23.087799, gridLo2=206.13099,
+      // gridNx=321, gridNy=225, gridLaD=20, gridDx=gridDy=2.5km,
+      // gridScanX=1, gridScanY=0), that version put point (160,112) at
+      // (-157.697, 15.508) - 5.09 degrees of LATITUDE off from the real,
+      // independently-known answer near Hawaii (-157.696986, 20.600893).
+      // Deriving the step from gridLa2/gridLo2 directly instead - no
+      // ScanX/ScanY guesswork needed - reproduces that real value to
+      // ~2e-6 degrees, and still matches every eccodes-synthesized grid
+      // this was also checked against.
       float Lat1 = g.gridLa1;
       float Lon1 = g.gridLo1;
       float Lat2 = g.gridLa2;
@@ -536,39 +516,18 @@ final class Grib2Projection {
       float startx = rho_ooo * sin(theta_ooo);
       float starty = rho_ref - rho_ooo * cos(theta_ooo);
 
-      // RESOLVED, not a bug (an earlier pass through this file flagged
-      // this exact line as a latent bug, matching the original App.java
-      // author's own suspicious "// <<<<<<<<<<" comment on it, and left
-      // a disabled round-trip test documenting the failure - see git
-      // history/Grib2ProjectionTest's own old comment for that writeup.
-      // That finding was wrong: it was a convention bug in the test's
-      // own synthetic parameters, not in this line.
-      //
-      // This line maps an arbitrary caller-supplied lon (always
-      // -180..180 at every real call site - city coordinates, a mouse
-      // click's geographic position, a station's lon/lat) into the same
-      // frame getLonLat's own internal theta math uses, which is
-      // anchored to LonV. For any lon already in [-180,180), the whole
-      // expression is arithmetically identical to plain "lon + 360" (the
-      // "% 360" never actually wraps anything, since lon+180 is already
-      // in [0,360) - this is in effect dead code wearing a modulo), so
-      // what actually matters is that LonV (and La1/Lo1) are GRIB2's own
-      // native 0-360 convention, never -180..180: confirmed with real
-      // HRRR grid parameters (La1=21.138124, Lo1=237.28047, LoV=262.5,
-      // straight from a live GRIB2 Section 3, Lambert conformal,
-      // 2026-12-07) round-tripping to within 1e-4 grid cells across the
-      // whole domain, including both corners and mid-grid points - this
-      // is exactly what currentGridConfig() always feeds this function
-      // in production (its La1/Lo1/LoV come straight from the decoder's
-      // own raw GRIB2 fields, never renormalized to -180..180), so real
-      // decoded output was never actually wrong. The disabled test used
-      // Lo1=-122.7f (hand-picked "plausible" -180..180 value) while
-      // holding LoV in the same -180..180 form - swapping Lo1 alone to
-      // its 0-360 equivalent (237.3f) with LoV left unchanged turns a
-      // ~2300-grid-cell-off failure into a sub-0.001-cell pass, and
-      // feeding La1/Lo1/LoV *consistently* in -180..180 (both negative)
-      // still fails - it's specifically the 0-360 convention this
-      // formula needs, not just internal consistency between the two.
+      // Maps an arbitrary caller-supplied lon (always -180..180 at every
+      // real call site) into the same frame getLonLat's own internal
+      // theta math uses, anchored to LonV. For any lon already in
+      // [-180,180), the whole expression is arithmetically identical to
+      // plain "lon + 360" - what actually matters is that LonV (and
+      // La1/Lo1) are GRIB2's own native 0-360 convention, never
+      // -180..180: this is exactly what currentGridConfig() always feeds
+      // this function in production, confirmed round-tripping to within
+      // 1e-4 grid cells against real HRRR grid parameters
+      // (La1=21.138124, Lo1=237.28047, LoV=262.5). Feeding La1/Lo1/LoV
+      // consistently in -180..180 form instead does NOT work - it's
+      // specifically the 0-360 convention this formula needs.
       lon = (lon + 180) % 360 + 180;
 
       float theta_new = n * (lon - LonV);

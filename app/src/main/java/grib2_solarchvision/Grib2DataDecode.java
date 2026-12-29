@@ -1,16 +1,12 @@
 package grib2_solarchvision;
 
 // Dependency-free (no Processing/Guava/Unidata imports - see
-// Grib2NumericCodec's own doc comment for why that matters).
-//
-// Pulled out of GRIB2CLASS's data-decode loops in App.java (4 call sites:
-// the plain, JPEG2000, PNG and CCSDS decode paths), which all compute the
-// same thing - a raw packed integer turned into a real value via GRIB2's
+// Grib2NumericCodec's own doc comment for why that matters). Pulled out
+// of GRIB2CLASS's data-decode loops in App.java (4 call sites: the plain,
+// JPEG2000, PNG and CCSDS decode paths), which all compute the same
+// thing - a raw packed integer turned into a real value via GRIB2's
 // standard "Y = (X * 2^E + R) / 10^D" formula (E = BinaryScaleFactor,
-// D = DecimalScaleFactor, R = ReferenceValue) - but previously had zero
-// direct test coverage: this is the actual numeric heart of GRIB2 decoding,
-// and before this extraction it was only reachable indirectly, through a
-// full Grib2DecodeTest run against a real GRIB2 message.
+// D = DecimalScaleFactor, R = ReferenceValue).
 final class Grib2DataDecode {
 
   private Grib2DataDecode () {}
@@ -31,13 +27,10 @@ final class Grib2DataDecode {
   // Y = (X * 2^E + R) / 10^D. The long overload covers the PNG/CCSDS call
   // sites (int/long packed values, which widen to long implicitly); the
   // float overload is needed separately because the plain (non-JPEG2000)
-  // decode path's own "data" array is float[] (not int[]) - float to long
-  // is a narrowing conversion in Java, so it does NOT implicitly widen
-  // the other way, and passing it through the long overload would be a
-  // compile error (caught by the real Gradle build in this repo, since
-  // Processing's own PApplet/Guava/Unidata types aren't available to
-  // compile App.java in this sandbox - see test/README.md's "No network
-  // access right now" section).
+  // decode path's own "data" array is float[] - float to long is a
+  // narrowing conversion in Java, so it does not implicitly widen the
+  // other way, and passing it through the long overload would be a
+  // compile error.
   static float decodeValue (long rawValue, float BB, float DD, float RR) {
     return ((rawValue * BB) + RR) / DD;
   }

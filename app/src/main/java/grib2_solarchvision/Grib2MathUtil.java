@@ -1,22 +1,15 @@
 package grib2_solarchvision;
 
 // Dependency-free (no Processing/Guava/Unidata imports - see
-// Grib2NumericCodec's own doc comment for why that matters).
-//
-// Pulled out of App.java's roundTo and isInside - two small, already-pure
-// utility methods (Processing's floor()/ceil() are thin float wrappers
-// over java.lang.Math, same translation already used elsewhere) that had
-// no direct tests before this extraction.
+// Grib2NumericCodec's own doc comment for why that matters). Pulled out
+// of App.java's roundTo/isInside, two small pure utility methods.
 final class Grib2MathUtil {
 
   private Grib2MathUtil () {}
 
   // Rounds a to the nearest multiple of b, ties going to the higher
-  // multiple (the ">" comparison below never fires exactly at the
-  // midpoint for a genuine tie in exact arithmetic, but float rounding
-  // of the halfway point can land either way - see
-  // roundTo_exactTie_roundsUp in Grib2MathUtilTest for the documented
-  // behavior at a clean tie).
+  // multiple - see roundTo_exactTie_roundsUp in Grib2MathUtilTest for
+  // the documented behavior at a clean tie.
   static float roundTo (float a, float b) {
     float a_floor = ((float) Math.floor(a / (1.0f * b))) * b;
     float a_ceil = ((float) Math.ceil(a / (1.0f * b))) * b;
