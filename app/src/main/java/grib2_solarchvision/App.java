@@ -4602,7 +4602,13 @@ public class App extends PApplet {
   }
 
   float[] getLonLat (float ix , float iy) {
-    return Grib2Projection.getLonLat(ix, iy, currentGridConfig());
+    // Grib2Projection stays double (App-facing, extracted purely for
+    // reuse/testability, not part of the decode path GRIB2CLASS itself
+    // calls - see Grib2Projection's own 2026-12 header note), so its
+    // double[] result needs explicit narrowing here: App's own callers
+    // (rendering, XML sampling) all still work in float.
+    double[] result = Grib2Projection.getLonLat(ix, iy, currentGridConfig());
+    return new float[] { (float) result[0], (float) result[1] };
   }
 
   // true when Section 3's "Resolution and component flags" byte for the
@@ -4636,11 +4642,13 @@ public class App extends PApplet {
   // same-named/same-signature instance method so every existing call
   // site is unchanged.
   float[] gridRelativeToEarthRelativeWind (float ix, float iy, float u_grid, float v_grid) {
-    return Grib2WindDerive.gridRelativeToEarthRelativeWind(currentGridConfig(), ix, iy, u_grid, v_grid);
+    double[] result = Grib2WindDerive.gridRelativeToEarthRelativeWind(currentGridConfig(), ix, iy, u_grid, v_grid);
+    return new float[] { (float) result[0], (float) result[1] };
   }
 
   float[] getIxIy (float lon, float lat) {
-    return Grib2Projection.getIxIy(lon, lat, currentGridConfig());
+    double[] result = Grib2Projection.getIxIy(lon, lat, currentGridConfig());
+    return new float[] { (float) result[0], (float) result[1] };
   }
 
   // Debug-viewport-only screen<->grid-row helpers (used only by the local
@@ -4675,42 +4683,43 @@ public class App extends PApplet {
   }
 
   // TRIG - see Grib2Geodesy, a separate, dependency-free file that
-  // actually implements these now. Kept as same-named/same-signature
-  // instance methods here so every existing call site (there are dozens,
-  // across solar-position, map-projection and wind-rotation code) is
-  // unchanged - see AppDelegatesToCodecTest.
+  // actually implements these now (double since 2026-12 - see its own
+  // header note). Kept as same-named/same-signature instance methods
+  // here, narrowing back to float at each one, so every existing call
+  // site (there are dozens, across solar-position, map-projection and
+  // wind-rotation code) is unchanged - see AppDelegatesToCodecTest.
   float asin_ang (float a) {
-    return Grib2Geodesy.asinAng(a);
+    return (float) Grib2Geodesy.asinAng(a);
   }
 
   float acos_ang (float a) {
-    return Grib2Geodesy.acosAng(a);
+    return (float) Grib2Geodesy.acosAng(a);
   }
 
   float atan_ang (float a) {
-    return Grib2Geodesy.atanAng(a);
+    return (float) Grib2Geodesy.atanAng(a);
   }
 
   float atan2_ang (float a, float b) {
-    return Grib2Geodesy.atan2Ang(a, b);
+    return (float) Grib2Geodesy.atan2Ang(a, b);
   }
 
   float sin_ang (float a) {
-    return Grib2Geodesy.sinAng(a);
+    return (float) Grib2Geodesy.sinAng(a);
   }
 
   float cos_ang (float a) {
-    return Grib2Geodesy.cosAng(a);
+    return (float) Grib2Geodesy.cosAng(a);
   }
 
   float tan_ang (float a) {
-    return Grib2Geodesy.tanAng(a);
+    return (float) Grib2Geodesy.tanAng(a);
   }
 
   // MATH UTIL - see Grib2MathUtil, a separate, dependency-free file that
-  // actually implements this now.
+  // actually implements this now (double since 2026-12).
   float roundTo (float a, float b) {
-    return Grib2MathUtil.roundTo(a, b);
+    return (float) Grib2MathUtil.roundTo(a, b);
   }
 
   String STRING_undefined = "N/A";
@@ -4989,7 +4998,7 @@ public class App extends PApplet {
   // actually implements this now (same delegation pattern as the trig
   // helpers above).
   float dist_lon_lat (double lon1, double lat1, double lon2, double lat2) {
-    return Grib2Geodesy.distLonLat(lon1, lat1, lon2, lat2);
+    return (float) Grib2Geodesy.distLonLat(lon1, lat1, lon2, lat2);
   }
 
   int LOCATIONS_NUMBER = 0;
@@ -7673,7 +7682,8 @@ public class App extends PApplet {
   // placed at the actual requested km distance - independent of grid
   // spacing or projection, unlike ring1 (grid-index neighbors).
   float[] destinationPoint (float lon1, float lat1, float bearingDeg, float distanceKm) {
-    return Grib2Geodesy.destinationPoint(lon1, lat1, bearingDeg, distanceKm);
+    double[] result = Grib2Geodesy.destinationPoint(lon1, lat1, bearingDeg, distanceKm);
+    return new float[] { (float) result[0], (float) result[1] };
   }
 
   // Forward azimuth (compass bearing, 0-360 clockwise from true north)
@@ -7687,7 +7697,7 @@ public class App extends PApplet {
   // already reporting the true distance to that same landed vertex.
   // Never computed for ring0 - see buildSampleXML/buildInterpolatedSampleXML.
   float bearingBetween (float lon1, float lat1, float lon2, float lat2) {
-    return Grib2Geodesy.bearingBetween(lon1, lat1, lon2, lat2);
+    return (float) Grib2Geodesy.bearingBetween(lon1, lat1, lon2, lat2);
   }
 
   // Samples one grid point's already-decoded, already-unit-converted
@@ -7811,7 +7821,7 @@ public class App extends PApplet {
         is_undefined_FLOAT(v01) || is_undefined_FLOAT(v11)) return null;
 
     float value = circular ?
-      Grib2Geodesy.bilinearCircularMeanDeg(v00, v10, v01, v11, fracX, fracY) :
+      (float) Grib2Geodesy.bilinearCircularMeanDeg(v00, v10, v01, v11, fracX, fracY) :
       (v00 * (1 - fracX) * (1 - fracY) +
        v10 * fracX       * (1 - fracY) +
        v01 * (1 - fracX) * fracY +

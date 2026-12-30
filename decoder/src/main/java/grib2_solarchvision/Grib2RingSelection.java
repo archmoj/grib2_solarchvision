@@ -20,6 +20,11 @@ package grib2_solarchvision;
  * here, so exportRunSamplesXML's call site is unchanged - see
  * AppDelegatesToCodecTest, which spot-checks App's wrappers agree with
  * this class.
+ *
+ * 2026-12: converted from float to double, alongside Grib2Geodesy/
+ * Grib2Projection/Grib2MathUtil - all pure App-facing math with zero
+ * GRIB2CLASS callers. App.java itself stays on float, narrowing
+ * explicitly at its wantsRing1/wantsRing2/ringPointCount call sites.
  */
 final class Grib2RingSelection {
 
@@ -28,7 +33,7 @@ final class Grib2RingSelection {
   // ring1 is included whenever km > 0 OR km == -1 (the "ring1, never
   // ring2" sentinel) - it only needs the grid's own adjacency, not the
   // requested km itself.
-  static boolean wantsRing1 (float stationKm) {
+  static boolean wantsRing1 (double stationKm) {
     return (stationKm > 0) || (stationKm == -1);
   }
 
@@ -36,7 +41,7 @@ final class Grib2RingSelection {
   // for km == -1, and never for an ensemble domain regardless of km
   // (each ring2 point there already costs ~DATA_numMembers samples, so
   // ensemble domains stay capped at ring0+ring1).
-  static boolean wantsRing2 (float stationKm, boolean isEnsemble) {
+  static boolean wantsRing2 (double stationKm, boolean isEnsemble) {
     return (stationKm > 0) && !isEnsemble;
   }
 
@@ -45,7 +50,7 @@ final class Grib2RingSelection {
   // or 13. Composed from the same two decisions exportRunSamplesXML
   // itself gates on, so it can't drift out of sync with the real export
   // path.
-  static int ringPointCount (float stationKm, boolean isEnsemble) {
+  static int ringPointCount (double stationKm, boolean isEnsemble) {
     int count = 1; // ring0
     if (wantsRing1(stationKm)) count += 4;
     if (wantsRing2(stationKm, isEnsemble)) count += 8;

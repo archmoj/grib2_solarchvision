@@ -23,12 +23,16 @@ package grib2_solarchvision;
 // the same Flag_BitNumbers string windDerive.js reads) can pass
 // grid.Flag_BitNumbers straight through.
 //
-// Kept at float, not the double precision GRIB2CLASS's own decode-path
-// fields now use (see Grib2NumericCodec/Grib2DataDecode's header
-// comments): like Grib2Projection/Grib2Geodesy/Grib2MathUtil/
-// Grib2RingSelection, this has zero GRIB2CLASS callers and is purely an
-// App-facing rendering/derivation concern, not part of the decode path
-// itself.
+// 2026-12: converted from float to double, same pass as Grib2Geodesy/
+// Grib2Projection/Grib2MathUtil/Grib2RingSelection - this file's own
+// rotation math runs straight through Grib2Projection.getLonLat and
+// Grib2Geodesy.bearingBetween/sinAng/cosAng/atan2Ang, so leaving this
+// file on float while those went to double would have bought nothing:
+// the double inputs would just have been narrowed into float calls and
+// widened back out, with the actual trig still computed in float
+// internally. App.java itself stays on float (Processing/PApplet still
+// needs float for rendering), narrowing explicitly at its
+// windVectorsAreGridRelative/gridRelativeToEarthRelativeWind call sites.
 final class Grib2WindDerive {
 
   private Grib2WindDerive () {}
@@ -61,27 +65,30 @@ final class Grib2WindDerive {
   // this decoder supports, and naturally comes out at ~0 on a plain
   // (unrotated) lat-lon grid.
   //
-  // step is one full grid cell, not grib2class.js's 0.01 sub-cell
-  // nudge: this runs in Java `float`, and a much smaller step subtracts
-  // two nearly-identical lon/lat values with only `float`'s ~7
-  // significant digits, losing most of the delta's precision to
-  // cancellation at km-scale grid spacings. Sweeping step against real
-  // HRDPS UGRD/VGRD data checked against CMC's own WDIR
-  // (WindVectorRotationRealDataTest's fixtures) showed mean direction
-  // error falling from 27 degrees at step=0.0001 to 0.14 degrees by
-  // step=1.0, then flat out to step=10 - so 1.0 sits well inside a
-  // wide, safe plateau. Wind speed is rotation-invariant either way.
-  static float[] gridRelativeToEarthRelativeWind (Grib2Projection.GridConfig gridConfig, float ix, float iy, float uGrid, float vGrid) {
-    float step = 1.0f;
-    float[] p0 = Grib2Projection.getLonLat(ix, iy, gridConfig);
-    float[] p1 = Grib2Projection.getLonLat(ix, iy + step, gridConfig);
+  // step was tuned to 1.0 (one full grid cell, not grib2class.js's 0.01
+  // sub-cell nudge) back when this ran in Java `float`, where a much
+  // smaller step subtracted two nearly-identical lon/lat values with
+  // only `float`'s ~7 significant digits, losing most of the delta's
+  // precision to cancellation at km-scale grid spacings (see
+  // WindVectorRotationRealDataTest's own step-sweep finding: mean
+  // direction error fell from 27 degrees at step=0.0001 to 0.14 degrees
+  // by step=1.0, then flat out to step=10). Now that this runs in
+  // `double`, a much smaller step would no longer lose meaningful
+  // precision to cancellation - but step is kept at 1.0 regardless,
+  // since WindVectorRotationRealDataTest already measured that whole
+  // plateau as equally accurate, and changing a tuned, test-verified
+  // constant for no accuracy gain would only add risk.
+  static double[] gridRelativeToEarthRelativeWind (Grib2Projection.GridConfig gridConfig, double ix, double iy, double uGrid, double vGrid) {
+    double step = 1.0;
+    double[] p0 = Grib2Projection.getLonLat(ix, iy, gridConfig);
+    double[] p1 = Grib2Projection.getLonLat(ix, iy + step, gridConfig);
 
-    float theta = Grib2Geodesy.bearingBetween(p0[0], p0[1], p1[0], p1[1]);
+    double theta = Grib2Geodesy.bearingBetween(p0[0], p0[1], p1[0], p1[1]);
 
-    float uEarth =  uGrid * Grib2Geodesy.cosAng(theta) + vGrid * Grib2Geodesy.sinAng(theta);
-    float vEarth = -uGrid * Grib2Geodesy.sinAng(theta) + vGrid * Grib2Geodesy.cosAng(theta);
+    double uEarth =  uGrid * Grib2Geodesy.cosAng(theta) + vGrid * Grib2Geodesy.sinAng(theta);
+    double vEarth = -uGrid * Grib2Geodesy.sinAng(theta) + vGrid * Grib2Geodesy.cosAng(theta);
 
-    return new float[] { uEarth, vEarth };
+    return new double[] { uEarth, vEarth };
   }
 
   // Returns {speed, direction}: speed in the input's own units (m/s for
@@ -96,16 +103,16 @@ final class Grib2WindDerive {
   // module exposes the same API surface grib2class.js does, with its
   // own direct unit coverage of the "blowing from" convention
   // independent of App's loop (see Grib2WindDeriveTest).
-  static float[] deriveWindSpeedDirection (Grib2Projection.GridConfig gridConfig, String flagBits, float ix, float iy, float u, float v) {
+  static double[] deriveWindSpeedDirection (Grib2Projection.GridConfig gridConfig, String flagBits, double ix, double iy, double u, double v) {
     if (windVectorsAreGridRelative(flagBits)) {
-      float[] earthWind = gridRelativeToEarthRelativeWind(gridConfig, ix, iy, u, v);
+      double[] earthWind = gridRelativeToEarthRelativeWind(gridConfig, ix, iy, u, v);
       u = earthWind[0];
       v = earthWind[1];
     }
 
-    float speed = (float) Math.sqrt((double) u * u + (double) v * v);
-    float direction = (Grib2Geodesy.atan2Ang(-u, -v) + 360) % 360;
+    double speed = Math.sqrt(u * u + v * v);
+    double direction = (Grib2Geodesy.atan2Ang(-u, -v) + 360) % 360;
 
-    return new float[] { speed, direction };
+    return new double[] { speed, direction };
   }
 }

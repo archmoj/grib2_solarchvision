@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class Grib2WindDeriveTest {
 
-  private static final float EPS = 1e-4f;
+  private static final double EPS = 1e-4;
 
   // ---------------------------------------------------------------
   // windVectorsAreGridRelative(): reads bit 4 of the 8-character
@@ -69,9 +69,9 @@ class Grib2WindDeriveTest {
 
   @Test
   void gridRelativeToEarthRelativeWind_plainLatLonGrid_isNoOp () {
-    float[] result = Grib2WindDerive.gridRelativeToEarthRelativeWind(plainLatLonGrid(), 45, 45, 3, 4);
-    assertEquals(3f, result[0], EPS, "u unchanged");
-    assertEquals(4f, result[1], EPS, "v unchanged");
+    double[] result = Grib2WindDerive.gridRelativeToEarthRelativeWind(plainLatLonGrid(), 45, 45, 3, 4);
+    assertEquals(3.0, result[0], EPS, "u unchanged");
+    assertEquals(4.0, result[1], EPS, "v unchanged");
   }
 
   // theta=90 (the grid's local +y axis points true east): grid-relative
@@ -81,45 +81,42 @@ class Grib2WindDeriveTest {
   // picks, for the same reason (avoids hand-reasoning handedness).
   @Test
   void rotateByBearing_90Degrees_localNorthBecomesEarthEast () {
-    float[] result = rotateByBearing(90f, 0f, 1f);
-    assertEquals(1f, result[0], EPS, "rotates to eastward u");
-    assertEquals(0f, result[1], EPS, "rotates to zero v");
+    double[] result = rotateByBearing(90, 0, 1);
+    assertEquals(1.0, result[0], EPS, "rotates to eastward u");
+    assertEquals(0.0, result[1], EPS, "rotates to zero v");
   }
 
   @Test
   void rotateByBearing_0Degrees_isNoOp () {
-    float[] result = rotateByBearing(0f, 3f, 4f);
-    assertEquals(3f, result[0], EPS);
-    assertEquals(4f, result[1], EPS);
+    double[] result = rotateByBearing(0, 3, 4);
+    assertEquals(3.0, result[0], EPS);
+    assertEquals(4.0, result[1], EPS);
   }
 
   @Test
   void rotateByBearing_180Degrees_flipsBothComponents () {
-    float[] result = rotateByBearing(180f, 1f, 0f);
-    assertEquals(-1f, result[0], EPS);
-    assertEquals(0f, result[1], EPS);
+    double[] result = rotateByBearing(180, 1, 0);
+    assertEquals(-1.0, result[0], EPS);
+    assertEquals(0.0, result[1], EPS);
   }
 
   @Test
   void rotateByBearing_270Degrees_localNorthBecomesEarthWest () {
-    float[] result = rotateByBearing(270f, 0f, 1f);
-    assertEquals(-1f, result[0], EPS);
-    assertEquals(0f, result[1], EPS);
+    double[] result = rotateByBearing(270, 0, 1);
+    assertEquals(-1.0, result[0], EPS);
+    assertEquals(0.0, result[1], EPS);
   }
 
   // gridRelativeToEarthRelativeWind() always measures its own bearing
   // from getLonLat(); to check the rotation formula at a specific
   // bearing directly (as the 90/180/270-degree cases above do) this
-  // builds a polar-stereographic grid config whose rotation parameter
-  // alone controls the local-north bearing at a fixed point, confirmed
-  // against Grib2ProjectionTest's own polar-stereographic cases.
-  // Simpler: reuse the same formula gridRelativeToEarthRelativeWind()
-  // itself applies, verified once here as its own unit under test
-  // rather than re-derived per case above.
-  private static float[] rotateByBearing (float theta, float uGrid, float vGrid) {
-    float uEarth =  uGrid * Grib2Geodesy.cosAng(theta) + vGrid * Grib2Geodesy.sinAng(theta);
-    float vEarth = -uGrid * Grib2Geodesy.sinAng(theta) + vGrid * Grib2Geodesy.cosAng(theta);
-    return new float[] { uEarth, vEarth };
+  // applies the same formula gridRelativeToEarthRelativeWind() itself
+  // uses, verified once here as its own unit under test rather than
+  // re-derived per case above.
+  private static double[] rotateByBearing (double theta, double uGrid, double vGrid) {
+    double uEarth =  uGrid * Grib2Geodesy.cosAng(theta) + vGrid * Grib2Geodesy.sinAng(theta);
+    double vEarth = -uGrid * Grib2Geodesy.sinAng(theta) + vGrid * Grib2Geodesy.cosAng(theta);
+    return new double[] { uEarth, vEarth };
   }
 
   // ---------------------------------------------------------------
@@ -146,22 +143,22 @@ class Grib2WindDeriveTest {
     );
     // u=0 (east), v=5 (north) earth-relative -> blowing toward north ->
     // meteorological "blowing FROM" direction is due south, 180 degrees.
-    float[] result = Grib2WindDerive.deriveWindSpeedDirection(rotated, FLAG_OFF, 5, 5, 0, 5);
-    assertEquals(5f, result[0], 1e-6f, "speed = |v| = 5");
-    assertEquals(180f, result[1], 1e-6f, "blowing from the south (180)");
+    double[] result = Grib2WindDerive.deriveWindSpeedDirection(rotated, FLAG_OFF, 5, 5, 0, 5);
+    assertEquals(5.0, result[0], 1e-6, "speed = |v| = 5");
+    assertEquals(180.0, result[1], 1e-6, "blowing from the south (180)");
   }
 
   @Test
   void deriveWindSpeedDirection_blowingFromNorth_direction0 () {
     // Wind blowing FROM the north (southward, v = -5) reports direction 0.
-    float[] result = Grib2WindDerive.deriveWindSpeedDirection(plainLatLonGrid(), FLAG_OFF, 0, 0, 0, -5);
-    assertEquals(0f, result[1], 1e-6f);
+    double[] result = Grib2WindDerive.deriveWindSpeedDirection(plainLatLonGrid(), FLAG_OFF, 0, 0, 0, -5);
+    assertEquals(0.0, result[1], 1e-6);
   }
 
   @Test
   void deriveWindSpeedDirection_blowingFromEast_direction90 () {
     // Wind blowing FROM the east (westward, u = -5) reports direction 90.
-    float[] result = Grib2WindDerive.deriveWindSpeedDirection(plainLatLonGrid(), FLAG_OFF, 0, 0, -5, 0);
-    assertEquals(90f, result[1], 1e-6f);
+    double[] result = Grib2WindDerive.deriveWindSpeedDirection(plainLatLonGrid(), FLAG_OFF, 0, 0, -5, 0);
+    assertEquals(90.0, result[1], 1e-6);
   }
 }

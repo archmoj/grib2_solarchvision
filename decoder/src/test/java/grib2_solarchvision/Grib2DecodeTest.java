@@ -161,20 +161,19 @@ class Grib2DecodeTest {
 
         // And that the real parsed fields feed correctly into
         // Grib2Projection's getLonLat/getIxIy end to end - not just that
-        // the raw fields are right.
-        // Grib2Projection stays float (it's App-facing, not part of the
-        // decode path GRIB2CLASS itself calls - see GRIB2CLASS/
-        // Grib2NumericCodec's own comments on why only the decode path
-        // moved to double), so GRIB2CLASS's now-double fields need an
-        // explicit narrowing cast here, same as App.java's own glue code.
+        // the raw fields are right. Grib2Projection is double now too
+        // (2026-12, alongside Grib2Geodesy/Grib2MathUtil/
+        // Grib2RingSelection/Grib2WindDerive - see Grib2Projection's own
+        // header comment), so GRIB2CLASS's own double fields plug in
+        // directly, no narrowing cast needed.
         Grib2Projection.GridConfig config = new Grib2Projection.GridConfig(
           grid.TypeOfProjection,
-          (float) grid.La1, (float) grid.Lo1, (float) grid.La2, (float) grid.Lo2,
+          grid.La1, grid.Lo1, grid.La2, grid.Lo2,
           grid.Nx, grid.Ny,
-          (float) grid.SouthLon, (float) grid.SouthLat, (float) grid.Rotation,
-          (float) grid.LaD, (float) grid.LoV, (float) grid.Dx, (float) grid.Dy,
+          grid.SouthLon, grid.SouthLat, grid.Rotation,
+          grid.LaD, grid.LoV, grid.Dx, grid.Dy,
           grid.ScanX, grid.ScanY, grid.PCF,
-          (float) grid.FirstLatIn, (float) grid.SecondLatIn
+          grid.FirstLatIn, grid.SecondLatIn
         );
 
         // Correction (this was wrong in an earlier revision of this test,
@@ -194,15 +193,15 @@ class Grib2DecodeTest {
         // both > 180, so the folded, -180..180-convention expected
         // values below are 360 less than the native Lo1/Lo2 asserted
         // above, not equal to them.
-        float[] tl = Grib2Projection.getLonLat(0, 0, config);
+        double[] tl = Grib2Projection.getLonLat(0, 0, config);
         assertEquals(198.474999f - 360, tl[0], 1e-4f, "TL(0,0) lon");
         assertEquals(18.072699f, tl[1], 1e-4f, "TL(0,0) lat");
 
-        float[] br = Grib2Projection.getLonLat(grid.Nx - 1, grid.Ny - 1, config);
+        double[] br = Grib2Projection.getLonLat(grid.Nx - 1, grid.Ny - 1, config);
         assertEquals(198.690325f - 360, br[0], 1e-4f, "BR(Nx-1,Ny-1) lon");
         assertEquals(18.23184f, br[1], 1e-4f, "BR(Nx-1,Ny-1) lat");
 
-        float[] back = Grib2Projection.getIxIy(br[0], br[1], config);
+        double[] back = Grib2Projection.getIxIy(br[0], br[1], config);
         assertEquals((float) (grid.Nx - 1), back[0], 1e-2f, "BR round trip ix");
         assertEquals((float) (grid.Ny - 1), back[1], 1e-2f, "BR round trip iy");
     }

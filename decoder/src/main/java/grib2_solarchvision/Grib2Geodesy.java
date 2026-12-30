@@ -7,22 +7,26 @@ package grib2_solarchvision;
 // (dist_lon_lat, destinationPoint, bearingBetween) - see Grib2GeodesyTest
 // for verification against independently-known results.
 //
-// Processing's sin(float)/cos(float)/etc. are exactly
-// "(float) Math.sin(angle)" etc., and Processing's PI constant is exactly
-// "(float) Math.PI" - so these are bit-for-bit equivalent to the original
-// App.java versions, not just numerically close.
+// 2026-12: converted from float to double (see Grib2Projection's own
+// header comment for the full rationale - this file shares it, since
+// Grib2Projection's getLonLat/getIxIy call straight into this file's
+// trig and bearingBetween/destinationPoint). App.java itself stays on
+// float (Processing/PApplet still needs float throughout the
+// rendering/GUI side), narrowing explicitly at each call site - see
+// App.java's asin_ang/atan2_ang/... delegating wrappers and its
+// bearingBetween/getLonLat/getIxIy wrappers.
 final class Grib2Geodesy {
 
   private Grib2Geodesy () {}
 
-  private static final float PI_F = (float) Math.PI;
+  private static final double PI_D = Math.PI;
 
   // Mean Earth radius in km, matching App.java's own FLOAT_r_Earth_km
   // field. Used only by distLonLat and the angular-distance helper below
   // (general-purpose great-circle distance, e.g. station-to-grid-point
   // distance for ring selection) - NOT by the map-projection formulas in
   // Grib2Projection, which need GRIB2_SPHERE_RADIUS_KM below instead.
-  static final float EARTH_RADIUS_KM = 6367.470f;
+  static final double EARTH_RADIUS_KM = 6367.470;
 
   // The Earth radius GRIB2 itself specifies for "shapeOfTheEarth" code 6
   // (GRIB2 Code Table 3.2: "Earth assumed spherical with radius of
@@ -37,66 +41,66 @@ final class Grib2Geodesy {
   // of real position error at the far edges of a continental-scale grid
   // like HRRR's. See Grib2ProjectionTest's lambert_getLonLat_allFourCorners_
   // mustExactlyMatchRealGeography_realHrrrGridParameters.
-  static final float GRIB2_SPHERE_RADIUS_KM = 6371.229f;
+  static final double GRIB2_SPHERE_RADIUS_KM = 6371.229;
 
-  static float sinAng (float a) {
-    return (float) Math.sin(a * PI_F / 180);
+  static double sinAng (double a) {
+    return Math.sin(a * PI_D / 180);
   }
 
-  static float cosAng (float a) {
-    return (float) Math.cos(a * PI_F / 180);
+  static double cosAng (double a) {
+    return Math.cos(a * PI_D / 180);
   }
 
-  static float tanAng (float a) {
-    return (float) Math.tan(a * PI_F / 180);
+  static double tanAng (double a) {
+    return Math.tan(a * PI_D / 180);
   }
 
-  static float asinAng (float a) {
-    return (float) Math.asin(a) * 180 / PI_F;
+  static double asinAng (double a) {
+    return Math.asin(a) * 180 / PI_D;
   }
 
-  static float acosAng (float a) {
-    return (float) Math.acos(a) * 180 / PI_F;
+  static double acosAng (double a) {
+    return Math.acos(a) * 180 / PI_D;
   }
 
-  static float atanAng (float a) {
-    return (float) Math.atan(a) * 180 / PI_F;
+  static double atanAng (double a) {
+    return Math.atan(a) * 180 / PI_D;
   }
 
-  static float atan2Ang (float a, float b) {
-    return (float) Math.atan2(a, b) * 180 / PI_F;
+  static double atan2Ang (double a, double b) {
+    return Math.atan2(a, b) * 180 / PI_D;
   }
 
   // Great-circle distance in km (haversine formula).
-  static float distLonLat (double lon1, double lat1, double lon2, double lat2) {
-    float dLon = (float) (lon2 - lon1);
-    float dLat = (float) (lat2 - lat1);
-    float a = sinAng(dLon / 2.0f);
-    float b = sinAng(dLat / 2.0f) * sinAng(dLat / 2.0f) + cosAng((float) lat1) * cosAng((float) lat2) * a * a;
-    float d = 2 * (float) Math.atan2(Math.sqrt(b), Math.sqrt(1 - b)) * EARTH_RADIUS_KM;
+  static double distLonLat (double lon1, double lat1, double lon2, double lat2) {
+    double dLon = lon2 - lon1;
+    double dLat = lat2 - lat1;
+    double a = sinAng(dLon / 2.0);
+    double b = sinAng(dLat / 2.0) * sinAng(dLat / 2.0) + cosAng(lat1) * cosAng(lat2) * a * a;
+    double d = 2 * Math.atan2(Math.sqrt(b), Math.sqrt(1 - b)) * EARTH_RADIUS_KM;
     return d;
   }
 
   // The lon/lat reached by travelling distanceKm from (lon1, lat1) along
   // compass bearing bearingDeg, along a great circle.
-  static float[] destinationPoint (float lon1, float lat1, float bearingDeg, float distanceKm) {
-    float angularDistanceDeg = (distanceKm / EARTH_RADIUS_KM) * (180.0f / PI_F);
-    float lat2 = asinAng(
+  static double[] destinationPoint (double lon1, double lat1, double bearingDeg, double distanceKm) {
+    double angularDistanceDeg = (distanceKm / EARTH_RADIUS_KM) * (180.0 / PI_D);
+    double lat2 = asinAng(
       sinAng(lat1) * cosAng(angularDistanceDeg) +
       cosAng(lat1) * sinAng(angularDistanceDeg) * cosAng(bearingDeg)
     );
-    float lon2 = lon1 + atan2Ang(
+    double lon2 = lon1 + atan2Ang(
       sinAng(bearingDeg) * sinAng(angularDistanceDeg) * cosAng(lat1),
       cosAng(angularDistanceDeg) - sinAng(lat1) * sinAng(lat2)
     );
-    return new float[] { lon2, lat2 };
+    return new double[] { lon2, lat2 };
   }
 
   // The compass bearing (0-360, 0 = north) from (lon1, lat1) toward
   // (lon2, lat2) - the geometric inverse of destinationPoint.
-  static float bearingBetween (float lon1, float lat1, float lon2, float lat2) {
-    float deltaLon = lon2 - lon1;
-    float bearingDeg = atan2Ang(
+  static double bearingBetween (double lon1, double lat1, double lon2, double lat2) {
+    double deltaLon = lon2 - lon1;
+    double bearingDeg = atan2Ang(
       sinAng(deltaLon) * cosAng(lat2),
       cosAng(lat1) * sinAng(lat2) - sinAng(lat1) * cosAng(lat2) * cosAng(deltaLon)
     );
@@ -122,15 +126,15 @@ final class Grib2Geodesy {
   // 0; Math.atan2(0, 0) is mathematically undefined but Java defines it
   // as exactly 0 rather than throwing, so this returns 0 (due north) in
   // that case rather than crashing.
-  static float bilinearCircularMeanDeg (
-    float a00, float a10, float a01, float a11, float fracX, float fracY
+  static double bilinearCircularMeanDeg (
+    double a00, double a10, double a01, double a11, double fracX, double fracY
   ) {
-    float sinBar =
+    double sinBar =
       sinAng(a00) * (1 - fracX) * (1 - fracY) +
       sinAng(a10) * fracX       * (1 - fracY) +
       sinAng(a01) * (1 - fracX) * fracY +
       sinAng(a11) * fracX       * fracY;
-    float cosBar =
+    double cosBar =
       cosAng(a00) * (1 - fracX) * (1 - fracY) +
       cosAng(a10) * fracX       * (1 - fracY) +
       cosAng(a01) * (1 - fracX) * fracY +

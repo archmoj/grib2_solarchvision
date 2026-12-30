@@ -20,6 +20,15 @@ package grib2_solarchvision;
 // simplified - floating point arithmetic isn't associative, so even an
 // algebraically-equivalent rewrite could produce a different result in
 // the last bit.
+//
+// 2026-12: converted from float to double, along with Grib2Geodesy -
+// both are pure App-facing rendering/sample-lookup math with zero
+// GRIB2CLASS callers (same category as Grib2MathUtil/Grib2RingSelection,
+// left at float until this point only because nothing had yet asked for
+// more precision here). App.java itself stays on float throughout
+// (Processing/PApplet still needs float for rendering), narrowing
+// explicitly at each call site - see App.java's getLonLat/getIxIy/
+// currentGridConfig wrappers.
 final class Grib2Projection {
 
   private Grib2Projection () {}
@@ -32,21 +41,21 @@ final class Grib2Projection {
 
   static final class GridConfig {
     final int gridTypeOfProjection;
-    final float gridLa1, gridLo1, gridLa2, gridLo2;
+    final double gridLa1, gridLo1, gridLa2, gridLo2;
     final int gridNx, gridNy;
-    final float gridSouthLon, gridSouthLat, gridRotation;
-    final float gridLaD, gridLoV, gridDx, gridDy;
+    final double gridSouthLon, gridSouthLat, gridRotation;
+    final double gridLaD, gridLoV, gridDx, gridDy;
     final int gridScanX, gridScanY, gridPCF;
-    final float gridFirstLatIn, gridSecondLatIn;
+    final double gridFirstLatIn, gridSecondLatIn;
 
     GridConfig (
       int gridTypeOfProjection,
-      float gridLa1, float gridLo1, float gridLa2, float gridLo2,
+      double gridLa1, double gridLo1, double gridLa2, double gridLo2,
       int gridNx, int gridNy,
-      float gridSouthLon, float gridSouthLat, float gridRotation,
-      float gridLaD, float gridLoV, float gridDx, float gridDy,
+      double gridSouthLon, double gridSouthLat, double gridRotation,
+      double gridLaD, double gridLoV, double gridDx, double gridDy,
       int gridScanX, int gridScanY, int gridPCF,
-      float gridFirstLatIn, float gridSecondLatIn
+      double gridFirstLatIn, double gridSecondLatIn
     ) {
       this.gridTypeOfProjection = gridTypeOfProjection;
       this.gridLa1 = gridLa1;
@@ -70,27 +79,27 @@ final class Grib2Projection {
     }
   }
 
-  private static float sin (float a) { return Grib2Geodesy.sinAng(a); }
-  private static float cos (float a) { return Grib2Geodesy.cosAng(a); }
-  private static float tan (float a) { return Grib2Geodesy.tanAng(a); }
-  private static float asin (float a) { return Grib2Geodesy.asinAng(a); }
-  private static float atan2 (float a, float b) { return Grib2Geodesy.atan2Ang(a, b); }
-  private static float abs (float n) { return (n < 0) ? -n : n; }
-  private static float sqrt (float n) { return (float) Math.sqrt(n); }
-  private static float log (float n) { return (float) Math.log(n); }
-  private static float pow (float n, float e) { return (float) Math.pow(n, e); }
+  private static double sin (double a) { return Grib2Geodesy.sinAng(a); }
+  private static double cos (double a) { return Grib2Geodesy.cosAng(a); }
+  private static double tan (double a) { return Grib2Geodesy.tanAng(a); }
+  private static double asin (double a) { return Grib2Geodesy.asinAng(a); }
+  private static double atan2 (double a, double b) { return Grib2Geodesy.atan2Ang(a, b); }
+  private static double abs (double n) { return (n < 0) ? -n : n; }
+  private static double sqrt (double n) { return Math.sqrt(n); }
+  private static double log (double n) { return Math.log(n); }
+  private static double pow (double n, double e) { return Math.pow(n, e); }
 
-  static float[] getLonLat (float ix, float iy, GridConfig g) {
-    float lon = 0;
-    float lat = 0;
+  static double[] getLonLat (double ix, double iy, GridConfig g) {
+    double lon = 0;
+    double lat = 0;
 
     if (g.gridTypeOfProjection == LATITUDE_LONGITUDE) {
 
-      float lat1 = g.gridLa1;
-      float lon1 = g.gridLo1;
+      double lat1 = g.gridLa1;
+      double lon1 = g.gridLo1;
 
-      float lat2 = g.gridLa2;
-      float lon2 = g.gridLo2;
+      double lat2 = g.gridLa2;
+      double lon2 = g.gridLo2;
 
       lon = ix * (lon2 - lon1) / (g.gridNx - 1) + lon1;
       lat = iy * (lat2 - lat1) / (g.gridNy - 1) + lat1;
@@ -106,30 +115,30 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == ROTATED_LATITUDE_LONGITUDE) {
 
-      float lat1 = g.gridLa1;
-      float lon1 = g.gridLo1;
+      double lat1 = g.gridLa1;
+      double lon1 = g.gridLo1;
 
-      float lat2 = g.gridLa2;
-      float lon2 = g.gridLo2;
+      double lat2 = g.gridLa2;
+      double lon2 = g.gridLo2;
 
       lon = ix * (lon2 - lon1) / (g.gridNx - 1) + lon1;
       lat = iy * (lat2 - lat1) / (g.gridNy - 1) + lat1;
 
-      float t1 = 90 - g.gridSouthLon;
-      float t2 = -g.gridSouthLat - 90;
-      float t3 = g.gridRotation - 90;
+      double t1 = 90 - g.gridSouthLon;
+      double t2 = -g.gridSouthLat - 90;
+      double t3 = g.gridRotation - 90;
 
-      float x = cos(lat) * cos(lon);
-      float y = cos(lat) * sin(lon);
-      float z = sin(lat);
+      double x = cos(lat) * cos(lon);
+      double y = cos(lat) * sin(lon);
+      double z = sin(lat);
 
-      float t;
+      double t;
 
       t = -t3;
       {
-        float tmp_x = x * cos(t) - y * sin(t);
-        float tmp_y = y * cos(t) + x * sin(t);
-        float tmp_z = z;
+        double tmp_x = x * cos(t) - y * sin(t);
+        double tmp_y = y * cos(t) + x * sin(t);
+        double tmp_z = z;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -137,9 +146,9 @@ final class Grib2Projection {
 
       t = -t2;
       {
-        float tmp_y = y * cos(t) - z * sin(t);
-        float tmp_z = z * cos(t) + y * sin(t);
-        float tmp_x = x;
+        double tmp_y = y * cos(t) - z * sin(t);
+        double tmp_z = z * cos(t) + y * sin(t);
+        double tmp_x = x;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -147,9 +156,9 @@ final class Grib2Projection {
 
       t = -t1;
       {
-        float tmp_x = x * cos(t) - y * sin(t);
-        float tmp_y = y * cos(t) + x * sin(t);
-        float tmp_z = z;
+        double tmp_x = x * cos(t) - y * sin(t);
+        double tmp_y = y * cos(t) + x * sin(t);
+        double tmp_z = z;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -190,26 +199,26 @@ final class Grib2Projection {
       // ScanX/ScanY guesswork needed - reproduces that real value to
       // ~2e-6 degrees, and still matches every eccodes-synthesized grid
       // this was also checked against.
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
-      float Lat2 = g.gridLa2;
-      float Lon2 = g.gridLo2;
-      float LatD = g.gridLaD;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
+      double Lat2 = g.gridLa2;
+      double Lon2 = g.gridLo2;
+      double LatD = g.gridLaD;
 
-      float scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
-      float x1 = scale * (float) Math.toRadians(Lon1);
-      float x2 = scale * (float) Math.toRadians(Lon2);
-      float y1 = scale * log(tan(45 + 0.5f * Lat1));
-      float y2 = scale * log(tan(45 + 0.5f * Lat2));
+      double scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
+      double x1 = scale * Math.toRadians(Lon1);
+      double x2 = scale * Math.toRadians(Lon2);
+      double y1 = scale * log(tan(45 + 0.5 * Lat1));
+      double y2 = scale * log(tan(45 + 0.5 * Lat2));
 
-      float dx = (x2 - x1) / (g.gridNx - 1);
-      float dy = (y2 - y1) / (g.gridNy - 1);
+      double dx = (x2 - x1) / (g.gridNx - 1);
+      double dy = (y2 - y1) / (g.gridNy - 1);
 
-      float x = x1 + ix * dx;
-      float y = y1 + iy * dy;
+      double x = x1 + ix * dx;
+      double y = y1 + iy * dy;
 
-      lon = (float) Math.toDegrees(x / scale);
-      lat = 2.0f * Grib2Geodesy.atanAng((float) Math.exp(y / scale)) - 90;
+      lon = Math.toDegrees(x / scale);
+      lat = 2.0 * Grib2Geodesy.atanAng(Math.exp(y / scale)) - 90;
 
       lon = (lon + 360) % 360;
       if (lon > 180) lon -= 360;
@@ -217,35 +226,35 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == POLAR_STEREOGRAPHIC) {
 
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
 
-      float LatD = g.gridLaD;
-      float LonV = g.gridLoV;
+      double LatD = g.gridLaD;
+      double LonV = g.gridLoV;
 
-      float dx = g.gridDx;
-      float dy = g.gridDy;
+      double dx = g.gridDx;
+      double dy = g.gridDy;
 
       if (g.gridScanX == 0) dx = -dx;
       if (g.gridScanY == 0) dy = -dy;
 
-      float h = 1.0f;
+      double h = 1.0;
       if (g.gridPCF != 0) {
-        h = -1.0f;
+        h = -1.0;
         LonV -= 180;
       }
 
-      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
-      float dr = de * cos(Lat1) / (1 + h * sin(Lat1));
+      double de = (1.0 + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
+      double dr = de * cos(Lat1) / (1 + h * sin(Lat1));
 
-      float xp = -h * (sin(Lon1 - LonV)) * dr / dx;
-      float yp = (cos(Lon1 - LonV)) * dr / dy;
+      double xp = -h * (sin(Lon1 - LonV)) * dr / dx;
+      double yp = (cos(Lon1 - LonV)) * dr / dy;
 
-      float de2 = de * de;
+      double de2 = de * de;
 
-      float di = (ix - xp) * dx;
-      float dj = (-iy - yp) * dy;
-      float dr2 = di * di + dj * dj;
+      double di = (ix - xp) * dx;
+      double dj = (-iy - yp) * dy;
+      double dr2 = di * di + dj * dj;
 
       lat = h * asin((de2 - dr2) / (de2 + dr2));
       lon = LonV + h * atan2(di, -dj);
@@ -256,76 +265,76 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == LAMBERT_CONFORMAL) {
 
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
 
-      float LatD = g.gridLaD;
-      float LonV = g.gridLoV;
+      double LatD = g.gridLaD;
+      double LonV = g.gridLoV;
 
-      float dx = g.gridDx;
-      float dy = g.gridDy;
+      double dx = g.gridDx;
+      double dy = g.gridDy;
 
       if (g.gridScanX == 0) dx = -dx;
       if (g.gridScanY == 0) dy = -dy;
 
-      float h = 1.0f;
+      double h = 1.0;
       if (g.gridPCF != 0) {
-        h = -1.0f;
+        h = -1.0;
         LonV -= 180;
       }
 
-      float latin1r = g.gridFirstLatIn;
-      float latin2r = g.gridSecondLatIn;
+      double latin1r = g.gridFirstLatIn;
+      double latin2r = g.gridSecondLatIn;
 
-      float n = 0;
-      if (abs(latin1r - latin2r) < 0.000000001f) {
+      double n = 0;
+      if (abs(latin1r - latin2r) < 0.000000001) {
         n = sin(latin1r);
       }
       else {
-        n = log(cos(latin1r) / cos(latin2r)) / log(tan(45 + 0.5f * latin2r) / tan(45 + 0.5f * latin1r));
+        n = log(cos(latin1r) / cos(latin2r)) / log(tan(45 + 0.5 * latin2r) / tan(45 + 0.5 * latin1r));
       }
 
-      float f = (cos(latin1r) * pow(tan(45 + 0.5f * latin1r), n)) / n;
+      double f = (cos(latin1r) * pow(tan(45 + 0.5 * latin1r), n)) / n;
 
-      float rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
-      float rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
+      double rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5 * Lat1), -n);
+      double rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5 * LatD), -n);
 
-      float d_lon = Lon1 - LonV;
+      double d_lon = Lon1 - LonV;
 
-      float theta_ooo = n * d_lon;
+      double theta_ooo = n * d_lon;
 
-      float startx = rho_ooo * sin(theta_ooo);
-      float starty = rho_ref - rho_ooo * cos(theta_ooo);
+      double startx = rho_ooo * sin(theta_ooo);
+      double starty = rho_ref - rho_ooo * cos(theta_ooo);
 
-      float y = starty - iy * dy;
-      float tmp = rho_ref - y;
+      double y = starty - iy * dy;
+      double tmp = rho_ref - y;
 
-      float x = startx + ix * dx;
-      float theta_new = atan2(x, tmp);
-      float rho_new = sqrt(x * x + tmp * tmp);
+      double x = startx + ix * dx;
+      double theta_new = atan2(x, tmp);
+      double rho_new = sqrt(x * x + tmp * tmp);
       if (n < 0) rho_new *= -1;
 
-      lat = 2.0f * Grib2Geodesy.atanAng(pow(Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / rho_new, 1.0f / n)) - 90;
+      lat = 2.0 * Grib2Geodesy.atanAng(pow(Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / rho_new, 1.0 / n)) - 90;
       lon = LonV + theta_new / n;
 
       lon = (lon + 360) % 360;
       if (lon > 180) lon -= 360;
     }
 
-    return new float[] { lon, lat };
+    return new double[] { lon, lat };
   }
 
-  static float[] getIxIy (float lon, float lat, GridConfig g) {
-    float ix = 0;
-    float iy = 0;
+  static double[] getIxIy (double lon, double lat, GridConfig g) {
+    double ix = 0;
+    double iy = 0;
 
     if (g.gridTypeOfProjection == LATITUDE_LONGITUDE) {
 
-      float lat1 = g.gridLa1;
-      float lon1 = g.gridLo1;
+      double lat1 = g.gridLa1;
+      double lon1 = g.gridLo1;
 
-      float lat2 = g.gridLa2;
-      float lon2 = g.gridLo2;
+      double lat2 = g.gridLa2;
+      double lon2 = g.gridLo2;
 
       // to work with something like GEPS
       if (lon2 > 180) {
@@ -338,27 +347,27 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == ROTATED_LATITUDE_LONGITUDE) {
 
-      float lat1 = g.gridLa1;
-      float lon1 = g.gridLo1;
+      double lat1 = g.gridLa1;
+      double lon1 = g.gridLo1;
 
-      float lat2 = g.gridLa2;
-      float lon2 = g.gridLo2;
+      double lat2 = g.gridLa2;
+      double lon2 = g.gridLo2;
 
-      float t1 = 90 - g.gridSouthLon;
-      float t2 = -g.gridSouthLat - 90;
-      float t3 = g.gridRotation - 90;
+      double t1 = 90 - g.gridSouthLon;
+      double t2 = -g.gridSouthLat - 90;
+      double t3 = g.gridRotation - 90;
 
-      float x = cos(lat) * cos(lon);
-      float y = cos(lat) * sin(lon);
-      float z = sin(lat);
+      double x = cos(lat) * cos(lon);
+      double y = cos(lat) * sin(lon);
+      double z = sin(lat);
 
-      float t;
+      double t;
 
       t = t1;
       {
-        float tmp_x = x * cos(t) - y * sin(t);
-        float tmp_y = y * cos(t) + x * sin(t);
-        float tmp_z = z;
+        double tmp_x = x * cos(t) - y * sin(t);
+        double tmp_y = y * cos(t) + x * sin(t);
+        double tmp_z = z;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -366,9 +375,9 @@ final class Grib2Projection {
 
       t = t2;
       {
-        float tmp_y = y * cos(t) - z * sin(t);
-        float tmp_z = z * cos(t) + y * sin(t);
-        float tmp_x = x;
+        double tmp_y = y * cos(t) - z * sin(t);
+        double tmp_z = z * cos(t) + y * sin(t);
+        double tmp_x = x;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -376,9 +385,9 @@ final class Grib2Projection {
 
       t = t3;
       {
-        float tmp_x = x * cos(t) - y * sin(t);
-        float tmp_y = y * cos(t) + x * sin(t);
-        float tmp_z = z;
+        double tmp_x = x * cos(t) - y * sin(t);
+        double tmp_y = y * cos(t) + x * sin(t);
+        double tmp_z = z;
         x = tmp_x;
         y = tmp_y;
         z = tmp_z;
@@ -404,26 +413,26 @@ final class Grib2Projection {
       // Lo1/Lo2 domain handling both use, so a lon given just across the
       // antimeridian from Lon1 doesn't come out hundreds of grid cells
       // off.
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
-      float Lat2 = g.gridLa2;
-      float Lon2 = g.gridLo2;
-      float LatD = g.gridLaD;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
+      double Lat2 = g.gridLa2;
+      double Lon2 = g.gridLo2;
+      double LatD = g.gridLaD;
 
       while (lon < Lon1 - 180) lon += 360;
       while (lon >= Lon1 + 180) lon -= 360;
 
-      float scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
-      float x1 = scale * (float) Math.toRadians(Lon1);
-      float x2 = scale * (float) Math.toRadians(Lon2);
-      float y1 = scale * log(tan(45 + 0.5f * Lat1));
-      float y2 = scale * log(tan(45 + 0.5f * Lat2));
+      double scale = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * cos(LatD);
+      double x1 = scale * Math.toRadians(Lon1);
+      double x2 = scale * Math.toRadians(Lon2);
+      double y1 = scale * log(tan(45 + 0.5 * Lat1));
+      double y2 = scale * log(tan(45 + 0.5 * Lat2));
 
-      float dx = (x2 - x1) / (g.gridNx - 1);
-      float dy = (y2 - y1) / (g.gridNy - 1);
+      double dx = (x2 - x1) / (g.gridNx - 1);
+      double dy = (y2 - y1) / (g.gridNy - 1);
 
-      float x = scale * (float) Math.toRadians(lon);
-      float y = scale * log(tan(45 + 0.5f * lat));
+      double x = scale * Math.toRadians(lon);
+      double y = scale * log(tan(45 + 0.5 * lat));
 
       ix = (x - x1) / dx;
       iy = (y - y1) / dy;
@@ -431,43 +440,43 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == POLAR_STEREOGRAPHIC) {
 
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
 
-      float LatD = g.gridLaD;
-      float LonV = g.gridLoV;
+      double LatD = g.gridLaD;
+      double LonV = g.gridLoV;
 
-      float h = 1.0f;
+      double h = 1.0;
       if (g.gridPCF != 0) {
-        h = -1.0f;
+        h = -1.0;
         LonV -= 180;
       }
 
-      float dx = g.gridDx;
-      float dy = g.gridDy;
+      double dx = g.gridDx;
+      double dy = g.gridDy;
 
       if (g.gridScanX == 0) dx = -dx;
       if (g.gridScanY == 0) dy = -dy;
 
-      float de = (1.0f + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
-      float dr = de * cos(Lat1) / (1 + h * sin(Lat1));
+      double de = (1.0 + sin(abs(LatD))) * Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM;
+      double dr = de * cos(Lat1) / (1 + h * sin(Lat1));
 
-      float xp = -h * (sin(Lon1 - LonV)) * dr / dx;
-      float yp = (cos(Lon1 - LonV)) * dr / dy;
+      double xp = -h * (sin(Lon1 - LonV)) * dr / dx;
+      double yp = (cos(Lon1 - LonV)) * dr / dy;
 
-      float de2 = de * de;
+      double de2 = de * de;
 
-      float M = sin(lat / h);
-      float dr2 = de2 * (1 - M) / (1 + M);
+      double M = sin(lat / h);
+      double dr2 = de2 * (1 - M) / (1 + M);
 
-      float N = tan((lon - LonV) / h);
-      float dj = -pow(dr2 / (N * N + 1), 0.5f);
+      double N = tan((lon - LonV) / h);
+      double dj = -pow(dr2 / (N * N + 1), 0.5);
 
-      float LonQ = (lon + 180) % 360;
+      double LonQ = (lon + 180) % 360;
 
       if ((LonQ - LonV > -90) && (LonQ - LonV < 90)) dj *= -1;
 
-      float di = N * (-dj);
+      double di = N * (-dj);
 
       ix = (di / dx) + xp;
       iy = -((dj / dy) + yp);
@@ -475,46 +484,46 @@ final class Grib2Projection {
 
     if (g.gridTypeOfProjection == LAMBERT_CONFORMAL) {
 
-      float Lat1 = g.gridLa1;
-      float Lon1 = g.gridLo1;
+      double Lat1 = g.gridLa1;
+      double Lon1 = g.gridLo1;
 
-      float LatD = g.gridLaD;
-      float LonV = g.gridLoV;
+      double LatD = g.gridLaD;
+      double LonV = g.gridLoV;
 
-      float dx = g.gridDx;
-      float dy = g.gridDy;
+      double dx = g.gridDx;
+      double dy = g.gridDy;
 
       if (g.gridScanX == 0) dx = -dx;
       if (g.gridScanY == 0) dy = -dy;
 
-      float h = 1.0f;
+      double h = 1.0;
       if (g.gridPCF != 0) {
-        h = -1.0f;
+        h = -1.0;
         LonV -= 180;
       }
 
-      float latin1r = g.gridFirstLatIn;
-      float latin2r = g.gridSecondLatIn;
+      double latin1r = g.gridFirstLatIn;
+      double latin2r = g.gridSecondLatIn;
 
-      float n = 0;
-      if (abs(latin1r - latin2r) < 0.000000001f) {
+      double n = 0;
+      if (abs(latin1r - latin2r) < 0.000000001) {
         n = sin(latin1r);
       }
       else {
-        n = log(cos(latin1r) / cos(latin2r)) / log(tan(45 + 0.5f * latin2r) / tan(45 + 0.5f * latin1r));
+        n = log(cos(latin1r) / cos(latin2r)) / log(tan(45 + 0.5 * latin2r) / tan(45 + 0.5 * latin1r));
       }
 
-      float f = (cos(latin1r) * pow(tan(45 + 0.5f * latin1r), n)) / n;
+      double f = (cos(latin1r) * pow(tan(45 + 0.5 * latin1r), n)) / n;
 
-      float rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * Lat1), -n);
-      float rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5f * LatD), -n);
+      double rho_ooo = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5 * Lat1), -n);
+      double rho_ref = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f * pow(tan(45 + 0.5 * LatD), -n);
 
-      float d_lon = Lon1 - LonV;
+      double d_lon = Lon1 - LonV;
 
-      float theta_ooo = n * d_lon;
+      double theta_ooo = n * d_lon;
 
-      float startx = rho_ooo * sin(theta_ooo);
-      float starty = rho_ref - rho_ooo * cos(theta_ooo);
+      double startx = rho_ooo * sin(theta_ooo);
+      double starty = rho_ref - rho_ooo * cos(theta_ooo);
 
       // Maps an arbitrary caller-supplied lon (always -180..180 at every
       // real call site) into the same frame getLonLat's own internal
@@ -530,23 +539,23 @@ final class Grib2Projection {
       // specifically the 0-360 convention this formula needs.
       lon = (lon + 180) % 360 + 180;
 
-      float theta_new = n * (lon - LonV);
+      double theta_new = n * (lon - LonV);
 
-      float rho_new = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / pow(tan(0.5f * (lat + 90)), n);
+      double rho_new = Grib2Geodesy.GRIB2_SPHERE_RADIUS_KM * f / pow(tan(0.5 * (lat + 90)), n);
 
       if (n < 0) rho_new *= -1;
 
-      float tmp = rho_new * cos(theta_new);
+      double tmp = rho_new * cos(theta_new);
 
-      float x = tmp * tan(theta_new);
+      double x = tmp * tan(theta_new);
 
       ix = (x - startx) / dx;
 
-      float y = rho_ref - tmp;
+      double y = rho_ref - tmp;
 
       iy = -(y - starty) / dy;
     }
 
-    return new float[] { ix, iy };
+    return new double[] { ix, iy };
   }
 }

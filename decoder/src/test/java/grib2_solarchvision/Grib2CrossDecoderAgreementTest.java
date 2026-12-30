@@ -287,18 +287,18 @@ class Grib2CrossDecoderAgreementTest {
   // its projection math in isolation against parameters a human already
   // copied out of eccodes by hand.
   private static Grib2Projection.GridConfig gridConfigOf (GRIB2CLASS grid) {
-    // Grib2Projection stays float (App-facing, not part of the decode
-    // path GRIB2CLASS itself calls), so GRIB2CLASS's now-double fields
-    // need an explicit narrowing cast here, same as App.java's own glue
-    // code and Grib2DecodeTest's own gridConfigOf-equivalent.
+    // Grib2Projection is double now too (2026-12, alongside
+    // Grib2Geodesy/Grib2MathUtil/Grib2RingSelection/Grib2WindDerive - see
+    // Grib2Projection's own header comment), so GRIB2CLASS's own double
+    // fields plug in directly, no narrowing cast needed.
     return new Grib2Projection.GridConfig(
       grid.TypeOfProjection,
-      (float) grid.La1, (float) grid.Lo1, (float) grid.La2, (float) grid.Lo2,
+      grid.La1, grid.Lo1, grid.La2, grid.Lo2,
       grid.Nx, grid.Ny,
-      (float) grid.SouthLon, (float) grid.SouthLat, (float) grid.Rotation,
-      (float) grid.LaD, (float) grid.LoV, (float) grid.Dx, (float) grid.Dy,
+      grid.SouthLon, grid.SouthLat, grid.Rotation,
+      grid.LaD, grid.LoV, grid.Dx, grid.Dy,
       grid.ScanX, grid.ScanY, grid.PCF,
-      (float) grid.FirstLatIn, (float) grid.SecondLatIn
+      grid.FirstLatIn, grid.SecondLatIn
     );
   }
 
@@ -333,11 +333,11 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(1290, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     // Every independent decoder resolves Toronto Pearson to this exact
     // same floor()'d corner (eccodes' and GDAL's own "nearest grid
     // point" search both land one cell further, at (1753,364) - see
@@ -349,7 +349,7 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(1752, ix0, "floor(ix)");
     assertEquals(364, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
@@ -357,12 +357,12 @@ class Grib2CrossDecoderAgreementTest {
     };
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("HRDPS", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("HRDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("HRDPS", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("HRDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
@@ -383,15 +383,15 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(1059, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(1377, ix0, "floor(ix)");
     assertEquals(767, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
@@ -399,12 +399,12 @@ class Grib2CrossDecoderAgreementTest {
     };
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("HRRR", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("HRRR", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("HRRR", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("HRRR", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
@@ -433,15 +433,15 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(1201, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(1869, ix0, "floor(ix)");
     assertEquals(891, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
@@ -449,12 +449,12 @@ class Grib2CrossDecoderAgreementTest {
     };
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("GDPS", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("GDPS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("GDPS", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("GDPS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
@@ -475,15 +475,15 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(721, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(1121, ix0, "floor(ix)");
     assertEquals(185, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
@@ -491,12 +491,12 @@ class Grib2CrossDecoderAgreementTest {
     };
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("GFS", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("GFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("GFS", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("GFS", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
@@ -517,15 +517,15 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(337, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(342, ix0, "floor(ix)");
     assertEquals(205, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
@@ -533,12 +533,12 @@ class Grib2CrossDecoderAgreementTest {
     };
     float[] decodedCelsius = new float[4];
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       decodedCelsius[i] = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("RAP", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("RAP", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("RAP", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("RAP", "project", RING1_POINTS[i], "value", decodedCelsius[i]);
     }
 
@@ -570,25 +570,25 @@ class Grib2CrossDecoderAgreementTest {
     // domain (alone, among this suite's own domains) takes TORONTO_LON
     // directly rather than TORONTO_LON + 360: its own Lo1/Lo2 span
     // -180..179.75, not 0..359.x like every other domain here.
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
     assertEquals(401, ix0, "floor(ix)");
     assertEquals(185, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       float decodedCelsius = (float) (grid.DataValues[0][iy * grid.Nx + ix] - 273.15);
       recordRow("IFS", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("IFS", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("IFS", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("IFS", "project", RING1_POINTS[i], "value", decodedCelsius);
     }
 
@@ -610,20 +610,20 @@ class Grib2CrossDecoderAgreementTest {
     assertEquals(1045, grid.Ny);
 
     Grib2Projection.GridConfig g = gridConfigOf(grid);
-    float[] ixIy = Grib2Projection.getIxIy(VANCOUVER_LON + 360, VANCOUVER_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(VANCOUVER_LON + 360, VANCOUVER_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
     assertEquals(379, ix0, "floor(ix)");
     assertEquals(490, iy0, "floor(iy)");
 
-    float[][] lonLat = {
+    double[][] lonLat = {
       Grib2Projection.getLonLat(ix0,     iy0,     g),
       Grib2Projection.getLonLat(ix0 + 1, iy0,     g),
       Grib2Projection.getLonLat(ix0,     iy0 + 1, g),
       Grib2Projection.getLonLat(ix0 + 1, iy0 + 1, g),
     };
     for (int i = 0; i < 4; i++) {
-      float lon = lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0];
+      float lon = (float) (lonLat[i][0] > 180 ? lonLat[i][0] - 360 : lonLat[i][0]);
       int ix = (i == 0 || i == 2) ? ix0 : ix0 + 1;
       int iy = (i == 0 || i == 1) ? iy0 : iy0 + 1;
       // Not Celsius - RDPA's own field (parameterCategory=1 Moisture,
@@ -633,7 +633,7 @@ class Grib2CrossDecoderAgreementTest {
       // eccodes/GDAL/wgrib2/netCDF-Java agree on.
       float decodedValue = (float) grid.DataValues[0][iy * grid.Nx + ix];
       recordRow("RDPA", "project", RING1_POINTS[i], "lon", lon);
-      recordRow("RDPA", "project", RING1_POINTS[i], "lat", lonLat[i][1]);
+      recordRow("RDPA", "project", RING1_POINTS[i], "lat", (float) lonLat[i][1]);
       recordRow("RDPA", "project", RING1_POINTS[i], "value", decodedValue);
     }
 

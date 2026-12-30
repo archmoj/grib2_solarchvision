@@ -96,21 +96,21 @@ class Grib2ProjectionTest {
 
   @Test
   void proj0_getLonLat_topRightCorner_isNorthPoleMeridian () {
-    float[] ll = Grib2Projection.getLonLat(360, 180, plainLatLonGrid());
+    double[] ll = Grib2Projection.getLonLat(360, 180, plainLatLonGrid());
     assertEquals(180.0f, ll[0], EPS);
     assertEquals(90.0f, ll[1], EPS);
   }
 
   @Test
   void proj0_getLonLat_center_isPrimeMeridianEquator () {
-    float[] ll = Grib2Projection.getLonLat(180, 90, plainLatLonGrid());
+    double[] ll = Grib2Projection.getLonLat(180, 90, plainLatLonGrid());
     assertEquals(0.0f, ll[0], EPS);
     assertEquals(0.0f, ll[1], EPS);
   }
 
   @Test
   void proj0_getLonLat_bottomLeftCorner_isSouthPoleAntimeridian () {
-    float[] ll = Grib2Projection.getLonLat(0, 0, plainLatLonGrid());
+    double[] ll = Grib2Projection.getLonLat(0, 0, plainLatLonGrid());
     // The -180..180 fold's exact boundary case: -180 and +180 are the
     // same physical antimeridian, and this project's own
     // "(lon + 360) % 360; if (lon > 180) lon -= 360" fold (used by every
@@ -122,7 +122,7 @@ class Grib2ProjectionTest {
 
   @Test
   void proj0_getIxIy_isInverseOf_getLonLat () {
-    float[] ix_iy = Grib2Projection.getIxIy(0, 0, plainLatLonGrid());
+    double[] ix_iy = Grib2Projection.getIxIy(0, 0, plainLatLonGrid());
     assertEquals(180.0f, ix_iy[0], EPS);
     assertEquals(90.0f, ix_iy[1], EPS);
   }
@@ -130,8 +130,8 @@ class Grib2ProjectionTest {
   @Test
   void proj0_roundTrip_arbitraryPoint () {
     Grib2Projection.GridConfig g = plainLatLonGrid();
-    float[] ll = Grib2Projection.getLonLat(123.4f, 56.7f, g);
-    float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    double[] ll = Grib2Projection.getLonLat(123.4f, 56.7f, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
     assertEquals(123.4f, back[0], ROUNDTRIP_EPS);
     assertEquals(56.7f, back[1], ROUNDTRIP_EPS);
   }
@@ -146,8 +146,8 @@ class Grib2ProjectionTest {
       -10, -5, 10, 5, 100, 100,
       -170, -37, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ll = Grib2Projection.getLonLat(40.2f, 60.3f, g);
-    float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    double[] ll = Grib2Projection.getLonLat(40.2f, 60.3f, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
     assertEquals(40.2f, back[0], ROUNDTRIP_EPS);
     assertEquals(60.3f, back[1], ROUNDTRIP_EPS);
   }
@@ -202,8 +202,8 @@ class Grib2ProjectionTest {
     };
 
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float lon = ll[0] > 180 ? ll[0] - 360 : ll[0];
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double lon = ll[0] > 180 ? ll[0] - 360 : ll[0];
       assertEquals(p[2], lon, EPS, "lon at (" + p[0] + "," + p[1] + ")");
       assertEquals(p[3], ll[1], EPS, "lat at (" + p[0] + "," + p[1] + ")");
     }
@@ -226,7 +226,7 @@ class Grib2ProjectionTest {
     };
 
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       assertEquals(p[2], ll[0], EPS, "lon at (" + p[0] + "," + p[1] + ")");
       assertEquals(p[3], ll[1], EPS, "lat at (" + p[0] + "," + p[1] + ")");
     }
@@ -242,8 +242,8 @@ class Grib2ProjectionTest {
 
     float[][] points = { {0, 0}, {1, 0}, {0, 1}, {9, 7}, {5, 4} };
     for (float[] p : points) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
       assertEquals(p[0], back[0], ROUNDTRIP_EPS);
       assertEquals(p[1], back[1], ROUNDTRIP_EPS);
     }
@@ -261,9 +261,9 @@ class Grib2ProjectionTest {
       10.0f, 280.0f, 13.280141951859228f, 284.30651649101395f, 10, 8,
       0, 0, 0, 20.0f, 0, 50.0f, 50.0f, 1, 1, 0, 0, 0
     );
-    float[] ll = Grib2Projection.getLonLat(1, 0, g); // (280.4785..., 10)
-    float asNegative = ll[0] - 360; // -79.52149816766513
-    float[] back = Grib2Projection.getIxIy(asNegative, ll[1], g);
+    double[] ll = Grib2Projection.getLonLat(1, 0, g); // (280.4785..., 10)
+    float asNegative = (float) (ll[0] - 360); // -79.52149816766513
+    double[] back = Grib2Projection.getIxIy(asNegative, ll[1], g);
     assertEquals(1.0f, back[0], ROUNDTRIP_EPS);
     assertEquals(0.0f, back[1], ROUNDTRIP_EPS);
   }
@@ -292,8 +292,8 @@ class Grib2ProjectionTest {
       0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
     );
 
-    float[] ll = Grib2Projection.getLonLat(160, 112, g);
-    float lon = ll[0];
+    double[] ll = Grib2Projection.getLonLat(160, 112, g);
+    double lon = ll[0];
     if (lon > 180) lon -= 360;
     // 0.001 degree tolerance: La1/Lo1/La2/Lo2 above are themselves only
     // known to 6 decimal places, and so is the real-world reference point
@@ -302,7 +302,7 @@ class Grib2ProjectionTest {
     assertEquals(-157.696986f, lon, 0.001f);
     assertEquals(20.600893f, ll[1], 0.001f);
 
-    float[] back = Grib2Projection.getIxIy(lon, ll[1], g);
+    double[] back = Grib2Projection.getIxIy(lon, ll[1], g);
     assertEquals(160.0f, back[0], 1e-3f);
     assertEquals(112.0f, back[1], 1e-3f);
   }
@@ -330,8 +330,8 @@ class Grib2ProjectionTest {
       0, 0, 0, 20.0f, 0, 2.5f, 2.5f, 1, 0, 0, 0, 0
     );
 
-    float[] ll = Grib2Projection.getLonLat(272, 155, g);
-    float lon = ll[0];
+    double[] ll = Grib2Projection.getLonLat(272, 155, g);
+    double lon = ll[0];
     if (lon > 180) lon -= 360;
     // Real-world reference point read directly from REFS-PR's own real
     // sample file via eccodes (codes_get_array("latitudes"/"longitudes"),
@@ -340,7 +340,7 @@ class Grib2ProjectionTest {
     assertEquals(-68.992375f, lon, 0.001f);
     assertEquals(18.549910f, ll[1], 0.001f);
 
-    float[] back = Grib2Projection.getIxIy(lon, ll[1], g);
+    double[] back = Grib2Projection.getIxIy(lon, ll[1], g);
     assertEquals(272.0f, back[0], 1e-3f);
     assertEquals(155.0f, back[1], 1e-3f);
   }
@@ -355,8 +355,8 @@ class Grib2ProjectionTest {
       18.14f, -129.3f, 0, 0, 685, 485,
       0, 0, 0, 60.0f, -109.0f, 2.5f, 2.5f, 1, 1, 0, 0, 0
     );
-    float[] ll = Grib2Projection.getLonLat(300.5f, 200.25f, g);
-    float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    double[] ll = Grib2Projection.getLonLat(300.5f, 200.25f, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
     assertEquals(300.5f, back[0], ROUNDTRIP_EPS);
     assertEquals(200.25f, back[1], ROUNDTRIP_EPS);
   }
@@ -391,15 +391,15 @@ class Grib2ProjectionTest {
       21.0f, 237.3f, 0, 0, 1799, 1059,
       0, 0, 0, 25.0f, 265.0f, 12.19058f, 12.19058f, 1, 1, 0, 25.0f, 25.0f
     );
-    float[] ll = Grib2Projection.getLonLat(0, 0, g);
-    float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    double[] ll = Grib2Projection.getLonLat(0, 0, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
     assertEquals(0.0f, back[0], ROUNDTRIP_EPS);
     assertEquals(0.0f, back[1], ROUNDTRIP_EPS);
 
     // Also a point well away from the origin, not just the one corner
     // the old test happened to check.
-    float[] ll2 = Grib2Projection.getLonLat(1500, 900, g);
-    float[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
+    double[] ll2 = Grib2Projection.getLonLat(1500, 900, g);
+    double[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
     assertEquals(1500.0f, back2[0], ROUNDTRIP_EPS);
     assertEquals(900.0f, back2[1], ROUNDTRIP_EPS);
   }
@@ -422,8 +422,8 @@ class Grib2ProjectionTest {
 
     int[][] testPoints = { {0, 0}, {1798, 0}, {0, 1058}, {1798, 1058}, {899, 529} };
     for (int[] p : testPoints) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
       assertEquals((float) p[0], back[0], ROUNDTRIP_EPS);
       assertEquals((float) p[1], back[1], ROUNDTRIP_EPS);
     }
@@ -434,7 +434,7 @@ class Grib2ProjectionTest {
     // grid's own central meridian), not near the equator - this is what
     // actually caught gridScanY's inverted-field semantics while
     // building this test.
-    float[] northEdge = Grib2Projection.getLonLat(899, 1058, g);
+    double[] northEdge = Grib2Projection.getLonLat(899, 1058, g);
     assertTrue(northEdge[1] > 45.0f && northEdge[1] < 55.0f,
       "expected HRRR's north edge latitude in [45,55], got " + northEdge[1]);
   }
@@ -466,28 +466,28 @@ class Grib2ProjectionTest {
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
 
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] center = Grib2Projection.getLonLat(899, 529, g);
-    float centerLon = center[0] > 180 ? center[0] - 360 : center[0];
+    double[] center = Grib2Projection.getLonLat(899, 529, g);
+    double centerLon = center[0] > 180 ? center[0] - 360 : center[0];
     assertEquals(-97.505977f, centerLon, EPS, "lon at the center must exactly equal the real decoded geography");
     assertEquals(38.497247f, center[1], EPS, "lat at the center must exactly equal the real decoded geography");
   }
@@ -504,23 +504,23 @@ class Grib2ProjectionTest {
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
 
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
   }
@@ -536,23 +536,23 @@ class Grib2ProjectionTest {
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
 
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-122.719528f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(21.138123f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(1798, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(1798, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-72.289718f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(21.140547f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1058, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-134.095480f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.838623f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(1798, 1058, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(1798, 1058, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-60.917193f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.842195f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
   }
@@ -567,28 +567,28 @@ class Grib2ProjectionTest {
       0, 0, 0, 25.0f, 265.0f, 13.545f, 13.545f, 1, 0, 0, 25.0f, 25.0f
     );
 
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-126.138000f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(16.280983f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(450, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(450, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-69.037964f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(17.340233f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 336, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 336, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-139.856140f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(54.172424f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(450, 336, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(450, 336, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-57.381104f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(55.481308f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] center = Grib2Projection.getLonLat(225, 168, g);
-    float centerLon = center[0] > 180 ? center[0] - 360 : center[0];
+    double[] center = Grib2Projection.getLonLat(225, 168, g);
+    double centerLon = center[0] > 180 ? center[0] - 360 : center[0];
     assertEquals(-98.220276f, centerLon, EPS, "lon at the center must exactly equal the real decoded geography");
     assertEquals(39.958862f, center[1], EPS, "lat at the center must exactly equal the real decoded geography");
   }
@@ -672,7 +672,7 @@ class Grib2ProjectionTest {
       { 480,  480,   120,   -30 },
     };
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       assertEquals(p[2], ll[0], EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
       assertEquals(p[3], ll[1], EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
     }
@@ -680,7 +680,7 @@ class Grib2ProjectionTest {
     // (0,0) carries zero divisor error either way (ix=iy=0), so it's worth
     // its own tight-tolerance check that the formula is exactly right
     // there, not just "close" the way the loop above allows everywhere.
-    float[] origin = Grib2Projection.getLonLat(0, 0, g);
+    double[] origin = Grib2Projection.getLonLat(0, 0, g);
     assertEquals(0.0f, origin[0], EPS);
     assertEquals(90.0f, origin[1], EPS);
   }
@@ -712,8 +712,20 @@ class Grib2ProjectionTest {
       { 800,   800,  120,     30 },
     };
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      assertEquals(p[2], ll[0], EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      // ix=1200 lands exactly on the antimeridian (180 == -180): under
+      // float this chain of divisions happened to round to exactly
+      // +180.0, but double's extra precision resolves the same
+      // mathematically-exact point a few millionths of a degree to the
+      // other side of the -180..180 fold's ">180" branch instead,
+      // landing on -179.999997 - the identical physical meridian, not a
+      // different answer. A plain |actual - expected| check would see
+      // that as off by ~360 degrees; circular distance (never more than
+      // 180) is what this comparison actually means at every point in
+      // this loop, not just this one.
+      double lonDiff = Math.abs(ll[0] - p[2]);
+      double lonCircularDiff = Math.min(lonDiff, 360 - lonDiff);
+      assertEquals(0.0, lonCircularDiff, EPS, "lon at ix=" + p[0] + ",iy=" + p[1] + " (expected " + p[2] + ", got " + ll[0] + ")");
       assertEquals(p[3], ll[1], EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
     }
   }
@@ -746,8 +758,8 @@ class Grib2ProjectionTest {
       { 380,  696, -142.139424f,  64.828688f },
     };
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float lon = ll[0];
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double lon = ll[0];
       if (lon > 180) lon -= 360;
       assertEquals(p[2], lon, ROTATED_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
       assertEquals(p[3], ll[1], ROTATED_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
@@ -768,8 +780,8 @@ class Grib2ProjectionTest {
 
     int[][] testPoints = { {0, 0}, {1139, 0}, {0, 1044}, {1139, 1044}, {570, 522} };
     for (int[] p : testPoints) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
       assertEquals((float) p[0], back[0], ROUNDTRIP_EPS, "ix round trip for " + p[0] + "," + p[1]);
       assertEquals((float) p[1], back[1], ROUNDTRIP_EPS, "iy round trip for " + p[0] + "," + p[1]);
     }
@@ -815,11 +827,11 @@ class Grib2ProjectionTest {
     // convention" (-0.25), not literally Lo2's own raw value - this is
     // still the same GRIB2 Section 3 identity underneath, just read
     // through the fold.
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
     assertEquals(0.0f, first[0], EPS, "lon at (0,0) must exactly equal Lo1 - GRIB2's own definition");
     assertEquals(90.0f, first[1], EPS, "lat at (0,0) must exactly equal La1 - GRIB2's own definition");
 
-    float[] last = Grib2Projection.getLonLat(1439, 720, g);
+    double[] last = Grib2Projection.getLonLat(1439, 720, g);
     assertEquals(-0.25f, last[0], EPS, "lon at (Nx-1,Ny-1) must exactly equal Lo2 (359.75, folded to -180..180) - GRIB2's own definition");
     assertEquals(-90.0f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal La2 - GRIB2's own definition");
 
@@ -829,11 +841,11 @@ class Grib2ProjectionTest {
     // (0,Ny-1) must give (Lo1,La2). Checking them independently catches a
     // bug that broke only the x-axis fix or only the y-axis fix, which
     // the two diagonal corners above couldn't distinguish from each other.
-    float[] topRight = Grib2Projection.getLonLat(1439, 0, g);
+    double[] topRight = Grib2Projection.getLonLat(1439, 0, g);
     assertEquals(-0.25f, topRight[0], EPS, "lon at (Nx-1,0) must exactly equal Lo2 (359.75, folded to -180..180)");
     assertEquals(90.0f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal La1");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 720, g);
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 720, g);
     assertEquals(0.0f, bottomLeft[0], EPS, "lon at (0,Ny-1) must exactly equal Lo1");
     assertEquals(-90.0f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal La2");
   }
@@ -852,13 +864,13 @@ class Grib2ProjectionTest {
 
     // Real geographic coordinate of grid index (0,0), read directly from
     // test/grib2_samples/RDPS.grib2 via eccodes - no formula involved.
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-124.613048f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(-3.771776f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(1139, 1044, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(1139, 1044, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(32.106908f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(50.039804f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
@@ -866,13 +878,13 @@ class Grib2ProjectionTest {
     // mixes lon and lat, so these aren't a free algebraic identity - each
     // is its own real geographic coordinate, read straight from
     // test/grib2_samples/RDPS.grib2 via eccodes, same as above.
-    float[] topRight = Grib2Projection.getLonLat(1139, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(1139, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-62.588528f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(-1.638698f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1044, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1044, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(143.157696f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(46.626500f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -927,13 +939,13 @@ class Grib2ProjectionTest {
       float lo1Signed = lo1 > 180 ? lo1 - 360 : lo1;
       float lo2Signed = lo2 > 180 ? lo2 - 360 : lo2;
 
-      float[] first = Grib2Projection.getLonLat(0, 0, g);
-      float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+      double[] first = Grib2Projection.getLonLat(0, 0, g);
+      double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
       assertEquals(lo1Signed, firstLon, EPS, name + ": lon at (0,0) must exactly equal Lo1");
       assertEquals(la1, first[1], EPS, name + ": lat at (0,0) must exactly equal La1");
 
-      float[] last = Grib2Projection.getLonLat(nx - 1, ny - 1, g);
-      float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+      double[] last = Grib2Projection.getLonLat(nx - 1, ny - 1, g);
+      double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
       assertEquals(lo2Signed, lastLon, EPS, name + ": lon at (Nx-1,Ny-1) must exactly equal Lo2");
       assertEquals(la2, last[1], EPS, name + ": lat at (Nx-1,Ny-1) must exactly equal La2");
 
@@ -941,13 +953,13 @@ class Grib2ProjectionTest {
       // test above: plain lat/lon has no lon/lat cross term, so (Nx-1,0)
       // must give (Lo2,La1) and (0,Ny-1) must give (Lo1,La2) regardless
       // of the domain.
-      float[] topRight = Grib2Projection.getLonLat(nx - 1, 0, g);
-      float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+      double[] topRight = Grib2Projection.getLonLat(nx - 1, 0, g);
+      double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
       assertEquals(lo2Signed, topRightLon, EPS, name + ": lon at (Nx-1,0) must exactly equal Lo2");
       assertEquals(la1, topRight[1], EPS, name + ": lat at (Nx-1,0) must exactly equal La1");
 
-      float[] bottomLeft = Grib2Projection.getLonLat(0, ny - 1, g);
-      float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+      double[] bottomLeft = Grib2Projection.getLonLat(0, ny - 1, g);
+      double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
       assertEquals(lo1Signed, bottomLeftLon, EPS, name + ": lon at (0,Ny-1) must exactly equal Lo1");
       assertEquals(la2, bottomLeft[1], EPS, name + ": lat at (0,Ny-1) must exactly equal La2");
     }
@@ -972,23 +984,23 @@ class Grib2ProjectionTest {
       0, 0, 1, 1, 1, 0, 0, 0, 0
     );
 
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-133.629520f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(39.626032f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(2539, 1289, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(2539, 1289, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-40.708560f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.876456f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(2539, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(2539, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-66.966424f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(27.284598f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1289, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1289, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-152.730672f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(66.568540f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -1001,23 +1013,23 @@ class Grib2ProjectionTest {
       -50.760002f, lo1, 35.550003f, lo2, 908, 960,
       269.555534f, -25.64728f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-118.381280f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(2.778652f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(907, 959, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(907, 959, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(26.612812f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(59.348580f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(907, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(907, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-69.565184f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(7.930714f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 959, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 959, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(154.048080f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(48.173972f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -1030,23 +1042,23 @@ class Grib2ProjectionTest {
       -12.280001f, lo1, 16.6775f, lo2, 2538, 1288,
       245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-133.609848f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(39.653608f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(2537, 1287, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(2537, 1287, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-40.754576f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.880768f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(2537, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(2537, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-66.970500f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(27.315850f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1287, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1287, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-152.654960f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(66.560508f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -1061,24 +1073,24 @@ class Grib2ProjectionTest {
       -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
       267.597031f, -31.758312f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-124.613048f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(-3.771776f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(1139, 1044, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(1139, 1044, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(32.106908f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(50.039804f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
     // Same corners as RDPS above, since RDPA shares RDPS's exact grid.
-    float[] topRight = Grib2Projection.getLonLat(1139, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(1139, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-62.588528f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(-1.638698f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1044, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1044, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(143.157696f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(46.626500f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -1091,23 +1103,23 @@ class Grib2ProjectionTest {
       -12.2575f, lo1, 16.655001f, lo2, 2536, 1286,
       245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] first = Grib2Projection.getLonLat(0, 0, g);
-    float firstLon = first[0] > 180 ? first[0] - 360 : first[0];
+    double[] first = Grib2Projection.getLonLat(0, 0, g);
+    double firstLon = first[0] > 180 ? first[0] - 360 : first[0];
     assertEquals(-133.590768f, firstLon, EPS, "lon at (0,0) must exactly equal the real decoded geography");
     assertEquals(39.681048f, first[1], EPS, "lat at (0,0) must exactly equal the real decoded geography");
 
-    float[] last = Grib2Projection.getLonLat(2535, 1285, g);
-    float lastLon = last[0] > 180 ? last[0] - 360 : last[0];
+    double[] last = Grib2Projection.getLonLat(2535, 1285, g);
+    double lastLon = last[0] > 180 ? last[0] - 360 : last[0];
     assertEquals(-40.800996f, lastLon, EPS, "lon at (Nx-1,Ny-1) must exactly equal the real decoded geography");
     assertEquals(47.885432f, last[1], EPS, "lat at (Nx-1,Ny-1) must exactly equal the real decoded geography");
 
-    float[] topRight = Grib2Projection.getLonLat(2535, 0, g);
-    float topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
+    double[] topRight = Grib2Projection.getLonLat(2535, 0, g);
+    double topRightLon = topRight[0] > 180 ? topRight[0] - 360 : topRight[0];
     assertEquals(-66.974992f, topRightLon, EPS, "lon at (Nx-1,0) must exactly equal the real decoded geography");
     assertEquals(27.347388f, topRight[1], EPS, "lat at (Nx-1,0) must exactly equal the real decoded geography");
 
-    float[] bottomLeft = Grib2Projection.getLonLat(0, 1285, g);
-    float bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
+    double[] bottomLeft = Grib2Projection.getLonLat(0, 1285, g);
+    double bottomLeftLon = bottomLeft[0] > 180 ? bottomLeft[0] - 360 : bottomLeft[0];
     assertEquals(-152.580336f, bottomLeftLon, EPS, "lon at (0,Ny-1) must exactly equal the real decoded geography");
     assertEquals(66.552200f, bottomLeft[1], EPS, "lat at (0,Ny-1) must exactly equal the real decoded geography");
   }
@@ -1139,7 +1151,7 @@ class Grib2ProjectionTest {
       { 549,  736,   -170.616597f,  63.503972f },
     };
     for (float[] p : expected) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
       assertEquals(p[2], ll[0], POLAR_EPS, "lon at ix=" + p[0] + ",iy=" + p[1]);
       assertEquals(p[3], ll[1], POLAR_EPS, "lat at ix=" + p[0] + ",iy=" + p[1]);
     }
@@ -1158,8 +1170,8 @@ class Grib2ProjectionTest {
 
     int[][] testPoints = { {0, 0}, {1648, 0}, {0, 1104}, {1648, 1104}, {824, 552} };
     for (int[] p : testPoints) {
-      float[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
-      float[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+      double[] ll = Grib2Projection.getLonLat(p[0], p[1], g);
+      double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
       assertEquals((float) p[0], back[0], ROUNDTRIP_EPS, "ix round trip for " + p[0] + "," + p[1]);
       assertEquals((float) p[1], back[1], ROUNDTRIP_EPS, "iy round trip for " + p[0] + "," + p[1]);
     }
@@ -1243,11 +1255,11 @@ class Grib2ProjectionTest {
       0, 0, 1, 1, 1, 0, 0, 0, 0
     );
 
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(1752, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(364, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
@@ -1270,11 +1282,11 @@ class Grib2ProjectionTest {
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
 
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     // Post-Earth-radius-fix: this corner shifted from (1376,767) to
     // (1377,767) - the corrected GRIB2_SPHERE_RADIUS_KM moved Toronto's
     // computed grid position by a fraction of a cell. Re-fetched fresh
@@ -1319,11 +1331,11 @@ class Grib2ProjectionTest {
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
 
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(1121, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(185, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
@@ -1351,11 +1363,11 @@ class Grib2ProjectionTest {
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
 
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]);
     int iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0;
-    float fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0);
+    float fracY = (float) (ixIy[1] - iy0);
     assertEquals(560, ix0, "floor(ix) - the corner App's real export would interpolate from");
     assertEquals(267, iy0, "floor(iy) - the corner App's real export would interpolate from");
 
@@ -1444,9 +1456,9 @@ class Grib2ProjectionTest {
       -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
       267.597031f, -31.758312f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(701, ix0); assertEquals(389, iy0);
     float value = bilinear(271.06016f, 271.71016f, 270.56016f, 270.48516f, fracX, fracY) - 273.15f;
     assertEquals(-2.0898f, value, 0.15f, "RDPS ring0 vs eccodes reference (-2.09 C, ~7 km away)");
@@ -1460,9 +1472,9 @@ class Grib2ProjectionTest {
       -50.760002f, lo1, 35.550003f, lo2, 908, 960,
       269.555534f, -25.64728f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(622, ix0); assertEquals(342, iy0);
     float value = bilinear(270.95623f, 271.25623f, 270.73123f, 270.88123f, fracX, fracY) - 273.15f;
     assertEquals(-2.1938f, value, 0.1f, "REPS ring0 vs eccodes reference (-2.19 C, ~7 km away)");
@@ -1476,9 +1488,9 @@ class Grib2ProjectionTest {
       -12.280001f, lo1, 16.6775f, lo2, 2538, 1288,
       245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(1751, ix0); assertEquals(363, iy0);
     // Real past-precipitation at Toronto Pearson this run: zero in all 4
     // corners - a real, valid "no rain" answer, not a masked/missing one.
@@ -1494,9 +1506,9 @@ class Grib2ProjectionTest {
       -48.805954f, lo1, 45.464939f, lo2, 1140, 1045,
       267.597031f, -31.758312f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(701, ix0); assertEquals(389, iy0);
     float value = bilinear(0.0f, 0.001f, 0.004f, 0.00525f, fracX, fracY);
     assertEquals(0.0f, value, 0.05f, "RDPA ring0 vs eccodes reference (0.0 mm - no precipitation nearby)");
@@ -1511,9 +1523,9 @@ class Grib2ProjectionTest {
       -12.2575f, lo1, 16.655001f, lo2, 2536, 1286,
       245.305142f, -36.08852f, 0.0f, 0, 0, 1, 1, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(1757, ix0); assertEquals(361, iy0);
     float value = bilinear(0.10462f, 0.13526f, 0.08643f, 0.12232f, fracX, fracY);
     assertEquals(0.1223f, value, 0.05f, "RDWPS ring0 significant wave height vs eccodes reference (m)");
@@ -1527,9 +1539,9 @@ class Grib2ProjectionTest {
       40.53f, 181.429f, 0, 0, 1649, 1105,
       0, 0, 0, 60.0f, 210.0f, 2.976f, 2.976f, 1, 0, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     // Post-Earth-radius-fix: this corner shifted from (881,590) to
     // (881,591) - the corrected GRIB2_SPHERE_RADIUS_KM moved Anchorage's
     // computed grid position by a fraction of a cell. Re-fetched fresh
@@ -1546,9 +1558,9 @@ class Grib2ProjectionTest {
       16.281f, 233.862f, 0, 0, 451, 337,
       0, 0, 0, 25.0f, 265.0f, 13.545f, 13.545f, 1, 0, 0, 25.0f, 25.0f
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(342, ix0); assertEquals(205, iy0);
     float value = bilinear(273.60797f, 273.92047f, 273.98297f, 273.54547f, fracX, fracY) - 273.15f;
     // RAP's own grid spacing is ~13.5 km, coarser than the other Lambert
@@ -1564,9 +1576,9 @@ class Grib2ProjectionTest {
       21.138123f, 237.280472f, 0, 0, 1799, 1059,
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     // Post-Earth-radius-fix: this corner shifted from (1376,767) to
     // (1377,767), same as HRRR above (shares its exact grid). Re-fetched
     // fresh from eccodes at the corrected index.
@@ -1582,9 +1594,9 @@ class Grib2ProjectionTest {
       21.138123f, 237.280472f, 0, 0, 1799, 1059,
       0, 0, 0, 38.5f, 262.5f, 3.0f, 3.0f, 1, 0, 0, 38.5f, 38.5f
     );
-    float[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
+    double[] ixIy = Grib2Projection.getIxIy(TORONTO_LON + 360, TORONTO_LAT, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     // Post-Earth-radius-fix: this corner shifted from (1376,767) to
     // (1377,767), same as HRRR/REFS-CONUS above (shares their exact
     // grid). Re-fetched fresh from eccodes at the corrected index.
@@ -1604,9 +1616,9 @@ class Grib2ProjectionTest {
       Grib2Projection.LATITUDE_LONGITUDE,
       -90, 0, 90, 359.75f, 1440, 721, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(1240, ix0); assertEquals(520, iy0);
     float value = bilinear(1.94385f, 1.95166f, 1.95899f, 1.96851f, fracX, fracY);
     assertEquals(1.9439f, value, 0.1f, "GDWPS ring0 significant wave height vs eccodes reference, N Atlantic (m)");
@@ -1620,9 +1632,9 @@ class Grib2ProjectionTest {
       49.347f, 267.280032f, 41.1675f, 284.455008f, 3436, 2338,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(2653, ix0); assertEquals(1642, iy0);
     float value = bilinear(0.01f, 0.01f, 0.01f, 0.01f, fracX, fracY);
     assertEquals(0.01f, value, 0.05f, "GLWU ring0 significant wave height vs eccodes reference (m)");
@@ -1636,9 +1648,9 @@ class Grib2ProjectionTest {
       43.064f, 280.0264f, 44.476686f, 284.32573f, 348, 158,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(42, ix0); assertEquals(59, iy0);
     float value = bilinear(0.11783f, 0.12487f, 0.10386f, 0.10877f, fracX, fracY);
     assertEquals(0.1039f, value, 0.05f, "Lake-Ontario ring0 significant wave height vs eccodes reference (m)");
@@ -1652,9 +1664,9 @@ class Grib2ProjectionTest {
       41.219f, 276.393184f, 43.099582f, 281.312014f, 398, 210,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(194, ix0); assertEquals(109, iy0);
     float value = bilinear(0.403568f, 0.403476f, 0.40279f, 0.402713f, fracX, fracY);
     assertEquals(0.4036f, value, 0.05f, "Lake-Erie ring0 significant wave height vs eccodes reference (m)");
@@ -1668,9 +1680,9 @@ class Grib2ProjectionTest {
       41.426f, 271.854784f, 46.572856f, 280.490614f, 698, 573,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(455, ix0); assertEquals(341, iy0);
     float value = bilinear(1.10279f, 1.09815f, 1.10597f, 1.10118f, fracX, fracY);
     assertEquals(1.1012f, value, 0.05f, "Lake-Huron-Michigan ring0 significant wave height vs eccodes reference (m)");
@@ -1684,9 +1696,9 @@ class Grib2ProjectionTest {
       46.259f, 267.688384f, 49.111366f, 275.828614f, 658, 318,
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
-    float[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
+    double[] ixIy = Grib2Projection.getIxIy(lon + 360, lat, g);
     int ix0 = (int) Math.floor(ixIy[0]), iy0 = (int) Math.floor(ixIy[1]);
-    float fracX = ixIy[0] - ix0, fracY = ixIy[1] - iy0;
+    float fracX = (float) (ixIy[0] - ix0), fracY = (float) (ixIy[1] - iy0);
     assertEquals(388, ix0); assertEquals(160, iy0);
     float value = bilinear(0.743180f, 0.743547f, 0.742478f, 0.742814f, fracX, fracY);
     assertEquals(0.7432f, value, 0.05f, "Lake-Superior ring0 significant wave height vs eccodes reference (m)");
