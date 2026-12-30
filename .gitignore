@@ -4,3 +4,9 @@
 # Ignore Gradle build output directory
 build
 app/bin
+
+# Grib2ImageRenderSamplesTest's own scratch output (see test/image/README.md) -
+# only test/image/baseline/ is committed.
+test/image/actual
+test/image/diff
+test/image/new-baseline
