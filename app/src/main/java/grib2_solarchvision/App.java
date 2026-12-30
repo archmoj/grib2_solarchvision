@@ -2105,69 +2105,11 @@ public class App extends PApplet {
             }
           }
 
-          // Contour/isoline overlay - draws isolines for Current_layerID
-          // at every threshold requested via "layers+=NAME|threshold,
-          // threshold,..." (see DATA_layerContourThresholds's own header
-          // comment), on top of whatever this layer already rendered
-          // above: its own color-fill raster for an ordinary layer, or
-          // the wind arrows just drawn for a flowX* one. Skipped
-          // entirely (the overwhelming majority of layers) when no "|"
-          // suffix was given. Uses Grib2ContourTrace.traceCell, the pure
-          // marching-squares port of grib2class.js's own
-          // traceContourCell - see that class's own header comment for
-          // why the actual cell logic lives in the decoder module
-          // rather than here; this block only does the per-cell
-          // iteration and the Processing line() calls, same split as
-          // every other decoder/app boundary in this file.
-          if ((DATA_layerContourThresholds[Current_layerID] != null) &&
-              (DATA_layerContourThresholds[Current_layerID].length > 0)) {
-
-            boolean isFlowXLayer =
-              (DATA_allLayers[Current_layerID] == LAYER_flowXonly) ||
-              (DATA_allLayers[Current_layerID] == LAYER_flowXmeanpressure) ||
-              (DATA_allLayers[Current_layerID] == LAYER_flowXprecipitation) ||
-              (DATA_allLayers[Current_layerID] == LAYER_flowXdirecteffect);
-
-            int ContourWindU_layerID = -1;
-            int ContourWindV_layerID = -1;
-            if (isFlowXLayer) {
-              for (int id = 0; id < DATA_numLayers; id++) {
-                if (DATA_allLayers[id] == LAYER_windU) ContourWindU_layerID = id;
-                if (DATA_allLayers[id] == LAYER_windV) ContourWindV_layerID = id;
-              }
-            }
-
-            // A flowX* layer with no WindU/WindV decoded alongside it
-            // has nothing to contour (same precondition the arrow-
-            // drawing block above already requires) - skip silently
-            // rather than tracing an all-NaN field.
-            if (!isFlowXLayer || ((ContourWindU_layerID != -1) && (ContourWindV_layerID != -1))) {
-              stroke(CONTOUR_STROKE_RGB, CONTOUR_STROKE_OPACITY);
-              strokeWeight(1);
-
-              for (int cIy = 0; cIy < gridNy - 1; cIy++) {
-                for (int cIx = 0; cIx < gridNx - 1; cIx++) {
-                  double v00 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy);
-                  double v10 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy);
-                  double v11 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy + 1);
-                  double v01 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy + 1);
-
-                  double[] p00 = contourScreenPos(cIx,     cIy);
-                  double[] p10 = contourScreenPos(cIx + 1, cIy);
-                  double[] p11 = contourScreenPos(cIx + 1, cIy + 1);
-                  double[] p01 = contourScreenPos(cIx,     cIy + 1);
-
-                  for (float threshold : DATA_layerContourThresholds[Current_layerID]) {
-                    List<Grib2ContourTrace.Segment> segs =
-                      Grib2ContourTrace.traceCell(threshold, v00, v10, v11, v01, p00, p10, p11, p01);
-                    for (Grib2ContourTrace.Segment seg : segs) {
-                      line((float) seg.a[0], (float) seg.a[1], (float) seg.b[0], (float) seg.b[1]);
-                    }
-                  }
-                }
-              }
-            }
-          }
+          // Contour/isoline overlay - see drawContourOverlay's own
+          // header comment for what this draws and why the actual
+          // drawing call lives in a separate pg-parameterized method
+          // rather than inline here.
+          drawContourOverlay(this.g);
 
           if (write_map_info_now == true) {
             strokeWeight(1);
@@ -4891,6 +4833,85 @@ public class App extends PApplet {
     y = (y - DATA_Viewport_Height / 2) * DATA_Viewport_Zoom + DATA_Viewport_Height / 2 + DATA_Viewport_CenY;
 
     return new double[] { x, y };
+  }
+
+  // Draws isolines for Current_layerID at every threshold requested via
+  // "layers+=NAME|threshold,threshold,..." (see
+  // DATA_layerContourThresholds's own header comment), on top of
+  // whatever this layer already rendered above: its own color-fill
+  // raster for an ordinary layer, or the wind arrows just drawn for a
+  // flowX* one. A no-op (the overwhelming majority of layers) when no
+  // "|" suffix was given. Uses Grib2ContourTrace.traceCell, the pure
+  // marching-squares port of grib2class.js's own traceContourCell - see
+  // that class's own header comment for why the actual cell logic lives
+  // in the decoder module rather than here; this method only does the
+  // per-cell iteration and the actual drawing calls, same split as
+  // every other decoder/app boundary in this file.
+  //
+  // Takes an explicit PGraphics rather than calling the bare, implicitly-
+  // this.g-targeting line()/stroke()/strokeWeight() App inherits from
+  // PApplet (which is what calling them unqualified from inside draw()
+  // actually does - PApplet's own line()/stroke()/etc. are thin wrappers
+  // over this.g's own same-named methods). draw() below passes this.g,
+  // so production behavior is unchanged; a test can instead pass an
+  // offscreen PGraphics (via createGraphics(w, h, JAVA2D), independent
+  // of any visible window/display) and read back actual drawn pixel
+  // colors afterward - the same kind of real-renderer pixel assertion
+  // grib2class.js's own "image tests" (test/imageRender.test.js) do
+  // against a headless node-canvas, which this project's test suite had
+  // no equivalent of until now.
+  void drawContourOverlay (PGraphics pg) {
+    if ((DATA_layerContourThresholds[Current_layerID] == null) ||
+        (DATA_layerContourThresholds[Current_layerID].length == 0)) {
+      return;
+    }
+
+    boolean isFlowXLayer =
+      (DATA_allLayers[Current_layerID] == LAYER_flowXonly) ||
+      (DATA_allLayers[Current_layerID] == LAYER_flowXmeanpressure) ||
+      (DATA_allLayers[Current_layerID] == LAYER_flowXprecipitation) ||
+      (DATA_allLayers[Current_layerID] == LAYER_flowXdirecteffect);
+
+    int ContourWindU_layerID = -1;
+    int ContourWindV_layerID = -1;
+    if (isFlowXLayer) {
+      for (int id = 0; id < DATA_numLayers; id++) {
+        if (DATA_allLayers[id] == LAYER_windU) ContourWindU_layerID = id;
+        if (DATA_allLayers[id] == LAYER_windV) ContourWindV_layerID = id;
+      }
+    }
+
+    // A flowX* layer with no WindU/WindV decoded alongside it has
+    // nothing to contour (same precondition the arrow-drawing block
+    // requires) - skip silently rather than tracing an all-NaN field.
+    if (isFlowXLayer && ((ContourWindU_layerID == -1) || (ContourWindV_layerID == -1))) {
+      return;
+    }
+
+    pg.stroke(CONTOUR_STROKE_RGB, CONTOUR_STROKE_OPACITY);
+    pg.strokeWeight(1);
+
+    for (int cIy = 0; cIy < gridNy - 1; cIy++) {
+      for (int cIx = 0; cIx < gridNx - 1; cIx++) {
+        double v00 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy);
+        double v10 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy);
+        double v11 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy + 1);
+        double v01 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy + 1);
+
+        double[] p00 = contourScreenPos(cIx,     cIy);
+        double[] p10 = contourScreenPos(cIx + 1, cIy);
+        double[] p11 = contourScreenPos(cIx + 1, cIy + 1);
+        double[] p01 = contourScreenPos(cIx,     cIy + 1);
+
+        for (float threshold : DATA_layerContourThresholds[Current_layerID]) {
+          List<Grib2ContourTrace.Segment> segs =
+            Grib2ContourTrace.traceCell(threshold, v00, v10, v11, v01, p00, p10, p11, p01);
+          for (Grib2ContourTrace.Segment seg : segs) {
+            pg.line((float) seg.a[0], (float) seg.a[1], (float) seg.b[0], (float) seg.b[1]);
+          }
+        }
+      }
+    }
   }
 
   // TRIG - see Grib2Geodesy, a separate, dependency-free file that
