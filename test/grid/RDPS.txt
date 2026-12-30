@@ -7,7 +7,7 @@ auto=PNG
 levels+=surface
 
 layers+=flowXprecipitation
-layers+=drybulb
+layers+=drybulb|-40,-20,0,20,40
 layers+=cloudcover
 layers+=dirnorrad
 layers+=dirnoreff
@@ -15,7 +15,7 @@ layers+=relhum
 layers+=albedo
 layers:=windU
 layers:=windV
-layers+=flowXmeanpressure
+layers+=flowXmeanpressure|10,20,40,80,160
 layers:=meanpressure
 layers+=precipitation
 

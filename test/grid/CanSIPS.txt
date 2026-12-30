@@ -6,7 +6,7 @@ step=1
 auto=PNG
 levels+=surface
 
-layers+=drybulb
+layers+=drybulb|-40,-20,0,20,40
 
 layers+=preciprate
 layers+=meanpressure
