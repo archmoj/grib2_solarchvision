@@ -362,6 +362,52 @@ class Grib2ProjectionTest {
   }
 
   @Test
+  // KNOWN BUG, DOCUMENTED RATHER THAN FIXED (2026-12): gridPCF != 0
+  // selects the "southern hemisphere" pole-centering convention (h = -1,
+  // LonV -= 180 - see getLonLat/getIxIy's own PCF branch). Unlike every
+  // other branch in this file, getIxIy does NOT correctly invert
+  // getLonLat here - instead of recovering the original (ix, iy), it
+  // returns a reflection: back[0] = CONST_X - ix, back[1] = CONST_Y - iy,
+  // for a constant that depends only on the grid, not on (ix, iy) (shown
+  // below by checking it at two different points). Likely cause: the
+  // quadrant-disambiguation step in getIxIy ("if ((LonQ - LonV > -90) &&
+  // (LonQ - LonV < 90)) dj *= -1;") compares against LonV without
+  // accounting for h, so it resolves the wrong quadrant specifically
+  // when h = -1.
+  //
+  // Never caught before because no real domain this project currently
+  // decodes has gridPCF != 0 (every real POLAR_STEREOGRAPHIC fixture
+  // elsewhere in this file, e.g. REFS-AK, has gridPCF=0) - this is dead
+  // code for now, but would silently produce wrong grid positions for
+  // any southern-hemisphere (or otherwise PCF != 0) polar-stereographic
+  // domain this project is ever asked to decode. Filed here as a
+  // regression-tracking test (asserting the CURRENT, broken behavior)
+  // rather than fixed, so a future fix is a deliberate, visible change
+  // to this test, not a silent one.
+  void polarStereographic_getIxIy_pcfNonZero_doesNotRoundTripDocumentedBug () {
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.POLAR_STEREOGRAPHIC,
+      18.14f, -129.3f, 0, 0, 685, 485,
+      0, 0, 0, 60.0f, -109.0f, 2.5f, 2.5f, 1, 1, 1, 0, 0
+    );
+
+    double[] ll1 = Grib2Projection.getLonLat(300.5f, 200.25f, g);
+    double[] back1 = Grib2Projection.getIxIy(ll1[0], ll1[1], g);
+    assertEquals(4252.890933062436, back1[0], 1e-6, "back[0] at ix=300.5 - update this whole test if getIxIy is ever fixed");
+    assertEquals(12109.163150990022, back1[1], 1e-6, "back[1] at iy=200.25 - update this whole test if getIxIy is ever fixed");
+
+    // Same reflection constant at a different point confirms this is a
+    // systematic (ix, iy)-independent offset, not noise from this one
+    // point's particular numbers.
+    double[] ll2 = Grib2Projection.getLonLat(10f, 10f, g);
+    double[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
+    double constX = back1[0] + 300.5;
+    double constY = back1[1] + 200.25;
+    assertEquals(constX, back2[0] + 10, 1e-6, "the reflection constant should be the same regardless of which point was used to derive it");
+    assertEquals(constY, back2[1] + 10, 1e-6, "the reflection constant should be the same regardless of which point was used to derive it");
+  }
+
+  @Test
   // An earlier pass through this file disabled this test, believing it
   // documented a latent bug in getIxIy's Lambert-conformal branch (see
   // this test's old name in git history: lambert_roundTrip_
@@ -402,6 +448,54 @@ class Grib2ProjectionTest {
     double[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
     assertEquals(1500.0f, back2[0], ROUNDTRIP_EPS);
     assertEquals(900.0f, back2[1], ROUNDTRIP_EPS);
+  }
+
+  @Test
+  void lambert_roundTrip_secantTwoDistinctStandardParallels () {
+    // latin1 != latin2 (a "secant" Lambert conformal conic, two distinct
+    // standard parallels) selects the general n-formula branch (see
+    // getLonLat/getIxIy's own n computation: the "abs(latin1r-latin2r) <
+    // 0.000000001" shortcut is NOT taken here) - every real
+    // LAMBERT_CONFORMAL domain this project currently decodes (HRRR/RAP/
+    // RRFS/REFS-CONUS, all elsewhere in this file) is "tangent"
+    // (FirstLatIn == SecondLatIn), so this branch has no known real
+    // geography to check against here either - same round-trip-only
+    // rationale as polarStereographic_roundTrip_pcfNonZero above. Same
+    // parameters as lambert_roundTrip_requiresGrib2NativeZeroTo360Convention,
+    // with only gridSecondLatIn changed from 25.0 to 35.0.
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.0f, 237.3f, 0, 0, 1799, 1059,
+      0, 0, 0, 25.0f, 265.0f, 12.19058f, 12.19058f, 1, 1, 0, 25.0f, 35.0f
+    );
+    double[] ll = Grib2Projection.getLonLat(1500, 900, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    assertEquals(1500.0f, back[0], ROUNDTRIP_EPS);
+    assertEquals(900.0f, back[1], ROUNDTRIP_EPS);
+  }
+
+  @Test
+  void lambert_roundTrip_pcfNonZero_southernHemisphereConvention () {
+    // gridPCF != 0 (the same "southern hemisphere" pole-centering
+    // convention documented, and found broken, on
+    // POLAR_STEREOGRAPHIC's getIxIy above) round-trips correctly here -
+    // confirming that bug is specific to POLAR_STEREOGRAPHIC's own
+    // quadrant-disambiguation step, not a general PCF-handling problem
+    // shared by every projection. No real LAMBERT_CONFORMAL domain this
+    // project currently decodes has gridPCF != 0 either, so this is
+    // still a round-trip-only check, same rationale as
+    // lambert_roundTrip_secantTwoDistinctStandardParallels above - same
+    // parameters as lambert_roundTrip_requiresGrib2NativeZeroTo360Convention,
+    // with only gridPCF changed from 0 to 1.
+    Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
+      Grib2Projection.LAMBERT_CONFORMAL,
+      21.0f, 237.3f, 0, 0, 1799, 1059,
+      0, 0, 0, 25.0f, 265.0f, 12.19058f, 12.19058f, 1, 1, 1, 25.0f, 25.0f
+    );
+    double[] ll = Grib2Projection.getLonLat(1500, 900, g);
+    double[] back = Grib2Projection.getIxIy(ll[0], ll[1], g);
+    assertEquals(1500.0f, back[0], ROUNDTRIP_EPS);
+    assertEquals(900.0f, back[1], ROUNDTRIP_EPS);
   }
 
   @Test

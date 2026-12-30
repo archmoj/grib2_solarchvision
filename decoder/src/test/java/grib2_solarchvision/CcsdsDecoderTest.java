@@ -54,9 +54,43 @@ import java.nio.file.Path;
  */
 class CcsdsDecoderTest {
 
+  private static final int FLAG_SIGNED = 1;
   private static final int FLAG_PREPROCESS = 8;
   private static final int FLAG_RESTRICTED = 16;
   private static final int FLAG_PAD_RSI = 32;
+
+  // Hand-builds an MSB-first bitstream, byte-aligned/zero-padded at the
+  // end - the same bit order CcsdsDecoder's own BitReader reads in. Used
+  // below only where a correctness-independent ground truth exists
+  // without needing a real CCSDS reference vector: the "uncompressed"
+  // code option and a !FLAG_PREPROCESS payload are both pure bit
+  // pass-throughs with no entropy coding or predictive folding to get
+  // wrong, so a hand-built payload's expected output is just the raw
+  // values written in, not anything borrowed from CcsdsDecoder's own
+  // logic - and a deliberately out-of-range unary code is, by
+  // construction, out of range, regardless of what it's supposed to
+  // decode to.
+  private static final class BitWriter {
+    private final StringBuilder bits = new StringBuilder();
+
+    BitWriter writeBits (long value, int n) {
+      for (int i = n - 1; i >= 0; i--) {
+        bits.append((value >> i) & 1);
+      }
+      return this;
+    }
+
+    byte[] toByteArray () {
+      int totalBits = bits.length();
+      byte[] out = new byte[(totalBits + 7) / 8];
+      for (int i = 0; i < totalBits; i++) {
+        if (bits.charAt(i) == '1') {
+          out[i / 8] |= (byte) (1 << (7 - (i % 8)));
+        }
+      }
+      return out;
+    }
+  }
 
   // Same multi-candidate-prefix search Grib2CrossDecoderAgreementTest's
   // own realSamplePath() uses: Gradle's :app:test task and
@@ -187,5 +221,97 @@ class CcsdsDecoderTest {
   void scope_documentsThisAsATemplate542DecoderNotAGeneralPurposeCcsdsImplementation () {
     assertTrue(CcsdsDecoder.SCOPE.contains("Template 5.42"));
     assertTrue(CcsdsDecoder.SCOPE.toLowerCase().contains("not a general-purpose"));
+  }
+
+  @Test
+  void decode_rejectsNonPositiveBlockSizeOrRsi () {
+    IllegalArgumentException thrownBlockSize = assertThrows(IllegalArgumentException.class, () ->
+      CcsdsDecoder.decode(new byte[]{0}, 1, 8, 0, 16, 0)
+    );
+    assertTrue(thrownBlockSize.getMessage().contains("blockSize and rsi must both be positive"));
+
+    IllegalArgumentException thrownRsi = assertThrows(IllegalArgumentException.class, () ->
+      CcsdsDecoder.decode(new byte[]{0}, 1, 8, 16, 0, 0)
+    );
+    assertTrue(thrownRsi.getMessage().contains("blockSize and rsi must both be positive"));
+  }
+
+  @Test
+  void decode_restrictedCodeOptionSet_idLenTwoUncompressedBlock_passesRawValuesThroughUnmodified () {
+    // bitsPerSample=4 with FLAG_RESTRICTED selects idLen=2 (the
+    // bitsPerSample<=4-but->2 branch of the restricted idLen table - see
+    // CcsdsDecoder's own idLen computation) - a code path none of the
+    // official vectors above happen to exercise (the bundled restricted
+    // vector uses bitsPerSample=1, idLen=1). Hand-built rather than from
+    // a reference vector, but self-verifying by construction - see this
+    // file's own BitWriter doc comment for why.
+    int bitsPerSample = 4;
+    int idLen = 2;
+    int uncompressedId = (1 << idLen) - 1; // 3
+    BitWriter w = new BitWriter()
+      .writeBits(uncompressedId, idLen)
+      .writeBits(5, bitsPerSample)
+      .writeBits(12, bitsPerSample)
+      .writeBits(3, bitsPerSample);
+
+    long[] got = CcsdsDecoder.decode(w.toByteArray(), 3, bitsPerSample, 3, 1, FLAG_RESTRICTED);
+    assertArrayEquals(new long[] { 5, 12, 3 }, got);
+  }
+
+  @Test
+  void decode_lowEntropySecondExtension_rejectsCorruptOutOfRangeCode () {
+    // Defensive guard against a corrupt/truncated stream producing a
+    // second-extension unary code wider than SE_TABLE's own range
+    // (CCSDS 121.0-B-3's second-extension table only defines codes for
+    // 0 <= j <= i <= 12, 91 total entries) - never exercised by any of
+    // the official-vector-based tests above, since none of them happen
+    // to contain corrupt data. Self-verifying by construction: 91 zero
+    // bits before the terminating one bit is, by definition, a unary
+    // code of 91 - one past SE_TABLE_SIZE (90), the exact boundary the
+    // guard checks.
+    BitWriter w = new BitWriter()
+      .writeBits(0, 3)  // id = 0 (low-entropy)
+      .writeBits(1, 1); // sub-id = 1 (second extension)
+    for (int i = 0; i < 91; i++) {
+      w.writeBits(0, 1);
+    }
+    w.writeBits(1, 1); // terminating bit -> unary code = 91
+
+    IllegalStateException thrown = assertThrows(IllegalStateException.class, () ->
+      CcsdsDecoder.decode(w.toByteArray(), 8, 8, 8, 1, 0)
+    );
+    assertTrue(thrown.getMessage().contains("second-extension code"));
+  }
+
+  // FLAG_SIGNED is accepted by every test above only incidentally - none
+  // of them set it, since all 6 official vectors this file's own header
+  // comment describes are unsigned. The test below is the first to
+  // actually exercise signed decoding, but deliberately only its
+  // single-sample-RSI case: a single-sample RSI isolates just the
+  // reference-sample sign-extension step (CcsdsDecoder's own
+  // "if (signed && lastOut >= ...)" branch) from the multi-sample
+  // predictive-fold postprocessing loop below it (the "if (data < 0)"/
+  // "else" branches further down the signed path), which stays
+  // genuinely untested after this file: unlike the cases above, that
+  // fold loop has no pure-pass-through or simple-arithmetic ground
+  // truth to construct by hand, and none of the official CCSDS vectors
+  // bundled with this project happen to use FLAG_SIGNED - exercising it
+  // honestly would need either a real signed reference vector (not
+  // present in the bundled subset) or an independent derivation from
+  // the CCSDS 121.0-B-3 spec carried out as carefully as the unsigned
+  // path's own vectors were, not a quick hand-rolled example checked
+  // only against this file's own formula (which would just restate the
+  // implementation under test rather than verify it).
+  @Test
+  void decode_signedSingleSampleRsi_referenceSampleSignExtendsCorrectly () {
+    int bitsPerSample = 4;
+    int idLen = 3;
+    int uncompressedId = (1 << idLen) - 1; // 7
+    BitWriter w = new BitWriter()
+      .writeBits(uncompressedId, idLen)
+      .writeBits(13, bitsPerSample); // 0b1101 = -3 in 4-bit two's complement
+
+    long[] got = CcsdsDecoder.decode(w.toByteArray(), 1, bitsPerSample, 1, 1, FLAG_SIGNED | FLAG_PREPROCESS);
+    assertArrayEquals(new long[] { -3 }, got);
   }
 }
