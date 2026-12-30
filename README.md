@@ -10,7 +10,11 @@ itself; see [Testing](#testing) for the full cross-decoder-agreement
 setup and what it's caught. Its dependency-free JS sibling,
 [`grib2class`](https://github.com/archmoj/grib2class), ports the same
 decoder to the browser, with a [live demo](https://archmoj.github.io/grib2class/)
-you can try without installing anything.
+you can try without installing anything. The decoder itself - the
+`decoder` Gradle module this application is built on, with no
+Processing/GUI dependency of its own - has
+[its own README](decoder/README.md), including its API, supported
+formats, and a full gallery of example renders.
 
 # Table of contents
 
