@@ -229,6 +229,61 @@ class AppTest {
       "the '?' marker itself must not end up in the stored layer name");
   }
 
+  // ---- LAYERS+ "|threshold,..." contour/isoline suffix ----------------------
+
+  @Test
+  void layersPlus_noPipeSuffix_contourThresholdsIsEmpty () {
+    App.parseArgs(new String[]{"domain=GDPS", "begin=6", "end=12", "step=3", "layers+=rain"});
+    int last = App.DATA_allLayers.length - 1;
+    assertNotNull(App.DATA_layerContourThresholds[last], "must never be null, even with no '|' suffix");
+    assertEquals(0, App.DATA_layerContourThresholds[last].length,
+      "a plain layers+=name (no '|') must request no contour lines");
+  }
+
+  @Test
+  void layersPlus_pipeSuffix_parsesCommaSeparatedThresholds_preservingSignAndOrder () {
+    App.parseArgs(new String[]{"domain=GDPS", "begin=6", "end=12", "step=3",
+      "layers+=drybulb|-20,-10,0,10,20"});
+    int last = App.DATA_allLayers.length - 1;
+    assertEquals(App.LAYER_drybulb, App.DATA_allLayers[last]);
+    assertEquals("DRYBULB", App.DATA_layerNames[last],
+      "the '|thresholds' suffix must not leak into the stored layer name");
+    assertArrayEquals(new float[]{-20, -10, 0, 10, 20}, App.DATA_layerContourThresholds[last], 0.0f);
+  }
+
+  @Test
+  void layersPlus_pipeSuffix_singleThreshold () {
+    App.parseArgs(new String[]{"domain=GDPS", "begin=6", "end=12", "step=3", "layers+=drybulb|0"});
+    int last = App.DATA_allLayers.length - 1;
+    assertArrayEquals(new float[]{0}, App.DATA_layerContourThresholds[last], 0.0f);
+  }
+
+  @Test
+  void layersPlus_optionalPrefixCombinedWithPipeSuffix_bothApply () {
+    App.parseArgs(new String[]{"domain=GDPS", "begin=6", "end=12", "step=3",
+      "layers+=?drybulb|-20,-10,0,10,20"});
+    int last = App.DATA_allLayers.length - 1;
+    assertEquals(App.LAYER_drybulb, App.DATA_allLayers[last]);
+    assertTrue(App.DATA_optionalLayers[last], "'?' must still mark the layer optional alongside a '|' suffix");
+    assertEquals("DRYBULB", App.DATA_layerNames[last],
+      "neither the '?' marker nor the '|thresholds' suffix must leak into the stored layer name");
+    assertArrayEquals(new float[]{-20, -10, 0, 10, 20}, App.DATA_layerContourThresholds[last], 0.0f);
+  }
+
+  @Test
+  void layersPlus_pipeSuffix_onFlowXLayer_isRecordedTheSameWay () {
+    // Parsing itself doesn't care which layer the suffix is attached to -
+    // the flowX*-specific "contour wind speed instead of a decoded field"
+    // interpretation happens later in draw(), not here (see App's own
+    // contourValueAt()). This only confirms the parser treats flowXonly
+    // like any other layer name for "|thresholds" purposes.
+    App.parseArgs(new String[]{"domain=GDPS", "begin=6", "end=12", "step=3",
+      "layers+=flowXonly|10,20,30"});
+    int last = App.DATA_allLayers.length - 1;
+    assertEquals(App.LAYER_flowXonly, App.DATA_allLayers[last]);
+    assertArrayEquals(new float[]{10, 20, 30}, App.DATA_layerContourThresholds[last], 0.0f);
+  }
+
   // ---- STATIONANDNEARBYPOINTS+ ---------------------------------------------
 
   @Test

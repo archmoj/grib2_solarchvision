@@ -11,6 +11,7 @@ import gifAnimation.*;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.LinkedHashSet;
+import java.util.List;
 
 import java.io.File;
 import java.io.IOException;
@@ -767,6 +768,31 @@ public class App extends PApplet {
   // dropOptionalLayersUnavailableForThisDomain()).
   static String[] DATA_layerNames = new String[0];
   static int[] DATA_allLayers = new int[0];
+  // Parallel to DATA_allLayers, same index - the contour/isoline
+  // threshold values requested for this layer via "layers+=NAME|
+  // threshold,threshold,..." (e.g. "layers+=drybulb|-20,-10,0,10,20"),
+  // or an empty (never null) array when no "|" suffix was given, which
+  // is the overwhelming majority of layers. Drawn as an overlay on top
+  // of whatever this layer already renders (its own color-fill raster,
+  // or - for the flowX* layers - the wind arrows), not as a separate
+  // mutually-exclusive layer the way LAYER_flowXonly etc. are - see
+  // draw()'s own contour-drawing block and Grib2ContourTrace.java's
+  // header comment for the full rationale. Filtered in lockstep with
+  // DATA_allLayers/DATA_recLayers/DATA_optionalLayers/DATA_layerNames
+  // wherever those are rebuilt (currently only
+  // dropOptionalLayersUnavailableForThisDomain()).
+  static float[][] DATA_layerContourThresholds = new float[0][];
+
+  // Contour-line stroke color/opacity, shared by every threshold drawn
+  // for one layers+=NAME|thresholds request - matches grib2class.js's
+  // own drawFlatContour default (solid black, 85% opacity - see that
+  // function's own "var alpha = nMembers > 1 ? 0.2 : 0.85" comment).
+  // Kept as one named constant rather than varying per threshold, so a
+  // multi-value request (e.g. -20,-10,0,10,20) reads as one coherent
+  // isoline set instead of needing a legend to tell the lines apart by
+  // shade.
+  static final int CONTOUR_STROKE_RGB = 0; // black
+  static final float CONTOUR_STROKE_OPACITY = 217; // 255 * 0.85, Processing's 0-255 alpha scale
   static int[] DATA_allLevels = new int[0];
   // Same purpose as DATA_layerNames just above, one array over -
   // parallel to DATA_allLevels, same index, the literal "levels+=X"
@@ -964,12 +990,46 @@ public class App extends PApplet {
           if (_tokens.length > 1) {
             input_str = _tokens[1];
 
+            // Raw (non-uppercased) counterpart of input_str, split the
+            // same way - needed below to recover the "|threshold,..."
+            // suffix's numbers without CAP_arg's toUpperCase() anywhere
+            // near them, same precaution STATIONANDNEARBYPOINTS+ already
+            // takes with args[i] instead of CAP_arg for its own
+            // comma-separated numbers (search that block's own comment:
+            // "keep original case/sign of the numbers").
+            String[] _tokensRaw = split(args[i], '=');
+            String input_str_raw = (_tokensRaw.length > 1) ? _tokensRaw[1] : "";
+
             // "?" right after "=" marks this layer optional (e.g.
             // "layers+=?cloudhigh") - strip it before matching the
             // name below, same as the rest of this block does.
             boolean layerIsOptional = input_str.startsWith("?");
             if (layerIsOptional) {
               input_str = input_str.substring(1);
+              input_str_raw = input_str_raw.substring(1);
+            }
+
+            // "|threshold,threshold,..." right after the layer name
+            // (e.g. "layers+=drybulb|-20,-10,0,10,20") requests contour/
+            // isoline lines for this layer at each given value, drawn
+            // as an overlay on top of whatever this layer already
+            // renders - see DATA_layerContourThresholds's own header
+            // comment. Absent "|" (the overwhelming majority of layer
+            // requests) leaves contourThresholds empty, same as today.
+            // Split off before the name-matching chain below so that
+            // chain only ever sees the bare layer name, unchanged from
+            // before this feature existed.
+            float[] contourThresholds = new float[0];
+            int pipeAt = input_str.indexOf('|');
+            if (pipeAt >= 0) {
+              String thresholdsPart = input_str_raw.substring(pipeAt + 1);
+              input_str = input_str.substring(0, pipeAt);
+
+              String[] thresholdTokens = split(thresholdsPart, ',');
+              contourThresholds = new float[thresholdTokens.length];
+              for (int t = 0; t < thresholdTokens.length; t++) {
+                contourThresholds[t] = PApplet.parseFloat(thresholdTokens[t]);
+              }
             }
 
             int[] newLayer = {-1};
@@ -1249,6 +1309,9 @@ public class App extends PApplet {
               );
               DATA_layerNames = (String[]) concat (DATA_layerNames,
                 new String[] {input_str}
+              );
+              DATA_layerContourThresholds = (float[][]) concat (DATA_layerContourThresholds,
+                new float[][] {contourThresholds}
               );
             }
           }
@@ -2042,6 +2105,70 @@ public class App extends PApplet {
             }
           }
 
+          // Contour/isoline overlay - draws isolines for Current_layerID
+          // at every threshold requested via "layers+=NAME|threshold,
+          // threshold,..." (see DATA_layerContourThresholds's own header
+          // comment), on top of whatever this layer already rendered
+          // above: its own color-fill raster for an ordinary layer, or
+          // the wind arrows just drawn for a flowX* one. Skipped
+          // entirely (the overwhelming majority of layers) when no "|"
+          // suffix was given. Uses Grib2ContourTrace.traceCell, the pure
+          // marching-squares port of grib2class.js's own
+          // traceContourCell - see that class's own header comment for
+          // why the actual cell logic lives in the decoder module
+          // rather than here; this block only does the per-cell
+          // iteration and the Processing line() calls, same split as
+          // every other decoder/app boundary in this file.
+          if ((DATA_layerContourThresholds[Current_layerID] != null) &&
+              (DATA_layerContourThresholds[Current_layerID].length > 0)) {
+
+            boolean isFlowXLayer =
+              (DATA_allLayers[Current_layerID] == LAYER_flowXonly) ||
+              (DATA_allLayers[Current_layerID] == LAYER_flowXmeanpressure) ||
+              (DATA_allLayers[Current_layerID] == LAYER_flowXprecipitation) ||
+              (DATA_allLayers[Current_layerID] == LAYER_flowXdirecteffect);
+
+            int ContourWindU_layerID = -1;
+            int ContourWindV_layerID = -1;
+            if (isFlowXLayer) {
+              for (int id = 0; id < DATA_numLayers; id++) {
+                if (DATA_allLayers[id] == LAYER_windU) ContourWindU_layerID = id;
+                if (DATA_allLayers[id] == LAYER_windV) ContourWindV_layerID = id;
+              }
+            }
+
+            // A flowX* layer with no WindU/WindV decoded alongside it
+            // has nothing to contour (same precondition the arrow-
+            // drawing block above already requires) - skip silently
+            // rather than tracing an all-NaN field.
+            if (!isFlowXLayer || ((ContourWindU_layerID != -1) && (ContourWindV_layerID != -1))) {
+              stroke(CONTOUR_STROKE_RGB, CONTOUR_STROKE_OPACITY);
+              strokeWeight(1);
+
+              for (int cIy = 0; cIy < gridNy - 1; cIy++) {
+                for (int cIx = 0; cIx < gridNx - 1; cIx++) {
+                  double v00 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy);
+                  double v10 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy);
+                  double v11 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx + 1, cIy + 1);
+                  double v01 = contourValueAt(isFlowXLayer, ContourWindU_layerID, ContourWindV_layerID, cIx,     cIy + 1);
+
+                  double[] p00 = contourScreenPos(cIx,     cIy);
+                  double[] p10 = contourScreenPos(cIx + 1, cIy);
+                  double[] p11 = contourScreenPos(cIx + 1, cIy + 1);
+                  double[] p01 = contourScreenPos(cIx,     cIy + 1);
+
+                  for (float threshold : DATA_layerContourThresholds[Current_layerID]) {
+                    List<Grib2ContourTrace.Segment> segs =
+                      Grib2ContourTrace.traceCell(threshold, v00, v10, v11, v01, p00, p10, p11, p01);
+                    for (Grib2ContourTrace.Segment seg : segs) {
+                      line((float) seg.a[0], (float) seg.a[1], (float) seg.b[0], (float) seg.b[1]);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
           if (write_map_info_now == true) {
             strokeWeight(1);
             stroke(127);
@@ -2742,6 +2869,7 @@ public class App extends PApplet {
     boolean[] newRecLayers = new boolean[0];
     boolean[] newOptionalLayers = new boolean[0];
     String[] newLayerNames = new String[0];
+    float[][] newLayerContourThresholds = new float[0][];
 
     // Printed as a summary once the loop below finishes - requested so
     // a glance at the CI log shows at once which optional layers this
@@ -2820,6 +2948,7 @@ public class App extends PApplet {
         newRecLayers = (boolean[]) concat(newRecLayers, new boolean[] { DATA_recLayers[layerID] });
         newOptionalLayers = (boolean[]) concat(newOptionalLayers, new boolean[] { DATA_optionalLayers[layerID] });
         newLayerNames = (String[]) concat(newLayerNames, new String[] { DATA_layerNames[layerID] });
+        newLayerContourThresholds = (float[][]) concat(newLayerContourThresholds, new float[][] { DATA_layerContourThresholds[layerID] });
         if (DATA_optionalLayers[layerID]) {
           availableNames += (availableNames.equals("") ? "" : ", ") + DATA_layerNames[layerID];
         }
@@ -2833,6 +2962,7 @@ public class App extends PApplet {
     DATA_recLayers = newRecLayers;
     DATA_optionalLayers = newOptionalLayers;
     DATA_layerNames = newLayerNames;
+    DATA_layerContourThresholds = newLayerContourThresholds;
 
     println("-----------------------------");
     println("Pre-flight check complete for domain=" + DATA_allDomains[Current_domainID][DOMAIN_PROPERTY01] + ":");
@@ -4712,6 +4842,55 @@ public class App extends PApplet {
     } else {
       return iy * DATA_Viewport_Height / (float) gridNy;
     }
+  }
+
+  // Scalar value to contour at native grid point (ix, iy), for whatever
+  // layer/time/level/member draw()'s contour-drawing block is currently
+  // on - used only by that block. An ordinary scalar layer reads its
+  // own decoded/derived value directly. The flowX* layers have no such
+  // value of their own - a flowX "layer" is a draw mode built from
+  // separate WindU/WindV (and optionally precipitation/pressure/direct-
+  // effect) layers looked up by name, not a decoded field in its own
+  // right (see Grib2ContourTrace.java's own header comment) - so
+  // layers+=flowXonly|thresholds... (and the other 3 flowX variants)
+  // instead contours wind SPEED (sqrt(u^2+v^2)), the one scalar every
+  // flowX variant already computes for its own arrows just above in
+  // draw(). Magnitude is rotation-invariant, so this needs no
+  // windVectorsAreGridRelative()/earthRelativeToGridRelativeWind
+  // correction the way that arrow-angle code does: u^2+v^2 comes out
+  // identical whichever axes u/v happen to be resolved against.
+  //
+  // Returns Float.NaN (not FLOAT_undefined's own sentinel) for a
+  // missing value, matching Grib2ContourTrace.traceCell's own
+  // Double.isNaN guard - FLOAT_undefined is a huge positive sentinel,
+  // not NaN, and would otherwise read as "always above any real
+  // threshold" instead of being skipped.
+  float contourValueAt (boolean isFlowXLayer, int windULayerID, int windVLayerID, int ix, int iy) {
+    if (isFlowXLayer) {
+      float u = allDataValues[Current_timeID][windULayerID][Current_levelID][Current_memberID][iy * gridNx + ix];
+      float v = allDataValues[Current_timeID][windVLayerID][Current_levelID][Current_memberID][iy * gridNx + ix];
+      if (is_undefined_FLOAT(u) || is_undefined_FLOAT(v)) return Float.NaN;
+      return pow(u * u + v * v, 0.5f);
+    }
+
+    float value = allDataValues[Current_timeID][Current_layerID][Current_levelID][Current_memberID][iy * gridNx + ix];
+    return is_undefined_FLOAT(value) ? Float.NaN : value;
+  }
+
+  // Native-grid-point (ix, iy) -> final on-screen pixel, accounting for
+  // the viewport's current zoom/pan. Same forward transform the
+  // graticule-drawing code in draw() already uses (x = ix*W/gridNx,
+  // y = gridIyToScreenY(iy), then the shared zoom/pan affine step),
+  // reused here rather than re-derived so contour lines can never drift
+  // out of sync with where everything else on screen actually lands.
+  double[] contourScreenPos (int ix, int iy) {
+    float x = ix * DATA_Viewport_Width / (float) gridNx;
+    float y = gridIyToScreenY(iy);
+
+    x = (x - DATA_Viewport_Width / 2) * DATA_Viewport_Zoom + DATA_Viewport_Width / 2 + DATA_Viewport_CenX;
+    y = (y - DATA_Viewport_Height / 2) * DATA_Viewport_Zoom + DATA_Viewport_Height / 2 + DATA_Viewport_CenY;
+
+    return new double[] { x, y };
   }
 
   // TRIG - see Grib2Geodesy, a separate, dependency-free file that
