@@ -362,29 +362,30 @@ class Grib2ProjectionTest {
   }
 
   @Test
-  // KNOWN BUG, DOCUMENTED RATHER THAN FIXED (2026-12): gridPCF != 0
-  // selects the "southern hemisphere" pole-centering convention (h = -1,
-  // LonV -= 180 - see getLonLat/getIxIy's own PCF branch). Unlike every
-  // other branch in this file, getIxIy does NOT correctly invert
-  // getLonLat here - instead of recovering the original (ix, iy), it
-  // returns a reflection: back[0] = CONST_X - ix, back[1] = CONST_Y - iy,
-  // for a constant that depends only on the grid, not on (ix, iy) (shown
-  // below by checking it at two different points). Likely cause: the
-  // quadrant-disambiguation step in getIxIy ("if ((LonQ - LonV > -90) &&
-  // (LonQ - LonV < 90)) dj *= -1;") compares against LonV without
-  // accounting for h, so it resolves the wrong quadrant specifically
-  // when h = -1.
+  // FIXED (2026-12): gridPCF != 0 selects the "southern hemisphere"
+  // pole-centering convention (h = -1, LonV -= 180 - see
+  // getLonLat/getIxIy's own PCF branch). getIxIy used to fail to
+  // correctly invert getLonLat here - instead of recovering the
+  // original (ix, iy), it returned a reflection: back[0] = CONST_X - ix,
+  // back[1] = CONST_Y - iy, for a constant depending only on the grid.
+  // Root cause: the quadrant-disambiguation step in getIxIy compared
+  // (lon + 180) % 360 against the (already h-shifted) LonV using an
+  // un-wrapped difference, which happened to coincide with the correct
+  // "is the true angle (lon - LonV) / h within +-90 degrees" test when
+  // h = 1 (gridPCF == 0, the only case exercised by this project's real
+  // grids) but diverged from it whenever LonV had been shifted by -180
+  // for h = -1. Since |x / h| == |x| for h = +-1, the right test never
+  // actually needed to reference h at all once lon and LonV are
+  // properly differenced and wrapped to (-180, 180] - see the fix in
+  // Grib2Projection.getIxIy's POLAR_STEREOGRAPHIC branch.
   //
   // Never caught before because no real domain this project currently
   // decodes has gridPCF != 0 (every real POLAR_STEREOGRAPHIC fixture
-  // elsewhere in this file, e.g. REFS-AK, has gridPCF=0) - this is dead
-  // code for now, but would silently produce wrong grid positions for
-  // any southern-hemisphere (or otherwise PCF != 0) polar-stereographic
-  // domain this project is ever asked to decode. Filed here as a
-  // regression-tracking test (asserting the CURRENT, broken behavior)
-  // rather than fixed, so a future fix is a deliberate, visible change
-  // to this test, not a silent one.
-  void polarStereographic_getIxIy_pcfNonZero_doesNotRoundTripDocumentedBug () {
+  // elsewhere in this file, e.g. REFS-AK, has gridPCF=0) - this was dead
+  // code, but would have silently produced wrong grid positions for any
+  // southern-hemisphere (or otherwise PCF != 0) polar-stereographic
+  // domain this project is ever asked to decode.
+  void polarStereographic_roundTrip_pcfNonZero_southernHemisphereConvention () {
     Grib2Projection.GridConfig g = new Grib2Projection.GridConfig(
       Grib2Projection.POLAR_STEREOGRAPHIC,
       18.14f, -129.3f, 0, 0, 685, 485,
@@ -393,18 +394,15 @@ class Grib2ProjectionTest {
 
     double[] ll1 = Grib2Projection.getLonLat(300.5f, 200.25f, g);
     double[] back1 = Grib2Projection.getIxIy(ll1[0], ll1[1], g);
-    assertEquals(4252.890933062436, back1[0], 1e-6, "back[0] at ix=300.5 - update this whole test if getIxIy is ever fixed");
-    assertEquals(12109.163150990022, back1[1], 1e-6, "back[1] at iy=200.25 - update this whole test if getIxIy is ever fixed");
+    assertEquals(300.5, back1[0], ROUNDTRIP_EPS);
+    assertEquals(200.25, back1[1], ROUNDTRIP_EPS);
 
-    // Same reflection constant at a different point confirms this is a
-    // systematic (ix, iy)-independent offset, not noise from this one
-    // point's particular numbers.
+    // A second, independent point confirms this isn't a coincidence of
+    // this particular (ix, iy).
     double[] ll2 = Grib2Projection.getLonLat(10f, 10f, g);
     double[] back2 = Grib2Projection.getIxIy(ll2[0], ll2[1], g);
-    double constX = back1[0] + 300.5;
-    double constY = back1[1] + 200.25;
-    assertEquals(constX, back2[0] + 10, 1e-6, "the reflection constant should be the same regardless of which point was used to derive it");
-    assertEquals(constY, back2[1] + 10, 1e-6, "the reflection constant should be the same regardless of which point was used to derive it");
+    assertEquals(10.0, back2[0], ROUNDTRIP_EPS);
+    assertEquals(10.0, back2[1], ROUNDTRIP_EPS);
   }
 
   @Test

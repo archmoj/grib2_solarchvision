@@ -472,9 +472,27 @@ final class Grib2Projection {
       double N = tan((lon - LonV) / h);
       double dj = -pow(dr2 / (N * N + 1), 0.5);
 
-      double LonQ = (lon + 180) % 360;
+      // Quadrant disambiguation (FIXED 2026-12 - see
+      // Grib2ProjectionTest#polarStereographic_getIxIy_pcfNonZero_...
+      // for the bug this replaces): atan2(di, -dj) must equal
+      // (lon - LonV) / h, but dj above was derived from N = tan(...),
+      // which only fixes dj up to sign (tan has period 180, not 360).
+      // The sign to use is exactly the sign of cos((lon - LonV) / h):
+      // positive (no flip, dj stays negative) when that angle's
+      // magnitude is under 90, negative (flip dj positive) otherwise.
+      // Importantly |x / h| == |x| whenever h is +-1, so this
+      // comparison does not actually depend on h at all once lon and
+      // LonV are properly differenced and wrapped to (-180, 180] - the
+      // previous code instead compared the raw, un-wrapped
+      // (lon + 180) % 360 against LonV, which happened to coincide
+      // with the correct test when h = 1 (gridPCF == 0, the only case
+      // ever exercised by this project's real grids) but diverged from
+      // it whenever LonV had already been shifted by -180 for h = -1
+      // (gridPCF != 0), silently returning a reflected point instead
+      // of the original (ix, iy).
+      double lonMinusLonV = (((lon - LonV + 180) % 360 + 360) % 360) - 180;
 
-      if ((LonQ - LonV > -90) && (LonQ - LonV < 90)) dj *= -1;
+      if (Math.abs(lonMinusLonV) > 90) dj *= -1;
 
       double di = N * (-dj);
 
