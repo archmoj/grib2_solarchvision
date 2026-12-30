@@ -558,4 +558,32 @@ final class Grib2Projection {
 
     return new double[] { ix, iy };
   }
+
+  // --- float (f32) entry points -----------------------------------------
+  //
+  // Convenience methods for callers that are float-native end to end -
+  // see Grib2Geodesy's own "float (f32) entry points" section for the
+  // full rationale, including why these are named distinctly (F32
+  // suffix) rather than overloading getLonLat/getIxIy's own names: this
+  // file's own getLonLat/getIxIy call sites throughout the test suite
+  // pass int/float literals that would otherwise be silently redirected
+  // to a same-named float overload instead of the double method already
+  // being called. GridConfig itself needs no float-taking twin: its
+  // fields are double, but a float argument widens to double
+  // automatically at the constructor call, so a float-typed caller can
+  // already build one with no cast.
+  //
+  // Internal decoder code (this class's own double branches above, and
+  // Grib2WindDerive, which calls getLonLat) must keep calling the double
+  // methods above directly, never these.
+
+  static float[] getLonLatF32 (float ix, float iy, GridConfig g) {
+    double[] r = getLonLat((double) ix, (double) iy, g);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
+
+  static float[] getIxIyF32 (float lon, float lat, GridConfig g) {
+    double[] r = getIxIy((double) lon, (double) lat, g);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
 }

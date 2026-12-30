@@ -34,4 +34,17 @@ final class Grib2MathUtil {
     if ((x1 < x) && (x < x2) && (y1 < y) && (y < y2)) return 1;
     else return 0;
   }
+
+  // Float (f32) entry point - see Grib2Geodesy's own "float (f32) entry
+  // points" section for the rationale, including why this is named
+  // distinctly (F32 suffix) rather than overloading roundTo's own name:
+  // this file's roundTo(7.3f, 5) call site in AppDelegatesToCodecTest
+  // would otherwise be silently redirected to a same-named float
+  // overload instead of double's. isInside above needs no twin: its
+  // arguments already widen from float with no precision loss relevant
+  // to its result (an int), so there is nothing for a float entry point
+  // to buy.
+  static float roundToF32 (float a, float b) {
+    return (float) roundTo((double) a, (double) b);
+  }
 }

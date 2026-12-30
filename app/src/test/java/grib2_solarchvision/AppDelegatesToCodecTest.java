@@ -49,29 +49,28 @@ class AppDelegatesToCodecTest {
   void geodesyHelpers_delegateToGrib2Geodesy () {
     App app = GribTestSupport.newApp();
 
-    // Grib2Geodesy is double now (2026-12); App's wrappers narrow each
-    // result back to float (see e.g. App.sin_ang). Comparing the raw
-    // double against the narrowed float with no delta is too strict -
-    // e.g. sinAng(30) is 0.49999999999999994 in double but rounds to
-    // exactly 0.5f in float, so both sides are narrowed here the same
-    // way App itself narrows them before comparing.
-    assertEquals((float) Grib2Geodesy.sinAng(30), app.sin_ang(30));
-    assertEquals((float) Grib2Geodesy.cosAng(60), app.cos_ang(60));
-    assertEquals((float) Grib2Geodesy.tanAng(45), app.tan_ang(45));
-    assertEquals((float) Grib2Geodesy.asinAng(1), app.asin_ang(1));
-    assertEquals((float) Grib2Geodesy.acosAng(0), app.acos_ang(0));
-    assertEquals((float) Grib2Geodesy.atanAng(1), app.atan_ang(1));
-    assertEquals((float) Grib2Geodesy.atan2Ang(1, 1), app.atan2_ang(1, 1));
+    // Grib2Geodesy is double internally (2026-12), with a float (F32)
+    // entry point of each method added the same month (see its own
+    // "float (f32) entry points" section, including why they're named
+    // distinctly rather than overloading) - App's wrappers now call
+    // those F32 entry points directly (see e.g. App.sin_ang), so this
+    // compares like for like with no narrowing of its own needed here.
+    // (Comparing against the raw double method instead would be too
+    // strict - e.g. sinAng(30) is 0.49999999999999994 in double but
+    // rounds to exactly 0.5f in float - which is exactly why the F32
+    // entry points, not a delta-tolerant comparison, are the right fix.)
+    assertEquals(Grib2Geodesy.sinAngF32(30f), app.sin_ang(30));
+    assertEquals(Grib2Geodesy.cosAngF32(60f), app.cos_ang(60));
+    assertEquals(Grib2Geodesy.tanAngF32(45f), app.tan_ang(45));
+    assertEquals(Grib2Geodesy.asinAngF32(1f), app.asin_ang(1));
+    assertEquals(Grib2Geodesy.acosAngF32(0f), app.acos_ang(0));
+    assertEquals(Grib2Geodesy.atanAngF32(1f), app.atan_ang(1));
+    assertEquals(Grib2Geodesy.atan2AngF32(1f, 1f), app.atan2_ang(1, 1));
     assertEquals((float) Grib2Geodesy.distLonLat(0, 0, 1, 1), app.dist_lon_lat(0, 0, 1, 1));
 
-    // Grib2Geodesy is double now (2026-12); App's own wrapper narrows
-    // back to float at the boundary (see App.destinationPoint), so the
-    // comparison here narrows the same way, not a looser delta.
-    double[] expectedDest = Grib2Geodesy.destinationPoint(-79.4f, 43.7f, 230, 50);
-    float[] actualDest = app.destinationPoint(-79.4f, 43.7f, 230, 50);
-    assertArrayEquals(new float[] { (float) expectedDest[0], (float) expectedDest[1] }, actualDest, 0.0f);
+    assertArrayEquals(Grib2Geodesy.destinationPointF32(-79.4f, 43.7f, 230f, 50f), app.destinationPoint(-79.4f, 43.7f, 230, 50), 0.0f);
 
-    assertEquals((float) Grib2Geodesy.bearingBetween(0, 0, 1, 1), app.bearingBetween(0, 0, 1, 1));
+    assertEquals(Grib2Geodesy.bearingBetweenF32(0f, 0f, 1f, 1f), app.bearingBetween(0, 0, 1, 1));
   }
 
   @Test
@@ -96,7 +95,7 @@ class AppDelegatesToCodecTest {
   void mathUtilHelpers_delegateToGrib2MathUtil () {
     App app = GribTestSupport.newApp();
 
-    assertEquals(Grib2MathUtil.roundTo(7.3f, 5), app.roundTo(7.3f, 5));
+    assertEquals(Grib2MathUtil.roundToF32(7.3f, 5), app.roundTo(7.3f, 5));
     assertEquals(Grib2MathUtil.isInside(5, 5, 0, 0, 10, 10), app.isInside(5, 5, 0, 0, 10, 10));
   }
 
@@ -117,12 +116,11 @@ class AppDelegatesToCodecTest {
       0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0
     );
 
-    // Grib2Projection is double now too; App's own wrappers narrow back
-    // to float at the boundary (see App.getLonLat/getIxIy), so the
-    // comparison narrows the same way here.
-    double[] expectedLonLat = Grib2Projection.getLonLat(180, 90, g);
-    double[] expectedIxIy = Grib2Projection.getIxIy(0, 0, g);
-    assertArrayEquals(new float[] { (float) expectedLonLat[0], (float) expectedLonLat[1] }, app.getLonLat(180, 90), 0.0f);
-    assertArrayEquals(new float[] { (float) expectedIxIy[0], (float) expectedIxIy[1] }, app.getIxIy(0, 0), 0.0f);
+    // Grib2Projection is double internally too, with a float (F32) entry
+    // point of getLonLat/getIxIy added the same month - App's own
+    // wrappers call those directly (see App.getLonLat/getIxIy), so this
+    // compares like for like.
+    assertArrayEquals(Grib2Projection.getLonLatF32(180f, 90f, g), app.getLonLat(180, 90), 0.0f);
+    assertArrayEquals(Grib2Projection.getIxIyF32(0f, 0f, g), app.getIxIy(0, 0), 0.0f);
   }
 }

@@ -115,4 +115,33 @@ final class Grib2WindDerive {
 
     return new double[] { speed, direction };
   }
+
+  // --- float (f32) entry points -----------------------------------------
+  //
+  // Convenience methods for callers that are float-native end to end -
+  // see Grib2Geodesy's own "float (f32) entry points" section for the
+  // full rationale, including why these are named distinctly (F32
+  // suffix) rather than overloading these methods' own names: App.java's
+  // existing gridRelativeToEarthRelativeWind call site (and the
+  // wind-derive test suite) passes float values that would otherwise be
+  // silently redirected to a same-named float overload instead of
+  // double's. These simply widen into the double methods above, so they
+  // carry no risk of reintroducing the float-cancellation issue the
+  // double conversion's own header comment describes - that issue was in
+  // this class's internal step-subtraction math, which still always runs
+  // in double here regardless of which entry point a caller used to get
+  // in.
+  //
+  // Internal decoder code must keep calling the double methods above
+  // directly, never these.
+
+  static float[] gridRelativeToEarthRelativeWindF32 (Grib2Projection.GridConfig gridConfig, float ix, float iy, float uGrid, float vGrid) {
+    double[] r = gridRelativeToEarthRelativeWind(gridConfig, (double) ix, (double) iy, (double) uGrid, (double) vGrid);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
+
+  static float[] deriveWindSpeedDirectionF32 (Grib2Projection.GridConfig gridConfig, String flagBits, float ix, float iy, float u, float v) {
+    double[] r = deriveWindSpeedDirection(gridConfig, flagBits, (double) ix, (double) iy, (double) u, (double) v);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
 }

@@ -141,4 +141,83 @@ final class Grib2Geodesy {
       cosAng(a11) * fracX       * fracY;
     return (atan2Ang(sinBar, cosBar) + 360) % 360;
   }
+
+  // --- float (f32) entry points -----------------------------------------
+  //
+  // Convenience methods for callers that are float-native end to end (a
+  // future non-Processing, non-App.java consumer that never needs double
+  // elsewhere, so a double call site plus its own narrowing cast would
+  // be pure boilerplate). Each one just widens its arguments, calls the
+  // double method above, and narrows the result back - no separate
+  // logic, so there is nothing here that can drift out of sync with the
+  // double implementation.
+  //
+  // Named distinctly (F32 suffix) rather than overloading the double
+  // methods' own names above: overloading sinAng(double)/sinAng(float)
+  // would change which method every *existing* int/float-literal call
+  // site resolves to, silently and project-wide, since Java picks the
+  // more specific applicable overload (float is more specific than
+  // double here) rather than the one already in use - caught only by
+  // every pre-existing caller suddenly getting a float[]/float result
+  // where it expected double[]/double. A distinct name sidesteps that
+  // class of bug entirely: nothing already written changes meaning, and
+  // a float-native caller opts in explicitly.
+  //
+  // Internal decoder code (this class and Grib2Projection/
+  // Grib2WindDerive, which call into this one) must keep calling the
+  // double methods above directly, never these. Everything physically
+  // inside the decoder module is double; these exist only to serve
+  // float-typed values at the module's edge, the same boundary role
+  // App.java's own wrappers play for Processing. Reaching for one of
+  // these from inside the module would silently reintroduce the float
+  // rounding this file was converted away from in 2026-12.
+
+  static float sinAngF32 (float a) {
+    return (float) sinAng((double) a);
+  }
+
+  static float cosAngF32 (float a) {
+    return (float) cosAng((double) a);
+  }
+
+  static float tanAngF32 (float a) {
+    return (float) tanAng((double) a);
+  }
+
+  static float asinAngF32 (float a) {
+    return (float) asinAng((double) a);
+  }
+
+  static float acosAngF32 (float a) {
+    return (float) acosAng((double) a);
+  }
+
+  static float atanAngF32 (float a) {
+    return (float) atanAng((double) a);
+  }
+
+  static float atan2AngF32 (float a, float b) {
+    return (float) atan2Ang((double) a, (double) b);
+  }
+
+  static float distLonLatF32 (float lon1, float lat1, float lon2, float lat2) {
+    return (float) distLonLat((double) lon1, (double) lat1, (double) lon2, (double) lat2);
+  }
+
+  static float[] destinationPointF32 (float lon1, float lat1, float bearingDeg, float distanceKm) {
+    double[] r = destinationPoint((double) lon1, (double) lat1, (double) bearingDeg, (double) distanceKm);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
+
+  static float bearingBetweenF32 (float lon1, float lat1, float lon2, float lat2) {
+    return (float) bearingBetween((double) lon1, (double) lat1, (double) lon2, (double) lat2);
+  }
+
+  static float bilinearCircularMeanDegF32 (
+    float a00, float a10, float a01, float a11, float fracX, float fracY
+  ) {
+    return (float) bilinearCircularMeanDeg(
+      (double) a00, (double) a10, (double) a01, (double) a11, (double) fracX, (double) fracY
+    );
+  }
 }
