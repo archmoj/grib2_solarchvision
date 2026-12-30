@@ -120,6 +120,89 @@ class Grib2WindDeriveTest {
   }
 
   // ---------------------------------------------------------------
+  // earthRelativeToGridRelativeWind(): the inverse rotation (2026-12,
+  // added alongside the arrow-drawing fix in App.java's flowX* layers -
+  // see that method's own doc comment). Same no-op/90/180/270 cases as
+  // gridRelativeToEarthRelativeWind above, plus explicit round-trips
+  // through both directions, since this function's entire reason to
+  // exist is being gridRelativeToEarthRelativeWind's exact inverse.
+  // ---------------------------------------------------------------
+
+  @Test
+  void earthRelativeToGridRelativeWind_plainLatLonGrid_isNoOp () {
+    double[] result = Grib2WindDerive.earthRelativeToGridRelativeWind(plainLatLonGrid(), 45, 45, 3, 4);
+    assertEquals(3.0, result[0], EPS, "u unchanged");
+    assertEquals(4.0, result[1], EPS, "v unchanged");
+  }
+
+  // theta=90: earth-relative (u=+1 east, v=0 north) must rotate back to
+  // grid-relative (u=0, v=1) ["local north", along +y] - the exact
+  // inverse of rotateByBearing_90Degrees_localNorthBecomesEarthEast
+  // above.
+  @Test
+  void inverseRotateByBearing_90Degrees_earthEastBecomesLocalNorth () {
+    double[] result = inverseRotateByBearing(90, 1, 0);
+    assertEquals(0.0, result[0], EPS);
+    assertEquals(1.0, result[1], EPS, "rotates back to local-north v");
+  }
+
+  @Test
+  void inverseRotateByBearing_0Degrees_isNoOp () {
+    double[] result = inverseRotateByBearing(0, 3, 4);
+    assertEquals(3.0, result[0], EPS);
+    assertEquals(4.0, result[1], EPS);
+  }
+
+  @Test
+  void inverseRotateByBearing_180Degrees_flipsBothComponents () {
+    double[] result = inverseRotateByBearing(180, 1, 0);
+    assertEquals(-1.0, result[0], EPS);
+    assertEquals(0.0, result[1], EPS);
+  }
+
+  private static double[] inverseRotateByBearing (double theta, double uEarth, double vEarth) {
+    double uGrid = uEarth * Grib2Geodesy.cosAng(theta) - vEarth * Grib2Geodesy.sinAng(theta);
+    double vGrid = uEarth * Grib2Geodesy.sinAng(theta) + vEarth * Grib2Geodesy.cosAng(theta);
+    return new double[] { uGrid, vGrid };
+  }
+
+  // Round-trips through a genuinely rotated/projected grid (not just the
+  // plain lat-lon no-op case), at a handful of (ix, iy) points, so a
+  // sign error in either direction that happened to cancel out at a
+  // single hand-picked bearing would still be caught.
+  private static Grib2Projection.GridConfig rotatedGridForRoundTrip () {
+    return new Grib2Projection.GridConfig(
+      Grib2Projection.ROTATED_LATITUDE_LONGITUDE,
+      0, 0, 10, 10, 11, 11,
+      0, -30, 270, 0, 0, 1, 1, 1, 1, 0, 0, 0
+    );
+  }
+
+  @Test
+  void gridToEarthToGrid_roundTrips_onRotatedGrid () {
+    Grib2Projection.GridConfig g = rotatedGridForRoundTrip();
+    double[][] points = { {0, 0}, {5, 5}, {10, 10}, {3, 7} };
+    double[][] winds = { {4, -3}, {0, 5}, {-6, 2}, {1, 1} };
+    for (double[] p : points) {
+      for (double[] w : winds) {
+        double[] earth = Grib2WindDerive.gridRelativeToEarthRelativeWind(g, p[0], p[1], w[0], w[1]);
+        double[] back = Grib2WindDerive.earthRelativeToGridRelativeWind(g, p[0], p[1], earth[0], earth[1]);
+        assertEquals(w[0], back[0], EPS, "u round trip at (" + p[0] + "," + p[1] + ")");
+        assertEquals(w[1], back[1], EPS, "v round trip at (" + p[0] + "," + p[1] + ")");
+      }
+    }
+  }
+
+  @Test
+  void earthToGridToEarth_roundTrips_onRotatedGrid () {
+    Grib2Projection.GridConfig g = rotatedGridForRoundTrip();
+    double[] grid = Grib2WindDerive.earthRelativeToGridRelativeWind(g, 4, 6, 7, -2);
+    double[] back = Grib2WindDerive.gridRelativeToEarthRelativeWind(g, 4, 6, grid[0], grid[1]);
+    assertEquals(7.0, back[0], EPS);
+    assertEquals(-2.0, back[1], EPS);
+  }
+
+  // ---------------------------------------------------------------
   // deriveWindSpeedDirection(): meteorological "blowing FROM"
   // convention, same 3 cases as windDerive.test.js's own two tests of
   // this (flag-off grid skips rotation; blowing-from-south/east/north

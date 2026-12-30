@@ -91,6 +91,43 @@ final class Grib2WindDerive {
     return new double[] { uEarth, vEarth };
   }
 
+  // The inverse of gridRelativeToEarthRelativeWind above: rotates a wind
+  // vector from earth-relative (u along true east, v along true north)
+  // to grid-relative (u along the grid's local "increasing x" axis, v
+  // along its local "increasing y" axis), at grid point (ix, iy). Only
+  // meaningful - and only ever needed - when windVectorsAreGridRelative()
+  // is FALSE for the message these came from, yet the caller still needs
+  // a direction expressed in the grid's own pixel axes rather than true
+  // compass terms - e.g. drawing a wind arrow directly onto a flat,
+  // unprojected (one screen pixel per native grid point - see App.java's
+  // own draw() for LAYER_flowXonly/flowXmeanpressure/flowXprecipitation/
+  // flowXdirecteffect) rendering, where "screen up" is the grid's own
+  // +iy axis, not true north, except by coincidence (an unrotated plain
+  // lat-lon grid). That drawing code's own teta = atan2(u, v) only comes
+  // out right when u/v already share the same reference frame as the
+  // pixels it is drawn into, which requires exactly this rotation
+  // whenever the decoded message's own u/v were earth-relative instead.
+  //
+  // theta is computed exactly the same way as gridRelativeToEarthRelative
+  // Wind's own (same one-grid-cell +iy step, same bearingBetween call) -
+  // the rotation this undoes is by that same angle, just applied with
+  // its matrix transposed (the rotation matrix above is orthogonal, so
+  // its inverse is its own transpose) rather than re-derived from
+  // scratch, so the two functions can never quietly drift out of sync
+  // with each other.
+  static double[] earthRelativeToGridRelativeWind (Grib2Projection.GridConfig gridConfig, double ix, double iy, double uEarth, double vEarth) {
+    double step = 1.0;
+    double[] p0 = Grib2Projection.getLonLat(ix, iy, gridConfig);
+    double[] p1 = Grib2Projection.getLonLat(ix, iy + step, gridConfig);
+
+    double theta = Grib2Geodesy.bearingBetween(p0[0], p0[1], p1[0], p1[1]);
+
+    double uGrid = uEarth * Grib2Geodesy.cosAng(theta) - vEarth * Grib2Geodesy.sinAng(theta);
+    double vGrid = uEarth * Grib2Geodesy.sinAng(theta) + vEarth * Grib2Geodesy.cosAng(theta);
+
+    return new double[] { uGrid, vGrid };
+  }
+
   // Returns {speed, direction}: speed in the input's own units (m/s for
   // GRIB2 wind), direction in degrees 0-360 (meteorological convention -
   // the direction the wind is blowing FROM). Rotates grid-relative
@@ -137,6 +174,11 @@ final class Grib2WindDerive {
 
   static float[] gridRelativeToEarthRelativeWindF32 (Grib2Projection.GridConfig gridConfig, float ix, float iy, float uGrid, float vGrid) {
     double[] r = gridRelativeToEarthRelativeWind(gridConfig, (double) ix, (double) iy, (double) uGrid, (double) vGrid);
+    return new float[] { (float) r[0], (float) r[1] };
+  }
+
+  static float[] earthRelativeToGridRelativeWindF32 (Grib2Projection.GridConfig gridConfig, float ix, float iy, float uEarth, float vEarth) {
+    double[] r = earthRelativeToGridRelativeWind(gridConfig, (double) ix, (double) iy, (double) uEarth, (double) vEarth);
     return new float[] { (float) r[0], (float) r[1] };
   }
 

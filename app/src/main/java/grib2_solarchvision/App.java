@@ -1978,6 +1978,26 @@ public class App extends PApplet {
                       float WIND_V = allDataValues[Current_timeID][WindV_layerID][Current_levelID][Current_memberID][iy * gridNx + ix];
 
                       if (is_undefined_FLOAT(WIND_U) == false) {
+                        // teta below is a SCREEN-space rotation, drawn
+                        // directly onto this flat, unprojected view (one
+                        // screen pixel per native grid point - Px/Py map
+                        // straight to ix/iy above, no reprojection), so
+                        // "screen up" is the grid's own +iy axis. That
+                        // only lines up with WIND_U/WIND_V as decoded
+                        // when this message's own u/v are grid-relative
+                        // (windVectorsAreGridRelative() true) - rotate
+                        // into the grid's own axes first when they are
+                        // not, the same way DERIVE_DATA_GRID's own wind
+                        // post-processing loop already does in the
+                        // opposite direction for WindSpeed_layerID/
+                        // WindDir_layerID (see earthRelativeToGridRelative
+                        // Wind's own doc comment).
+                        if (windVectorsAreGridRelative() == false) {
+                          float[] gridWind = earthRelativeToGridRelativeWind((float) ix, (float) iy, WIND_U, WIND_V);
+                          WIND_U = gridWind[0];
+                          WIND_V = gridWind[1];
+                        }
+
                         float WIND_SPEED = pow(WIND_U * WIND_U + WIND_V * WIND_V, 0.5f);
 
                         float teta = 180 + atan2_ang(WIND_U, WIND_V * Aspect);
@@ -4643,6 +4663,20 @@ public class App extends PApplet {
   // site is unchanged.
   float[] gridRelativeToEarthRelativeWind (float ix, float iy, float u_grid, float v_grid) {
     return Grib2WindDerive.gridRelativeToEarthRelativeWindF32(currentGridConfig(), ix, iy, u_grid, v_grid);
+  }
+
+  // The inverse of gridRelativeToEarthRelativeWind above - only needed
+  // when windVectorsAreGridRelative() is FALSE (the decoded u/v are
+  // already earth-relative) yet a caller still needs them expressed in
+  // the grid's own pixel axes - see the flowX* wind-arrow drawing in
+  // draw() below, which renders one screen pixel per native grid point
+  // with no reprojection, so "screen up" is the grid's own +iy axis, not
+  // true north, except by coincidence.
+  //
+  // See Grib2WindDerive's own doc comment on earthRelativeToGridRelative
+  // Wind for the full rationale.
+  float[] earthRelativeToGridRelativeWind (float ix, float iy, float u_earth, float v_earth) {
+    return Grib2WindDerive.earthRelativeToGridRelativeWindF32(currentGridConfig(), ix, iy, u_earth, v_earth);
   }
 
   float[] getIxIy (float lon, float lat) {
